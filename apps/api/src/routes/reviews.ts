@@ -1,0 +1,111 @@
+import { zValidator } from '@hono/zod-validator';
+import { and, eq, sql } from 'drizzle-orm';
+import { HTTPException } from 'hono/http-exception';
+import { z } from 'zod';
+import { questions, reviewLogs, reviewStates } from '@mantra/db';
+import { formatInterval, retentionCurve, reviewAnswerSchema } from '@mantra/shared';
+import { db } from '../db.ts';
+import { selectDueQuestions } from '../lib/questions.ts';
+import { recordOutcomes } from '../lib/review.ts';
+import { router } from '../router.ts';
+
+export const reviewsRoute = router()
+    /** The forgetting-curve queue: overdue cards first, then unseen ones. */
+    .get('/queue', zValidator('query', z.object({ limit: z.coerce.number().int().min(1).max(200).optional() })), async (c) => {
+        const user = c.get('user');
+        const limit = c.req.valid('query').limit ?? Math.min(user.reviewDailyCap, 50);
+        const rows = await selectDueQuestions(user.id, limit);
+
+        return c.json({
+            questions: rows.map((row) => ({
+                id: row.id,
+                stem: row.stem,
+                options: row.options,
+                correctKey: row.correctKey,
+                explanation: row.explanation,
+                difficulty: row.difficulty,
+                reviewState: row.reviewState ?? 'new',
+                intervalDays: row.intervalDays ?? 0,
+                dueAt: row.dueAt,
+            })),
+        });
+    })
+
+    .post('/grade', zValidator('json', reviewAnswerSchema), async (c) => {
+        const user = c.get('user');
+        const body = c.req.valid('json');
+
+        // Never trust the client's verdict — re-check the key against the stored question.
+        const [question] = await db
+            .select({ correctKey: questions.correctKey })
+            .from(questions)
+            .where(and(eq(questions.id, body.questionId), eq(questions.ownerId, user.id)));
+
+        if (!question) throw new HTTPException(404, { message: 'Question not found' });
+
+        const isCorrect = body.selectedKey === question.correctKey;
+
+        const [recorded] = await db.transaction(async (tx) =>
+            recordOutcomes(
+                tx,
+                user.id,
+                [
+                    {
+                        questionId: body.questionId,
+                        isCorrect,
+                        timeSpentMs: body.timeSpentMs,
+                        guessed: body.guessed,
+                    },
+                ],
+                'review',
+                { examDate: user.examDate ? new Date(user.examDate) : null },
+            ),
+        );
+
+        if (!recorded) return c.json({ recorded: null, isCorrect, correctKey: question.correctKey });
+
+        return c.json({
+            isCorrect,
+            correctKey: question.correctKey,
+            recorded: { ...recorded, intervalLabel: formatInterval(recorded.intervalDays) },
+        });
+    })
+
+    /** Upcoming review load, so a backlog never ambushes the learner. */
+    .get('/forecast', async (c) => {
+        const ownerId = c.get('user').id;
+
+        const rows = await db
+            .select({
+                day: sql<string>`to_char(${reviewStates.dueAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`,
+                count: sql<number>`count(*)::int`,
+            })
+            .from(reviewStates)
+            .where(
+                and(
+                    eq(reviewStates.ownerId, ownerId),
+                    sql`${reviewStates.dueAt} < now() + interval '30 days'`,
+                ),
+            )
+            .groupBy(sql`1`)
+            .orderBy(sql`1`);
+
+        const [overdue] = await db
+            .select({ count: sql<number>`count(*)::int` })
+            .from(reviewStates)
+            .where(and(eq(reviewStates.ownerId, ownerId), sql`${reviewStates.dueAt} <= now()`));
+
+        return c.json({ forecast: rows, overdue: overdue?.count ?? 0 });
+    })
+
+    /** Actual recall rate bucketed by how long the gap was — the proof it works. */
+    .get('/retention', async (c) => {
+        const ownerId = c.get('user').id;
+        const logs = await db
+            .select({ elapsedDays: reviewLogs.elapsedDays, isCorrect: reviewLogs.isCorrect })
+            .from(reviewLogs)
+            .where(and(eq(reviewLogs.ownerId, ownerId), sql`${reviewLogs.elapsedDays} > 0`))
+            .limit(20000);
+
+        return c.json({ curve: retentionCurve(logs) });
+    });

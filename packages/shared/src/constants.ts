@@ -1,0 +1,58 @@
+export const OPTION_KEYS = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
+export type OptionKey = (typeof OPTION_KEYS)[number];
+
+export const MIN_OPTIONS = 2;
+export const MAX_OPTIONS = OPTION_KEYS.length;
+
+export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+
+export const ATTEMPT_MODES = ['exam', 'practice', 'flash'] as const;
+export type AttemptMode = (typeof ATTEMPT_MODES)[number];
+
+export const TEST_KINDS = ['static', 'smart'] as const;
+export type TestKind = (typeof TEST_KINDS)[number];
+
+export const VISIBILITIES = ['private', 'unlisted', 'public'] as const;
+export type Visibility = (typeof VISIBILITIES)[number];
+
+export const REVIEW_STATES = ['new', 'learning', 'review', 'leech'] as const;
+export type ReviewCardState = (typeof REVIEW_STATES)[number];
+
+export const REVIEW_GRADES = ['again', 'hard', 'good', 'easy'] as const;
+export type ReviewGrade = (typeof REVIEW_GRADES)[number];
+
+/** Question status axis used by smart-test filters. */
+export const QUESTION_STATUSES = [
+    'all',
+    'unattempted',
+    'wrong',
+    'correct',
+    'bookmarked',
+    'due',
+    'leech',
+] as const;
+export type QuestionStatus = (typeof QUESTION_STATUSES)[number];
+
+export const PLANS = ['free', 'pro'] as const;
+export type Plan = (typeof PLANS)[number];
+
+/** Hard ceilings so a bad upload can't take the API down. */
+export const LIMITS = {
+    csvMaxBytes: 8 * 1024 * 1024,
+    csvMaxRows: 5000,
+    importChunkSize: 250,
+    maxQuestionsPerTest: 300,
+    stemMaxLength: 4000,
+    optionMaxLength: 1500,
+    explanationMaxLength: 8000,
+} as const;
+
+export const DEFAULT_TEST_CONFIG = {
+    durationMinutes: 30,
+    marksPerCorrect: 1,
+    negativeMarks: 0,
+    shuffleQuestions: true,
+    shuffleOptions: false,
+    showExplanationDuringTest: false,
+} as const;

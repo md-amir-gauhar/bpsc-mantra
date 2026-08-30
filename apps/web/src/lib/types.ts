@@ -1,0 +1,191 @@
+import type {
+    AttemptMode,
+    Difficulty,
+    OptionKey,
+    QuestionStatus,
+    SmartFilter,
+    TestConfig,
+    Visibility,
+} from '@mantra/shared';
+
+export interface Me {
+    id: string;
+    email: string;
+    displayName: string | null;
+    photoUrl: string | null;
+    plan: 'free' | 'pro';
+    timezone: string;
+    dailyGoal: number;
+    reviewDailyCap: number;
+    examDate: string | null;
+    streakCount: number;
+    longestStreak: number;
+    createdAt: string;
+}
+
+export interface QuestionOption {
+    key: string;
+    text: string;
+}
+
+export interface QuestionLabel {
+    id: string;
+    name: string;
+    group: string;
+    color: string;
+}
+
+export interface BankQuestion {
+    id: string;
+    stem: string;
+    options: QuestionOption[];
+    correctKey: string;
+    explanation: string | null;
+    sourceRef: string | null;
+    difficulty: Difficulty | null;
+    timesAnswered: number;
+    timesCorrect: number;
+    totalTimeMs: number;
+    createdAt: string;
+    dueAt: string | null;
+    reviewState: 'new' | 'learning' | 'review' | 'leech' | null;
+    intervalDays: number | null;
+    labels: QuestionLabel[];
+}
+
+export interface LabelGroupNode {
+    id: string;
+    name: string;
+    color: string;
+    labels: { id: string; name: string; color: string | null; questionCount: number }[];
+}
+
+export interface TestSummary {
+    id: string;
+    title: string;
+    description: string | null;
+    kind: 'static' | 'smart';
+    visibility: Visibility;
+    config: TestConfig;
+    filter: SmartFilter | null;
+    questionCount: number;
+    attemptCount: number;
+    bestPercentage: number | null;
+    lastAttemptedAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface PlayableQuestion {
+    id: string;
+    stem: string;
+    options: QuestionOption[];
+    difficulty: Difficulty | null;
+    sourceRef: string | null;
+    correctKey?: string;
+    explanation?: string | null;
+}
+
+export interface AttemptRecord {
+    id: string;
+    testId: string | null;
+    testTitle: string;
+    mode: AttemptMode;
+    state: 'in_progress' | 'submitted' | 'abandoned';
+    config: TestConfig;
+    questionOrder: string[];
+    seed: number;
+    score: number;
+    maxScore: number;
+    percentage: number;
+    accuracy: number;
+    correctCount: number;
+    wrongCount: number;
+    skippedCount: number;
+    durationMs: number;
+    startedAt: string;
+    submittedAt: string | null;
+}
+
+export interface SavedAnswer {
+    attemptId: string;
+    questionId: string;
+    selectedKey: string | null;
+    isCorrect: boolean | null;
+    timeSpentMs: number;
+    markedForReview: boolean;
+    guessed: boolean;
+    visitCount: number;
+}
+
+export interface ResultQuestion extends PlayableQuestion {
+    correctKey: string;
+    explanation: string | null;
+    selectedKey: string | null;
+    isCorrect: boolean | null;
+    timeSpentMs: number;
+    markedForReview: boolean;
+}
+
+export interface ReviewQueueQuestion {
+    id: string;
+    stem: string;
+    options: QuestionOption[];
+    correctKey: string;
+    explanation: string | null;
+    difficulty: Difficulty | null;
+    reviewState: 'new' | 'learning' | 'review' | 'leech';
+    intervalDays: number;
+    dueAt: string | null;
+}
+
+export interface Dashboard {
+    user: {
+        displayName: string | null;
+        photoUrl: string | null;
+        streak: number;
+        longestStreak: number;
+        dailyGoal: number;
+        examDate: string | null;
+        timezone: string;
+    };
+    bank: { totalQuestions: number; attempted: number; mastered: number };
+    review: { dueNow: number; newCards: number; learning: number; inReview: number; leeches: number };
+    today: { questionsAnswered: number; correctCount: number; reviewsDone: number; timeSpentMs: number };
+    heatmap: { day: string; questionsAnswered: number; correctCount: number }[];
+    recentAttempts: {
+        id: string;
+        testTitle: string;
+        percentage: number;
+        accuracy: number;
+        correctCount: number;
+        wrongCount: number;
+        skippedCount: number;
+        submittedAt: string | null;
+        durationMs: number;
+    }[];
+    labelMastery: {
+        labelId: string;
+        label: string;
+        group: string;
+        color: string;
+        total: number;
+        attempted: number;
+        accuracy: number;
+    }[];
+    trend: { day: string; percentage: number; attempts: number }[];
+    resumable: { id: string; testTitle: string; startedAt: string; questionCount: number } | null;
+}
+
+export interface ImportRecord {
+    id: string;
+    fileName: string;
+    status: 'pending' | 'completed' | 'failed';
+    rowCount: number;
+    importedCount: number;
+    skippedCount: number;
+    duplicateCount: number;
+    createdAt: string;
+}
+
+export type { AttemptMode, Difficulty, OptionKey, QuestionStatus, SmartFilter, TestConfig, Visibility };

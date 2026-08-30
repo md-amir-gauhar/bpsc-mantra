@@ -1,0 +1,22 @@
+{
+    "name": "bpsc-mantra",
+    "private": true,
+    "type": "module",
+    "packageManager": "pnpm@10.18.2",
+    "engines": {
+        "node": ">=22"
+    },
+    "scripts": {
+        "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+        "dev:web": "pnpm --filter @mantra/web dev",
+        "dev:api": "pnpm --filter @mantra/api dev",
+        "build": "pnpm -r build",
+        "typecheck": "pnpm -r typecheck",
+        "db:generate": "pnpm --filter @mantra/db generate",
+        "db:push": "pnpm --filter @mantra/db push",
+        "db:studio": "pnpm --filter @mantra/db studio"
+    },
+    "devDependencies": {
+        "typescript": "^5.7.3"
+    }
+}

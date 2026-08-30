@@ -1,0 +1,448 @@
+import {
+    bigint,
+    boolean,
+    date,
+    index,
+    integer,
+    jsonb,
+    pgEnum,
+    pgTable,
+    primaryKey,
+    real,
+    text,
+    timestamp,
+    uniqueIndex,
+    uuid,
+    varchar,
+} from 'drizzle-orm/pg-core';
+import { relations } from 'drizzle-orm';
+
+/* ------------------------------------------------------------------ enums */
+
+export const planEnum = pgEnum('plan', ['free', 'pro']);
+export const difficultyEnum = pgEnum('difficulty', ['easy', 'medium', 'hard']);
+export const visibilityEnum = pgEnum('visibility', ['private', 'unlisted', 'public']);
+export const testKindEnum = pgEnum('test_kind', ['static', 'smart']);
+export const attemptModeEnum = pgEnum('attempt_mode', ['exam', 'practice', 'flash']);
+export const attemptStateEnum = pgEnum('attempt_state', ['in_progress', 'submitted', 'abandoned']);
+export const reviewStateEnum = pgEnum('review_state', ['new', 'learning', 'review', 'leech']);
+export const reviewGradeEnum = pgEnum('review_grade', ['again', 'hard', 'good', 'easy']);
+export const reviewSourceEnum = pgEnum('review_source', ['attempt', 'review', 'flash']);
+export const importStatusEnum = pgEnum('import_status', ['pending', 'completed', 'failed']);
+
+export type QuestionOption = { key: string; text: string };
+
+const createdAt = timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
+const updatedAt = timestamp('updated_at', { withTimezone: true }).notNull().defaultNow();
+
+/* ------------------------------------------------------------------ users */
+
+export const users = pgTable(
+    'users',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        firebaseUid: text('firebase_uid').notNull(),
+        email: text('email').notNull(),
+        displayName: text('display_name'),
+        photoUrl: text('photo_url'),
+        plan: planEnum('plan').notNull().default('free'),
+        timezone: text('timezone').notNull().default('Asia/Kolkata'),
+        dailyGoal: integer('daily_goal').notNull().default(30),
+        reviewDailyCap: integer('review_daily_cap').notNull().default(200),
+        examDate: date('exam_date'),
+        streakCount: integer('streak_count').notNull().default(0),
+        longestStreak: integer('longest_streak').notNull().default(0),
+        lastActiveOn: date('last_active_on'),
+        createdAt,
+        updatedAt,
+    },
+    (t) => [
+        uniqueIndex('users_firebase_uid_idx').on(t.firebaseUid),
+        uniqueIndex('users_email_idx').on(t.email),
+    ],
+);
+
+/* ---------------------------------------------------------------- imports */
+
+export const imports = pgTable(
+    'imports',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id, { onDelete: 'cascade' }),
+        fileName: text('file_name').notNull(),
+        status: importStatusEnum('status').notNull().default('pending'),
+        rowCount: integer('row_count').notNull().default(0),
+        importedCount: integer('imported_count').notNull().default(0),
+        skippedCount: integer('skipped_count').notNull().default(0),
+        duplicateCount: integer('duplicate_count').notNull().default(0),
+        mapping: jsonb('mapping').$type<Record<string, string>>().notNull().default({}),
+        createdAt,
+    },
+    (t) => [index('imports_owner_idx').on(t.ownerId, t.createdAt)],
+);
+
+/* -------------------------------------------------------------- questions */
+
+export const questions = pgTable(
+    'questions',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id, { onDelete: 'cascade' }),
+        importId: uuid('import_id').references(() => imports.id, { onDelete: 'set null' }),
+        stem: text('stem').notNull(),
+        options: jsonb('options').$type<QuestionOption[]>().notNull(),
+        correctKey: varchar('correct_key', { length: 1 }).notNull(),
+        explanation: text('explanation'),
+        sourceRef: text('source_ref'),
+        difficulty: difficultyEnum('difficulty'),
+        visibility: visibilityEnum('visibility').notNull().default('private'),
+        /** SHA-256 of the canonicalised stem + options; keeps review history on re-import. */
+        contentHash: text('content_hash').notNull(),
+        timesAnswered: integer('times_answered').notNull().default(0),
+        timesCorrect: integer('times_correct').notNull().default(0),
+        totalTimeMs: bigint('total_time_ms', { mode: 'number' }).notNull().default(0),
+        createdAt,
+        updatedAt,
+    },
+    (t) => [
+        uniqueIndex('questions_owner_hash_idx').on(t.ownerId, t.contentHash),
+        index('questions_owner_created_idx').on(t.ownerId, t.createdAt),
+        index('questions_import_idx').on(t.importId),
+    ],
+);
+
+/* ----------------------------------------------------------------- labels */
+
+export const labelGroups = pgTable(
+    'label_groups',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id, { onDelete: 'cascade' }),
+        name: text('name').notNull(),
+        color: varchar('color', { length: 7 }).notNull().default('#8b5cf6'),
+        position: integer('position').notNull().default(0),
+        createdAt,
+    },
+    (t) => [uniqueIndex('label_groups_owner_name_idx').on(t.ownerId, t.name)],
+);
+
+export const labels = pgTable(
+    'labels',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id, { onDelete: 'cascade' }),
+        groupId: uuid('group_id')
+            .notNull()
+            .references(() => labelGroups.id, { onDelete: 'cascade' }),
+        name: text('name').notNull(),
+        color: varchar('color', { length: 7 }),
+        createdAt,
+    },
+    (t) => [
+        uniqueIndex('labels_group_name_idx').on(t.groupId, t.name),
+    ],
+);
+
+export const questionLabels = pgTable(
+    'question_labels',
+    {
+        questionId: uuid('question_id')
+            .notNull()
+            .references(() => questions.id, { onDelete: 'cascade' }),
+        labelId: uuid('label_id')
+            .notNull()
+            .references(() => labels.id, { onDelete: 'cascade' }),
+    },
+    (t) => [
+        primaryKey({ columns: [t.questionId, t.labelId] }),
+        index('question_labels_label_idx').on(t.labelId),
+    ],
+);
+
+/* ------------------------------------------------------------------ tests */
+
+export type TestConfigJson = {
+    durationMinutes: number | null;
+    marksPerCorrect: number;
+    negativeMarks: number;
+    shuffleQuestions: boolean;
+    shuffleOptions: boolean;
+    showExplanationDuringTest: boolean;
+};
+
+export type SmartFilterJson = {
+    labelIds: string[];
+    labelMode: 'any' | 'all';
+    status: string;
+    difficulties: string[];
+    importIds: string[];
+    search?: string;
+    limit: number;
+    order: string;
+};
+
+export const tests = pgTable(
+    'tests',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id, { onDelete: 'cascade' }),
+        title: text('title').notNull(),
+        description: text('description'),
+        kind: testKindEnum('kind').notNull().default('static'),
+        visibility: visibilityEnum('visibility').notNull().default('private'),
+        config: jsonb('config').$type<TestConfigJson>().notNull(),
+        filter: jsonb('filter').$type<SmartFilterJson | null>(),
+        questionCount: integer('question_count').notNull().default(0),
+        attemptCount: integer('attempt_count').notNull().default(0),
+        bestPercentage: real('best_percentage'),
+        lastAttemptedAt: timestamp('last_attempted_at', { withTimezone: true }),
+        createdAt,
+        updatedAt,
+    },
+    (t) => [index('tests_owner_idx').on(t.ownerId, t.createdAt)],
+);
+
+export const testQuestions = pgTable(
+    'test_questions',
+    {
+        testId: uuid('test_id')
+            .notNull()
+            .references(() => tests.id, { onDelete: 'cascade' }),
+        questionId: uuid('question_id')
+            .notNull()
+            .references(() => questions.id, { onDelete: 'cascade' }),
+        position: integer('position').notNull().default(0),
+    },
+    (t) => [
+        primaryKey({ columns: [t.testId, t.questionId] }),
+        index('test_questions_test_position_idx').on(t.testId, t.position),
+    ],
+);
+
+/* --------------------------------------------------------------- attempts */
+
+export const attempts = pgTable(
+    'attempts',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id, { onDelete: 'cascade' }),
+        testId: uuid('test_id').references(() => tests.id, { onDelete: 'set null' }),
+        /** Snapshot so history survives the test being renamed or deleted. */
+        testTitle: text('test_title').notNull(),
+        mode: attemptModeEnum('mode').notNull().default('exam'),
+        state: attemptStateEnum('state').notNull().default('in_progress'),
+        config: jsonb('config').$type<TestConfigJson>().notNull(),
+        /** Frozen at start so a resumed or smart test keeps the same paper. */
+        questionOrder: jsonb('question_order').$type<string[]>().notNull(),
+        seed: integer('seed').notNull().default(0),
+        score: real('score').notNull().default(0),
+        maxScore: real('max_score').notNull().default(0),
+        percentage: real('percentage').notNull().default(0),
+        accuracy: real('accuracy').notNull().default(0),
+        correctCount: integer('correct_count').notNull().default(0),
+        wrongCount: integer('wrong_count').notNull().default(0),
+        skippedCount: integer('skipped_count').notNull().default(0),
+        durationMs: bigint('duration_ms', { mode: 'number' }).notNull().default(0),
+        startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+        submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    },
+    (t) => [
+        index('attempts_owner_started_idx').on(t.ownerId, t.startedAt),
+        index('attempts_owner_state_idx').on(t.ownerId, t.state),
+        index('attempts_test_idx').on(t.testId),
+    ],
+);
+
+export const attemptAnswers = pgTable(
+    'attempt_answers',
+    {
+        attemptId: uuid('attempt_id')
+            .notNull()
+            .references(() => attempts.id, { onDelete: 'cascade' }),
+        questionId: uuid('question_id')
+            .notNull()
+            .references(() => questions.id, { onDelete: 'cascade' }),
+        selectedKey: varchar('selected_key', { length: 1 }),
+        isCorrect: boolean('is_correct'),
+        timeSpentMs: integer('time_spent_ms').notNull().default(0),
+        markedForReview: boolean('marked_for_review').notNull().default(false),
+        guessed: boolean('guessed').notNull().default(false),
+        visitCount: integer('visit_count').notNull().default(0),
+        answeredAt: timestamp('answered_at', { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [
+        primaryKey({ columns: [t.attemptId, t.questionId] }),
+        index('attempt_answers_question_idx').on(t.questionId),
+    ],
+);
+
+/* ------------------------------------------------------- spaced repetition */
+
+export const reviewStates = pgTable(
+    'review_states',
+    {
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id, { onDelete: 'cascade' }),
+        questionId: uuid('question_id')
+            .notNull()
+            .references(() => questions.id, { onDelete: 'cascade' }),
+        rung: integer('rung').notNull().default(-1),
+        ease: real('ease').notNull().default(2.5),
+        intervalDays: integer('interval_days').notNull().default(0),
+        reps: integer('reps').notNull().default(0),
+        lapses: integer('lapses').notNull().default(0),
+        state: reviewStateEnum('state').notNull().default('new'),
+        dueAt: timestamp('due_at', { withTimezone: true }).notNull().defaultNow(),
+        lastReviewedAt: timestamp('last_reviewed_at', { withTimezone: true }),
+        updatedAt,
+    },
+    (t) => [
+        primaryKey({ columns: [t.ownerId, t.questionId] }),
+        index('review_states_owner_due_idx').on(t.ownerId, t.dueAt),
+        index('review_states_owner_state_idx').on(t.ownerId, t.state),
+    ],
+);
+
+export const reviewLogs = pgTable(
+    'review_logs',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id, { onDelete: 'cascade' }),
+        questionId: uuid('question_id')
+            .notNull()
+            .references(() => questions.id, { onDelete: 'cascade' }),
+        grade: reviewGradeEnum('grade').notNull(),
+        isCorrect: boolean('is_correct').notNull(),
+        source: reviewSourceEnum('source').notNull().default('attempt'),
+        /** Gap since the previous review — the x-axis of the retention curve. */
+        elapsedDays: real('elapsed_days').notNull().default(0),
+        intervalBefore: integer('interval_before').notNull().default(0),
+        intervalAfter: integer('interval_after').notNull().default(0),
+        easeAfter: real('ease_after').notNull().default(2.5),
+        timeSpentMs: integer('time_spent_ms').notNull().default(0),
+        reviewedAt: timestamp('reviewed_at', { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [
+        index('review_logs_owner_time_idx').on(t.ownerId, t.reviewedAt),
+        index('review_logs_question_idx').on(t.questionId),
+    ],
+);
+
+/* ------------------------------------------------------------- engagement */
+
+export const bookmarks = pgTable(
+    'bookmarks',
+    {
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id, { onDelete: 'cascade' }),
+        questionId: uuid('question_id')
+            .notNull()
+            .references(() => questions.id, { onDelete: 'cascade' }),
+        createdAt,
+    },
+    (t) => [primaryKey({ columns: [t.ownerId, t.questionId] })],
+);
+
+export const questionNotes = pgTable(
+    'question_notes',
+    {
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id, { onDelete: 'cascade' }),
+        questionId: uuid('question_id')
+            .notNull()
+            .references(() => questions.id, { onDelete: 'cascade' }),
+        body: text('body').notNull(),
+        updatedAt,
+    },
+    (t) => [primaryKey({ columns: [t.ownerId, t.questionId] })],
+);
+
+export const dailyActivity = pgTable(
+    'daily_activity',
+    {
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id, { onDelete: 'cascade' }),
+        day: date('day').notNull(),
+        questionsAnswered: integer('questions_answered').notNull().default(0),
+        correctCount: integer('correct_count').notNull().default(0),
+        reviewsDone: integer('reviews_done').notNull().default(0),
+        timeSpentMs: bigint('time_spent_ms', { mode: 'number' }).notNull().default(0),
+    },
+    (t) => [primaryKey({ columns: [t.ownerId, t.day] })],
+);
+
+/* -------------------------------------------------------------- relations */
+
+export const usersRelations = relations(users, ({ many }) => ({
+    questions: many(questions),
+    tests: many(tests),
+    attempts: many(attempts),
+    labelGroups: many(labelGroups),
+}));
+
+export const questionsRelations = relations(questions, ({ one, many }) => ({
+    owner: one(users, { fields: [questions.ownerId], references: [users.id] }),
+    import: one(imports, { fields: [questions.importId], references: [imports.id] }),
+    labels: many(questionLabels),
+}));
+
+export const labelGroupsRelations = relations(labelGroups, ({ one, many }) => ({
+    owner: one(users, { fields: [labelGroups.ownerId], references: [users.id] }),
+    labels: many(labels),
+}));
+
+export const labelsRelations = relations(labels, ({ one, many }) => ({
+    group: one(labelGroups, { fields: [labels.groupId], references: [labelGroups.id] }),
+    questions: many(questionLabels),
+}));
+
+export const questionLabelsRelations = relations(questionLabels, ({ one }) => ({
+    question: one(questions, { fields: [questionLabels.questionId], references: [questions.id] }),
+    label: one(labels, { fields: [questionLabels.labelId], references: [labels.id] }),
+}));
+
+export const testsRelations = relations(tests, ({ one, many }) => ({
+    owner: one(users, { fields: [tests.ownerId], references: [users.id] }),
+    questions: many(testQuestions),
+    attempts: many(attempts),
+}));
+
+export const testQuestionsRelations = relations(testQuestions, ({ one }) => ({
+    test: one(tests, { fields: [testQuestions.testId], references: [tests.id] }),
+    question: one(questions, { fields: [testQuestions.questionId], references: [questions.id] }),
+}));
+
+export const attemptsRelations = relations(attempts, ({ one, many }) => ({
+    owner: one(users, { fields: [attempts.ownerId], references: [users.id] }),
+    test: one(tests, { fields: [attempts.testId], references: [tests.id] }),
+    answers: many(attemptAnswers),
+}));
+
+export const attemptAnswersRelations = relations(attemptAnswers, ({ one }) => ({
+    attempt: one(attempts, { fields: [attemptAnswers.attemptId], references: [attempts.id] }),
+    question: one(questions, { fields: [attemptAnswers.questionId], references: [questions.id] }),
+}));
+
+export type User = typeof users.$inferSelect;
+export type Question = typeof questions.$inferSelect;
+export type Test = typeof tests.$inferSelect;
+export type Attempt = typeof attempts.$inferSelect;
+export type ReviewStateRow = typeof reviewStates.$inferSelect;

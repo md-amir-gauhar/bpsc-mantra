@@ -1,0 +1,42 @@
+import { zValidator } from '@hono/zod-validator';
+import { eq } from 'drizzle-orm';
+import { users } from '@mantra/db';
+import { profileUpdateSchema } from '@mantra/shared';
+import { invalidateUser } from '../auth.ts';
+import { db } from '../db.ts';
+import { router } from '../router.ts';
+
+export const meRoute = router()
+    .get('/', (c) => {
+        const user = c.get('user');
+        return c.json({
+            user: {
+                id: user.id,
+                email: user.email,
+                displayName: user.displayName,
+                photoUrl: user.photoUrl,
+                plan: user.plan,
+                timezone: user.timezone,
+                dailyGoal: user.dailyGoal,
+                reviewDailyCap: user.reviewDailyCap,
+                examDate: user.examDate,
+                streakCount: user.streakCount,
+                longestStreak: user.longestStreak,
+                createdAt: user.createdAt,
+            },
+        });
+    })
+
+    .patch('/', zValidator('json', profileUpdateSchema), async (c) => {
+        const current = c.get('user');
+        const patch = c.req.valid('json');
+
+        const [user] = await db
+            .update(users)
+            .set({ ...patch, updatedAt: new Date() })
+            .where(eq(users.id, current.id))
+            .returning();
+
+        invalidateUser(current.firebaseUid);
+        return c.json({ user });
+    });

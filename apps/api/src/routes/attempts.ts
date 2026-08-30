@@ -1,0 +1,408 @@
+import { zValidator } from '@hono/zod-validator';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { HTTPException } from 'hono/http-exception';
+import { z } from 'zod';
+import { attemptAnswers, attempts, questions, testQuestions, tests } from '@mantra/db';
+import {
+    attemptStartSchema,
+    attemptSubmitSchema,
+    attemptSyncSchema,
+    hashToSeed,
+    scoreAttempt,
+    seededShuffle,
+    smartFilterSchema,
+    type OptionKey,
+} from '@mantra/shared';
+import { db } from '../db.ts';
+import { selectQuestions } from '../lib/questions.ts';
+import { recordOutcomes } from '../lib/review.ts';
+import { router } from '../router.ts';
+
+const idParam = z.object({ id: z.string().uuid() });
+
+type PublicQuestion = {
+    id: string;
+    stem: string;
+    options: { key: string; text: string }[];
+    difficulty: string | null;
+    sourceRef: string | null;
+    correctKey?: string;
+    explanation?: string | null;
+};
+
+/** Exam mode must not ship the key to the client; practice mode needs it. */
+function toPublic(
+    row: {
+        id: string;
+        stem: string;
+        options: { key: string; text: string }[];
+        difficulty: string | null;
+        sourceRef: string | null;
+        correctKey: string;
+        explanation: string | null;
+    },
+    revealAnswers: boolean,
+): PublicQuestion {
+    const base: PublicQuestion = {
+        id: row.id,
+        stem: row.stem,
+        options: row.options,
+        difficulty: row.difficulty,
+        sourceRef: row.sourceRef,
+    };
+    return revealAnswers ? { ...base, correctKey: row.correctKey, explanation: row.explanation } : base;
+}
+
+async function loadQuestions(ownerId: string, ids: string[]) {
+    if (!ids.length) return [];
+    const rows = await db
+        .select({
+            id: questions.id,
+            stem: questions.stem,
+            options: questions.options,
+            difficulty: questions.difficulty,
+            sourceRef: questions.sourceRef,
+            correctKey: questions.correctKey,
+            explanation: questions.explanation,
+        })
+        .from(questions)
+        .where(and(eq(questions.ownerId, ownerId), inArray(questions.id, ids)));
+
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return ids.map((id) => byId.get(id)).filter((r): r is (typeof rows)[number] => Boolean(r));
+}
+
+export const attemptsRoute = router()
+    .get('/', async (c) => {
+        const ownerId = c.get('user').id;
+        const rows = await db
+            .select({
+                id: attempts.id,
+                testId: attempts.testId,
+                testTitle: attempts.testTitle,
+                mode: attempts.mode,
+                state: attempts.state,
+                score: attempts.score,
+                maxScore: attempts.maxScore,
+                percentage: attempts.percentage,
+                accuracy: attempts.accuracy,
+                correctCount: attempts.correctCount,
+                wrongCount: attempts.wrongCount,
+                skippedCount: attempts.skippedCount,
+                durationMs: attempts.durationMs,
+                startedAt: attempts.startedAt,
+                submittedAt: attempts.submittedAt,
+                questionCount: sql<number>`jsonb_array_length(${attempts.questionOrder})`,
+            })
+            .from(attempts)
+            .where(eq(attempts.ownerId, ownerId))
+            .orderBy(desc(attempts.startedAt))
+            .limit(50);
+
+        return c.json({ attempts: rows });
+    })
+
+    .post('/', zValidator('json', attemptStartSchema), async (c) => {
+        const user = c.get('user');
+        const { testId, mode } = c.req.valid('json');
+
+        const [test] = await db
+            .select()
+            .from(tests)
+            .where(and(eq(tests.id, testId), eq(tests.ownerId, user.id)));
+
+        if (!test) throw new HTTPException(404, { message: 'Test not found' });
+
+        let questionIds: string[];
+        if (test.kind === 'static') {
+            const rows = await db
+                .select({ id: testQuestions.questionId })
+                .from(testQuestions)
+                .where(eq(testQuestions.testId, test.id))
+                .orderBy(sql`${testQuestions.position} ASC`);
+            questionIds = rows.map((r) => r.id);
+        } else {
+            const rows = await selectQuestions(user.id, smartFilterSchema.parse(test.filter ?? {}));
+            questionIds = rows.map((r) => r.id);
+        }
+
+        if (!questionIds.length) {
+            throw new HTTPException(400, { message: 'This test has no questions right now' });
+        }
+
+        const seed = hashToSeed(`${test.id}:${Date.now()}`);
+        const order = test.config.shuffleQuestions ? seededShuffle(questionIds, seed) : questionIds;
+
+        const [attempt] = await db
+            .insert(attempts)
+            .values({
+                ownerId: user.id,
+                testId: test.id,
+                testTitle: test.title,
+                mode,
+                state: 'in_progress',
+                config: test.config,
+                questionOrder: order,
+                seed,
+            })
+            .returning();
+
+        if (!attempt) throw new HTTPException(500, { message: 'Could not start attempt' });
+
+        const rows = await loadQuestions(user.id, order);
+        return c.json(
+            {
+                attempt,
+                questions: rows.map((row) => toPublic(row, mode !== 'exam')),
+            },
+            201,
+        );
+    })
+
+    .get('/:id', zValidator('param', idParam), async (c) => {
+        const ownerId = c.get('user').id;
+        const { id } = c.req.valid('param');
+
+        const [attempt] = await db
+            .select()
+            .from(attempts)
+            .where(and(eq(attempts.id, id), eq(attempts.ownerId, ownerId)));
+
+        if (!attempt) throw new HTTPException(404, { message: 'Attempt not found' });
+
+        const [rows, saved] = await Promise.all([
+            loadQuestions(ownerId, attempt.questionOrder),
+            db.select().from(attemptAnswers).where(eq(attemptAnswers.attemptId, id)),
+        ]);
+
+        const reveal = attempt.state === 'submitted' || attempt.mode !== 'exam';
+
+        return c.json({
+            attempt,
+            questions: rows.map((row) => toPublic(row, reveal)),
+            answers: saved,
+        });
+    })
+
+    /** Autosave. Called on a debounce so a refresh or dead battery costs nothing. */
+    .patch('/:id', zValidator('param', idParam), zValidator('json', attemptSyncSchema), async (c) => {
+        const ownerId = c.get('user').id;
+        const { id } = c.req.valid('param');
+        const { answers } = c.req.valid('json');
+
+        const [attempt] = await db
+            .select({ id: attempts.id, state: attempts.state, order: attempts.questionOrder })
+            .from(attempts)
+            .where(and(eq(attempts.id, id), eq(attempts.ownerId, ownerId)));
+
+        if (!attempt) throw new HTTPException(404, { message: 'Attempt not found' });
+        if (attempt.state !== 'in_progress') {
+            throw new HTTPException(409, { message: 'This attempt is already submitted' });
+        }
+
+        const allowed = new Set(attempt.order);
+        const rows = answers.filter((a) => allowed.has(a.questionId));
+        if (!rows.length) return c.json({ saved: 0 });
+
+        await db
+            .insert(attemptAnswers)
+            .values(
+                rows.map((a) => ({
+                    attemptId: id,
+                    questionId: a.questionId,
+                    selectedKey: a.selectedKey,
+                    timeSpentMs: a.timeSpentMs,
+                    markedForReview: a.markedForReview,
+                    guessed: a.guessed,
+                })),
+            )
+            .onConflictDoUpdate({
+                target: [attemptAnswers.attemptId, attemptAnswers.questionId],
+                set: {
+                    selectedKey: sql`excluded.selected_key`,
+                    timeSpentMs: sql`excluded.time_spent_ms`,
+                    markedForReview: sql`excluded.marked_for_review`,
+                    guessed: sql`excluded.guessed`,
+                    visitCount: sql`${attemptAnswers.visitCount} + 1`,
+                    answeredAt: sql`now()`,
+                },
+            });
+
+        return c.json({ saved: rows.length });
+    })
+
+    .post('/:id/submit', zValidator('param', idParam), zValidator('json', attemptSubmitSchema), async (c) => {
+        const user = c.get('user');
+        const { id } = c.req.valid('param');
+        const body = c.req.valid('json');
+
+        const result = await db.transaction(async (tx) => {
+            const [attempt] = await tx
+                .select()
+                .from(attempts)
+                .where(and(eq(attempts.id, id), eq(attempts.ownerId, user.id)));
+
+            if (!attempt) throw new HTTPException(404, { message: 'Attempt not found' });
+            if (attempt.state === 'submitted') {
+                throw new HTTPException(409, { message: 'This attempt is already submitted' });
+            }
+
+            const allowed = new Set(attempt.questionOrder);
+            const submitted = new Map(
+                body.answers.filter((a) => allowed.has(a.questionId)).map((a) => [a.questionId, a]),
+            );
+
+            const rows = await tx
+                .select({
+                    id: questions.id,
+                    correctKey: questions.correctKey,
+                })
+                .from(questions)
+                .where(and(eq(questions.ownerId, user.id), inArray(questions.id, attempt.questionOrder)));
+
+            const keyById = new Map(rows.map((r) => [r.id, r.correctKey as OptionKey]));
+
+            const graded = attempt.questionOrder.flatMap((questionId) => {
+                const correctKey = keyById.get(questionId);
+                if (!correctKey) return [];
+                const answer = submitted.get(questionId);
+                return [
+                    {
+                        questionId,
+                        selectedKey: (answer?.selectedKey ?? null) as OptionKey | null,
+                        correctKey,
+                        timeSpentMs: answer?.timeSpentMs ?? 0,
+                        markedForReview: answer?.markedForReview ?? false,
+                        guessed: answer?.guessed ?? false,
+                    },
+                ];
+            });
+
+            const score = scoreAttempt(graded, {
+                marksPerCorrect: attempt.config.marksPerCorrect,
+                negativeMarks: attempt.config.negativeMarks,
+            });
+
+            await tx
+                .insert(attemptAnswers)
+                .values(
+                    graded.map((g) => ({
+                        attemptId: id,
+                        questionId: g.questionId,
+                        selectedKey: g.selectedKey,
+                        isCorrect: g.selectedKey === null ? null : g.selectedKey === g.correctKey,
+                        timeSpentMs: g.timeSpentMs,
+                        markedForReview: g.markedForReview,
+                        guessed: g.guessed,
+                    })),
+                )
+                .onConflictDoUpdate({
+                    target: [attemptAnswers.attemptId, attemptAnswers.questionId],
+                    set: {
+                        selectedKey: sql`excluded.selected_key`,
+                        isCorrect: sql`excluded.is_correct`,
+                        timeSpentMs: sql`excluded.time_spent_ms`,
+                        markedForReview: sql`excluded.marked_for_review`,
+                        guessed: sql`excluded.guessed`,
+                    },
+                });
+
+            const now = new Date();
+
+            // Questions the user never even looked at shouldn't poison the schedule.
+            const seen = graded.filter((g) => g.selectedKey !== null || g.timeSpentMs > 0);
+            const reviews = await recordOutcomes(
+                tx,
+                user.id,
+                seen.map((g) => ({
+                    questionId: g.questionId,
+                    isCorrect: g.selectedKey === g.correctKey,
+                    timeSpentMs: g.timeSpentMs,
+                    guessed: g.guessed,
+                })),
+                'attempt',
+                { now, examDate: user.examDate ? new Date(user.examDate) : null },
+            );
+
+            const [updated] = await tx
+                .update(attempts)
+                .set({
+                    state: 'submitted',
+                    score: score.score,
+                    maxScore: score.maxScore,
+                    percentage: score.percentage,
+                    accuracy: score.accuracy,
+                    correctCount: score.correct,
+                    wrongCount: score.wrong,
+                    skippedCount: score.skipped,
+                    durationMs: body.durationMs,
+                    submittedAt: now,
+                })
+                .where(eq(attempts.id, id))
+                .returning();
+
+            if (attempt.testId) {
+                await tx
+                    .update(tests)
+                    .set({
+                        attemptCount: sql`${tests.attemptCount} + 1`,
+                        bestPercentage: sql`GREATEST(COALESCE(${tests.bestPercentage}, 0), ${score.percentage})`,
+                        lastAttemptedAt: now,
+                    })
+                    .where(eq(tests.id, attempt.testId));
+            }
+
+            return { attempt: updated, score, reviews };
+        });
+
+        return c.json(result);
+    })
+
+    /** Solution review: correct keys, explanations and per-question timing. */
+    .get('/:id/result', zValidator('param', idParam), async (c) => {
+        const ownerId = c.get('user').id;
+        const { id } = c.req.valid('param');
+
+        const [attempt] = await db
+            .select()
+            .from(attempts)
+            .where(and(eq(attempts.id, id), eq(attempts.ownerId, ownerId)));
+
+        if (!attempt) throw new HTTPException(404, { message: 'Attempt not found' });
+        if (attempt.state !== 'submitted') {
+            throw new HTTPException(409, { message: 'Submit the attempt to see solutions' });
+        }
+
+        const [rows, answers] = await Promise.all([
+            loadQuestions(ownerId, attempt.questionOrder),
+            db.select().from(attemptAnswers).where(eq(attemptAnswers.attemptId, id)),
+        ]);
+
+        const answerById = new Map(answers.map((a) => [a.questionId, a]));
+
+        return c.json({
+            attempt,
+            questions: rows.map((row) => {
+                const answer = answerById.get(row.id);
+                return {
+                    ...row,
+                    selectedKey: answer?.selectedKey ?? null,
+                    isCorrect: answer?.isCorrect ?? null,
+                    timeSpentMs: answer?.timeSpentMs ?? 0,
+                    markedForReview: answer?.markedForReview ?? false,
+                };
+            }),
+        });
+    })
+
+    .delete('/:id', zValidator('param', idParam), async (c) => {
+        const ownerId = c.get('user').id;
+        const { id } = c.req.valid('param');
+        const deleted = await db
+            .delete(attempts)
+            .where(and(eq(attempts.id, id), eq(attempts.ownerId, ownerId)))
+            .returning({ id: attempts.id });
+
+        if (!deleted.length) throw new HTTPException(404, { message: 'Attempt not found' });
+        return c.json({ ok: true });
+    });

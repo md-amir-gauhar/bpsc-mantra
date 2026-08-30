@@ -1,0 +1,183 @@
+import { createHash } from 'node:crypto';
+import { zValidator } from '@hono/zod-validator';
+import { desc, eq, sql } from 'drizzle-orm';
+import { imports, questionLabels, questions, testQuestions, tests } from '@mantra/db';
+import { DEFAULT_TEST_CONFIG, LIMITS, contentKey, importCommitSchema } from '@mantra/shared';
+import { db } from '../db.ts';
+import { labelKey, parseLabelRef, resolveLabels, type LabelRef } from '../lib/labels.ts';
+import { router } from '../router.ts';
+
+function hashQuestion(question: { stem: string; options: { text: string }[] }): string {
+    return createHash('sha256').update(contentKey(question)).digest('hex');
+}
+
+function chunk<T>(items: T[], size: number): T[][] {
+    const out: T[][] = [];
+    for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+    return out;
+}
+
+export const importsRoute = router()
+    .get('/', async (c) => {
+        const rows = await db
+            .select()
+            .from(imports)
+            .where(eq(imports.ownerId, c.get('user').id))
+            .orderBy(desc(imports.createdAt))
+            .limit(50);
+        return c.json({ imports: rows });
+    })
+
+    /**
+     * Commits an already-parsed and user-approved CSV. Parsing happens in the
+     * browser so the preview the user signs off on is exactly what lands here.
+     */
+    .post('/', zValidator('json', importCommitSchema), async (c) => {
+        const user = c.get('user');
+        const body = c.req.valid('json');
+
+        const result = await db.transaction(async (tx) => {
+            const [importRow] = await tx
+                .insert(imports)
+                .values({
+                    ownerId: user.id,
+                    fileName: body.fileName,
+                    status: 'pending',
+                    rowCount: body.questions.length,
+                    mapping: {},
+                })
+                .returning();
+
+            if (!importRow) throw new Error('Could not create import');
+
+            // Dedupe within the payload before touching the database.
+            const seen = new Set<string>();
+            const prepared = body.questions.flatMap((question) => {
+                const hash = hashQuestion(question);
+                if (seen.has(hash)) return [];
+                seen.add(hash);
+                return [{ question, hash }];
+            });
+
+            const idByHash = new Map<string, string>();
+            let insertedCount = 0;
+
+            for (const batch of chunk(prepared, LIMITS.importChunkSize)) {
+                const rows = await tx
+                    .insert(questions)
+                    .values(
+                        batch.map(({ question, hash }) => ({
+                            ownerId: user.id,
+                            importId: importRow.id,
+                            stem: question.stem,
+                            options: question.options,
+                            correctKey: question.correctKey,
+                            explanation: question.explanation ?? null,
+                            sourceRef: question.sourceRef ?? null,
+                            difficulty: question.difficulty ?? null,
+                            contentHash: hash,
+                        })),
+                    )
+                    .onConflictDoUpdate({
+                        target: [questions.ownerId, questions.contentHash],
+                        // Touch the row so we can read its id back; review history survives.
+                        set: { updatedAt: sql`now()` },
+                    })
+                    .returning({
+                        id: questions.id,
+                        contentHash: questions.contentHash,
+                        isNew: sql<boolean>`(xmax = 0)`,
+                    });
+
+                for (const row of rows) {
+                    idByHash.set(row.contentHash, row.id);
+                    if (row.isNew) insertedCount += 1;
+                }
+            }
+
+            const refs: LabelRef[] = [];
+            const bulkRefs = body.applyLabels
+                .map(parseLabelRef)
+                .filter((r): r is LabelRef => r !== null);
+            refs.push(...bulkRefs);
+
+            for (const { question } of prepared) {
+                for (const [group, value] of Object.entries(question.labels)) {
+                    if (body.labelGroups.length && !body.labelGroups.includes(group)) continue;
+                    refs.push({ group, name: value });
+                }
+            }
+
+            const labelIds = await resolveLabels(tx, user.id, refs);
+
+            const links: { questionId: string; labelId: string }[] = [];
+            for (const { question, hash } of prepared) {
+                const questionId = idByHash.get(hash);
+                if (!questionId) continue;
+
+                for (const ref of bulkRefs) {
+                    const labelId = labelIds.get(labelKey(ref.group, ref.name));
+                    if (labelId) links.push({ questionId, labelId });
+                }
+                for (const [group, value] of Object.entries(question.labels)) {
+                    if (body.labelGroups.length && !body.labelGroups.includes(group)) continue;
+                    const labelId = labelIds.get(labelKey(group, value));
+                    if (labelId) links.push({ questionId, labelId });
+                }
+            }
+
+            for (const batch of chunk(links, LIMITS.importChunkSize)) {
+                await tx.insert(questionLabels).values(batch).onConflictDoNothing();
+            }
+
+            const questionIds = [...idByHash.values()];
+            let createdTest: { id: string; title: string } | null = null;
+
+            if (body.testTitle) {
+                const [test] = await tx
+                    .insert(tests)
+                    .values({
+                        ownerId: user.id,
+                        title: body.testTitle,
+                        description: `Imported from ${body.fileName}`,
+                        kind: 'static',
+                        config: {
+                            ...DEFAULT_TEST_CONFIG,
+                            durationMinutes: Math.max(5, Math.round(questionIds.length * 0.75)),
+                        },
+                        questionCount: questionIds.length,
+                    })
+                    .returning({ id: tests.id, title: tests.title });
+
+                if (test) {
+                    createdTest = test;
+                    const ordered = questionIds
+                        .slice(0, LIMITS.maxQuestionsPerTest)
+                        .map((questionId, position) => ({ testId: test.id, questionId, position }));
+                    for (const batch of chunk(ordered, LIMITS.importChunkSize)) {
+                        await tx.insert(testQuestions).values(batch).onConflictDoNothing();
+                    }
+                }
+            }
+
+            await tx
+                .update(imports)
+                .set({
+                    status: 'completed',
+                    importedCount: insertedCount,
+                    duplicateCount: prepared.length - insertedCount,
+                    skippedCount: body.questions.length - prepared.length,
+                })
+                .where(eq(imports.id, importRow.id));
+
+            return {
+                importId: importRow.id,
+                total: body.questions.length,
+                imported: insertedCount,
+                duplicates: prepared.length - insertedCount,
+                test: createdTest,
+            };
+        });
+
+        return c.json(result, 201);
+    });
