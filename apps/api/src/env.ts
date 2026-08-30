@@ -11,6 +11,16 @@ const envSchema = z.object({
     FIREBASE_CLIENT_EMAIL: z.string().optional(),
     FIREBASE_PRIVATE_KEY: z.string().optional(),
 
+    // Web push. Generate a pair with: pnpm --filter @mantra/api exec web-push generate-vapid-keys
+    VAPID_PUBLIC_KEY: z.string().optional(),
+    VAPID_PRIVATE_KEY: z.string().optional(),
+    VAPID_SUBJECT: z.string().default('mailto:support@mantra.app'),
+    /** Set false on extra instances so only one sends the daily reminders. */
+    ENABLE_REMINDER_SCHEDULER: z
+        .string()
+        .optional()
+        .transform((v) => v !== 'false'),
+
     /**
      * Local-only escape hatch so the app runs before Firebase is configured.
      * Refused outright when NODE_ENV is production.
@@ -33,6 +43,8 @@ export const env = parsed.data;
 export const isProd = env.NODE_ENV === 'production';
 
 export const devBypassEnabled = env.AUTH_DEV_BYPASS && !isProd;
+
+export const pushEnabled = Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY);
 
 if (env.AUTH_DEV_BYPASS && isProd) {
     throw new Error('AUTH_DEV_BYPASS cannot be enabled in production');

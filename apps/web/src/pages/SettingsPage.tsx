@@ -4,6 +4,7 @@ import { CalendarClock, LogOut, Plus, Tags, Target, Trash2 } from 'lucide-react'
 import { toast } from 'sonner';
 import { useAuth } from '@/auth/AuthProvider';
 import { api } from '@/lib/api';
+import { NotificationSettings } from '@/components/NotificationSettings';
 import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Input, Label, Skeleton } from '@/components/ui';
 
 export function SettingsPage() {
@@ -124,6 +125,8 @@ export function SettingsPage() {
                     </div>
                 </CardBody>
             </Card>
+
+            {me.data && <NotificationSettings user={me.data.user} />}
 
             <Card>
                 <CardHeader>

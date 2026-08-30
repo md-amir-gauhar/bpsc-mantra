@@ -168,12 +168,38 @@ export const noteUpsertSchema = z.object({
     body: z.string().trim().max(4000),
 });
 
+/** Rejects junk before it reaches `now() AT TIME ZONE ...` in the reminder query. */
+export function isValidTimezone(value: string): boolean {
+    try {
+        new Intl.DateTimeFormat('en-US', { timeZone: value });
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 export const profileUpdateSchema = z.object({
     displayName: z.string().trim().min(1).max(80).optional(),
-    timezone: z.string().trim().max(64).optional(),
+    timezone: z.string().trim().max(64).refine(isValidTimezone, 'Unknown timezone').optional(),
     dailyGoal: z.number().int().min(5).max(500).optional(),
     examDate: z.string().date().nullable().optional(),
     reviewDailyCap: z.number().int().min(10).max(1000).optional(),
+    remindersEnabled: z.boolean().optional(),
+    reminderHour: z.number().int().min(0).max(23).optional(),
+    streakNudgeEnabled: z.boolean().optional(),
+});
+
+export const pushSubscribeSchema = z.object({
+    endpoint: z.string().url().max(2000),
+    keys: z.object({
+        p256dh: z.string().min(1).max(255),
+        auth: z.string().min(1).max(255),
+    }),
+    userAgent: z.string().max(400).optional(),
+});
+
+export const pushUnsubscribeSchema = z.object({
+    endpoint: z.string().url().max(2000),
 });
 
 export const paginationSchema = z.object({

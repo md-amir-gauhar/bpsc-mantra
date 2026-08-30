@@ -5,7 +5,11 @@ import { BrowserRouter } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AuthProvider } from '@/auth/AuthProvider';
 import { App } from '@/App';
+import { PwaBanners } from '@/components/PwaBanners';
+import { initPwa } from '@/lib/pwa';
 import '@/index.css';
+
+initPwa();
 
 const queryClient = new QueryClient({
     defaultOptions: {
@@ -25,6 +29,7 @@ createRoot(document.getElementById('root')!).render(
             <AuthProvider>
                 <BrowserRouter>
                     <App />
+                    <PwaBanners />
                     <Toaster
                         theme="dark"
                         position="bottom-right"

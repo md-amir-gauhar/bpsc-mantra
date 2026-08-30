@@ -53,6 +53,12 @@ export const users = pgTable(
         streakCount: integer('streak_count').notNull().default(0),
         longestStreak: integer('longest_streak').notNull().default(0),
         lastActiveOn: date('last_active_on'),
+        remindersEnabled: boolean('reminders_enabled').notNull().default(true),
+        /** Hour of day in the user's own timezone, 0-23. */
+        reminderHour: integer('reminder_hour').notNull().default(8),
+        streakNudgeEnabled: boolean('streak_nudge_enabled').notNull().default(true),
+        lastRemindedOn: date('last_reminded_on'),
+        lastStreakNudgeOn: date('last_streak_nudge_on'),
         createdAt,
         updatedAt,
     },
@@ -389,6 +395,30 @@ export const dailyActivity = pgTable(
     (t) => [primaryKey({ columns: [t.ownerId, t.day] })],
 );
 
+/* ------------------------------------------------------------ web push */
+
+export const pushSubscriptions = pgTable(
+    'push_subscriptions',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id, { onDelete: 'cascade' }),
+        endpoint: text('endpoint').notNull(),
+        p256dh: text('p256dh').notNull(),
+        auth: text('auth').notNull(),
+        userAgent: text('user_agent'),
+        /** Pruned once a push gateway rejects us enough times in a row. */
+        failureCount: integer('failure_count').notNull().default(0),
+        lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+        createdAt,
+    },
+    (t) => [
+        uniqueIndex('push_subscriptions_endpoint_idx').on(t.endpoint),
+        index('push_subscriptions_owner_idx').on(t.ownerId),
+    ],
+);
+
 /* -------------------------------------------------------------- relations */
 
 export const usersRelations = relations(users, ({ many }) => ({
@@ -446,3 +476,4 @@ export type Question = typeof questions.$inferSelect;
 export type Test = typeof tests.$inferSelect;
 export type Attempt = typeof attempts.$inferSelect;
 export type ReviewStateRow = typeof reviewStates.$inferSelect;
+export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;

@@ -11,6 +11,7 @@ import { importsRoute } from './routes/imports.ts';
 import { labelsRoute } from './routes/labels.ts';
 import { meRoute } from './routes/me.ts';
 import { questionsRoute } from './routes/questions.ts';
+import { pushRoute } from './routes/push.ts';
 import { reviewsRoute } from './routes/reviews.ts';
 import { statsRoute } from './routes/stats.ts';
 import { testsRoute } from './routes/tests.ts';
@@ -42,6 +43,7 @@ const api = app
     .route('/tests', testsRoute)
     .route('/attempts', attemptsRoute)
     .route('/reviews', reviewsRoute)
+    .route('/push', pushRoute)
     .route('/stats', statsRoute);
 
 app.onError((error, c) => {

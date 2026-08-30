@@ -74,8 +74,36 @@ export const api = {
 
     me: {
         get: () => get<{ user: Me }>('/api/me'),
-        update: (body: Partial<Pick<Me, 'displayName' | 'timezone' | 'dailyGoal' | 'examDate' | 'reviewDailyCap'>>) =>
-            patch<{ user: Me }>('/api/me', body),
+        update: (
+            body: Partial<
+                Pick<
+                    Me,
+                    | 'displayName'
+                    | 'timezone'
+                    | 'dailyGoal'
+                    | 'examDate'
+                    | 'reviewDailyCap'
+                    | 'remindersEnabled'
+                    | 'reminderHour'
+                    | 'streakNudgeEnabled'
+                >
+            >,
+        ) => patch<{ user: Me }>('/api/me', body),
+    },
+
+    push: {
+        key: () => get<{ enabled: boolean; publicKey: string | null }>('/api/push/key'),
+        subscriptions: () =>
+            get<{
+                subscriptions: { id: string; userAgent: string | null; createdAt: string; lastUsedAt: string | null }[];
+            }>('/api/push/subscriptions'),
+        subscribe: (body: {
+            endpoint: string;
+            keys: { p256dh: string; auth: string };
+            userAgent?: string;
+        }) => post<{ id: string | null }>('/api/push/subscribe', body),
+        unsubscribe: (body: { endpoint: string }) => post<{ ok: true }>('/api/push/unsubscribe', body),
+        test: () => post<{ sent: number; pruned: number }>('/api/push/test'),
     },
 
     imports: {

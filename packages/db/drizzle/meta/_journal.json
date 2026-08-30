@@ -8,6 +8,13 @@
       "when": 1788088021546,
       "tag": "0000_bizarre_sprite",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1788089161329,
+      "tag": "0001_robust_vulture",
+      "breakpoints": true
     }
   ]
 }

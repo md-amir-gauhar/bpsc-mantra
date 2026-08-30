@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { app } from './app.ts';
 import { devBypassEnabled, env } from './env.ts';
+import { startReminderScheduler } from './lib/reminders.ts';
 
 if (devBypassEnabled) {
     console.warn(
@@ -10,4 +11,5 @@ if (devBypassEnabled) {
 
 serve({ fetch: app.fetch, port: env.PORT }, (info) => {
     console.log(`  Mantra API listening on http://localhost:${info.port}`);
+    startReminderScheduler();
 });

@@ -20,6 +20,9 @@ export interface Me {
     examDate: string | null;
     streakCount: number;
     longestStreak: number;
+    remindersEnabled: boolean;
+    reminderHour: number;
+    streakNudgeEnabled: boolean;
     createdAt: string;
 }
 

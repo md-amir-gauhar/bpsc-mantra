@@ -22,6 +22,9 @@ export const meRoute = router()
                 examDate: user.examDate,
                 streakCount: user.streakCount,
                 longestStreak: user.longestStreak,
+                remindersEnabled: user.remindersEnabled,
+                reminderHour: user.reminderHour,
+                streakNudgeEnabled: user.streakNudgeEnabled,
                 createdAt: user.createdAt,
             },
         });
