@@ -1,4 +1,5 @@
-import type { ReviewCardState, ReviewGrade } from './constants.ts';
+import type { MagazineBox, ReviewCardState, ReviewGrade } from './constants.ts';
+import { MAGAZINE_BOX_DAYS } from './constants.ts';
 
 /**
  * Adaptive-ladder scheduler.
@@ -245,6 +246,44 @@ const RETENTION_BUCKETS: ReadonlyArray<[label: string, min: number, max: number]
     ['1-2m', 30, 60],
     ['2m+', 60, Infinity],
 ];
+
+export interface MagazineSrsCard {
+    box: number;
+    lastReviewedAt: Date | null;
+    nextDueAt: Date;
+}
+
+export function newMagazineSrs(now: Date = new Date()): MagazineSrsCard {
+    return { box: 0, lastReviewedAt: null, nextDueAt: now };
+}
+
+/**
+ * Outer magazine Leitner: a clean full/wrongs attempt with no remaining
+ * wrongs promotes the month; any remaining miss resets to box 0 (1 day).
+ * Unreviewed months start due now; the first pass schedules the 1-day box.
+ */
+export function scheduleMagazine(
+    card: MagazineSrsCard,
+    passed: boolean,
+    now: Date = new Date(),
+): MagazineSrsCard {
+    const maxBox = MAGAZINE_BOX_DAYS.length - 1;
+    let nextBox: number;
+    if (!passed) nextBox = 0;
+    else if (card.lastReviewedAt === null) nextBox = 0;
+    else nextBox = Math.min(card.box + 1, maxBox);
+
+    const days = MAGAZINE_BOX_DAYS[nextBox as MagazineBox] ?? MAGAZINE_BOX_DAYS[0];
+    return {
+        box: nextBox,
+        lastReviewedAt: now,
+        nextDueAt: new Date(now.getTime() + days * DAY_MS),
+    };
+}
+
+export function isMagazineDue(card: MagazineSrsCard, now: Date = new Date()): boolean {
+    return card.nextDueAt.getTime() <= now.getTime();
+}
 
 export function retentionCurve(
     logs: ReadonlyArray<{ elapsedDays: number; isCorrect: boolean }>,

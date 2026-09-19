@@ -50,15 +50,36 @@ export const questionInputSchema = z
 
 export type QuestionInput = z.infer<typeof questionInputSchema>;
 
-export const importCommitSchema = z.object({
-    fileName: z.string().trim().min(1).max(255),
-    testTitle: z.string().trim().min(1).max(120).optional(),
-    questions: z.array(questionInputSchema).min(1).max(LIMITS.csvMaxRows),
-    /** CSV columns promoted to label groups, e.g. ["Subject", "Month"]. */
-    labelGroups: z.array(z.string().trim().min(1).max(60)).max(12).default([]),
-    /** Labels applied to every question in the import, as `groupName:labelName`. */
-    applyLabels: z.array(z.string().trim().min(1).max(140)).max(20).default([]),
+export const magazineCreateSchema = z.object({
+    title: z.string().trim().min(1).max(120),
+    month: z.number().int().min(1).max(12),
+    year: z.number().int().min(2000).max(2100),
 });
+export type MagazineCreate = z.infer<typeof magazineCreateSchema>;
+
+export const magazineUpdateSchema = magazineCreateSchema.partial();
+
+export const importCommitSchema = z
+    .object({
+        fileName: z.string().trim().min(1).max(255),
+        testTitle: z.string().trim().min(1).max(120).optional(),
+        questions: z.array(questionInputSchema).min(1).max(LIMITS.csvMaxRows),
+        /** CSV columns promoted to label groups, e.g. ["Subject", "Month"]. */
+        labelGroups: z.array(z.string().trim().min(1).max(60)).max(12).default([]),
+        /** Labels applied to every question in the import, as `groupName:labelName`. */
+        applyLabels: z.array(z.string().trim().min(1).max(140)).max(20).default([]),
+        magazineId: uuid.optional(),
+        newMagazine: magazineCreateSchema.optional(),
+    })
+    .superRefine((value, ctx) => {
+        if (value.magazineId && value.newMagazine) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['magazineId'],
+                message: 'Pick an existing magazine or create one, not both',
+            });
+        }
+    });
 
 export const testConfigSchema = z.object({
     durationMinutes: z.number().int().min(1).max(600).nullable().default(30),
@@ -76,6 +97,7 @@ export const smartFilterSchema = z.object({
     status: questionStatusSchema.default('all'),
     difficulties: z.array(difficultySchema).max(3).default([]),
     importIds: z.array(uuid).max(50).default([]),
+    magazineIds: z.array(uuid).max(50).default([]),
     search: z.string().trim().max(200).optional(),
     limit: z.number().int().min(1).max(LIMITS.maxQuestionsPerTest).default(25),
     order: z.enum(['random', 'due', 'newest', 'oldest', 'accuracy']).default('random'),

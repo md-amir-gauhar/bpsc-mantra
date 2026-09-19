@@ -15,6 +15,13 @@
       "when": 1788089161329,
       "tag": "0001_robust_vulture",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1789844978431,
+      "tag": "0002_striped_taskmaster",
+      "breakpoints": true
     }
   ]
 }

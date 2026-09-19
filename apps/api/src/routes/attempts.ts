@@ -14,6 +14,7 @@ import {
     type OptionKey,
 } from '@mantra/shared';
 import { db } from '../db.ts';
+import { bumpMagazineSrs } from '../lib/magazines.ts';
 import { selectQuestions } from '../lib/questions.ts';
 import { recordOutcomes } from '../lib/review.ts';
 import { router } from '../router.ts';
@@ -132,12 +133,15 @@ export const attemptsRoute = router()
 
         const seed = hashToSeed(`${test.id}:${Date.now()}`);
         const order = test.config.shuffleQuestions ? seededShuffle(questionIds, seed) : questionIds;
+        const magazineIds = test.filter?.magazineIds ?? [];
+        const magazineId = magazineIds.length === 1 ? magazineIds[0] : null;
 
         const [attempt] = await db
             .insert(attempts)
             .values({
                 ownerId: user.id,
                 testId: test.id,
+                magazineId,
                 testTitle: test.title,
                 mode,
                 state: 'in_progress',
@@ -350,6 +354,10 @@ export const attemptsRoute = router()
                         lastAttemptedAt: now,
                     })
                     .where(eq(tests.id, attempt.testId));
+            }
+
+            if (attempt.magazineId) {
+                await bumpMagazineSrs(tx, user.id, attempt.magazineId, score.wrong === 0, now);
             }
 
             return { attempt: updated, score, reviews };

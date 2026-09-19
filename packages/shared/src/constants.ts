@@ -56,3 +56,22 @@ export const DEFAULT_TEST_CONFIG = {
     shuffleOptions: false,
     showExplanationDuringTest: false,
 } as const;
+
+/** Outer Leitner boxes for a magazine-month, independent of per-question SRS. */
+export const MAGAZINE_BOX_DAYS = [1, 3, 7, 14, 30] as const;
+export type MagazineBox = 0 | 1 | 2 | 3 | 4;
+
+export const MONTH_NAMES = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+] as const;

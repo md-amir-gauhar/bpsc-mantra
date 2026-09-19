@@ -5,6 +5,7 @@ import { imports, questionLabels, questions, testQuestions, tests } from '@mantr
 import { DEFAULT_TEST_CONFIG, LIMITS, contentKey, importCommitSchema } from '@mantra/shared';
 import { db } from '../db.ts';
 import { labelKey, parseLabelRef, resolveLabels, type LabelRef } from '../lib/labels.ts';
+import { monthLabel, resolveImportMagazine } from '../lib/magazines.ts';
 import { router } from '../router.ts';
 
 function hashQuestion(question: { stem: string; options: { text: string }[] }): string {
@@ -50,6 +51,8 @@ export const importsRoute = router()
 
             if (!importRow) throw new Error('Could not create import');
 
+            const magazine = await resolveImportMagazine(tx, user.id, body);
+
             // Dedupe within the payload before touching the database.
             const seen = new Set<string>();
             const prepared = body.questions.flatMap((question) => {
@@ -69,6 +72,7 @@ export const importsRoute = router()
                         batch.map(({ question, hash }) => ({
                             ownerId: user.id,
                             importId: importRow.id,
+                            magazineId: magazine?.id ?? null,
                             stem: question.stem,
                             options: question.options,
                             correctKey: question.correctKey,
@@ -81,7 +85,13 @@ export const importsRoute = router()
                     .onConflictDoUpdate({
                         target: [questions.ownerId, questions.contentHash],
                         // Touch the row so we can read its id back; review history survives.
-                        set: { updatedAt: sql`now()` },
+                        // Attach a magazine only if the existing question has none.
+                        set: {
+                            updatedAt: sql`now()`,
+                            magazineId: magazine
+                                ? sql`COALESCE(${questions.magazineId}, ${magazine.id}::uuid)`
+                                : sql`${questions.magazineId}`,
+                        },
                     })
                     .returning({
                         id: questions.id,
@@ -101,6 +111,11 @@ export const importsRoute = router()
                 .filter((r): r is LabelRef => r !== null);
             refs.push(...bulkRefs);
 
+            if (magazine) {
+                const month = parseLabelRef(monthLabel(magazine.month, magazine.year));
+                if (month) refs.push(month);
+            }
+
             for (const { question } of prepared) {
                 for (const [group, value] of Object.entries(question.labels)) {
                     if (body.labelGroups.length && !body.labelGroups.includes(group)) continue;
@@ -118,6 +133,13 @@ export const importsRoute = router()
                 for (const ref of bulkRefs) {
                     const labelId = labelIds.get(labelKey(ref.group, ref.name));
                     if (labelId) links.push({ questionId, labelId });
+                }
+                if (magazine) {
+                    const month = parseLabelRef(monthLabel(magazine.month, magazine.year));
+                    if (month) {
+                        const labelId = labelIds.get(labelKey(month.group, month.name));
+                        if (labelId) links.push({ questionId, labelId });
+                    }
                 }
                 for (const [group, value] of Object.entries(question.labels)) {
                     if (body.labelGroups.length && !body.labelGroups.includes(group)) continue;
@@ -176,6 +198,9 @@ export const importsRoute = router()
                 imported: insertedCount,
                 duplicates: prepared.length - insertedCount,
                 test: createdTest,
+                magazine: magazine
+                    ? { id: magazine.id, title: magazine.title, month: magazine.month, year: magazine.year }
+                    : null,
             };
         });
 

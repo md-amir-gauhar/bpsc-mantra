@@ -33,6 +33,7 @@ export function FilterPanel({
     showLimit?: boolean;
 }) {
     const { data } = useQuery({ queryKey: ['labels'], queryFn: api.labels.tree, staleTime: 120_000 });
+    const magazines = useQuery({ queryKey: ['magazines'], queryFn: api.magazines.list, staleTime: 120_000 });
     const selected = new Set(value.labelIds ?? []);
 
     const toggleLabel = (id: string) => {
@@ -82,6 +83,28 @@ export function FilterPanel({
                     </Select>
                 </div>
             </div>
+
+            {magazines.data?.magazines.length ? (
+                <div>
+                    <Label>Magazine</Label>
+                    <Select
+                        value={value.magazineIds?.[0] ?? ''}
+                        onChange={(event) =>
+                            onChange({
+                                ...value,
+                                magazineIds: event.target.value ? [event.target.value] : [],
+                            })
+                        }
+                    >
+                        <option value="">Any magazine</option>
+                        {magazines.data.magazines.map((magazine) => (
+                            <option key={magazine.id} value={magazine.id}>
+                                {magazine.title}
+                            </option>
+                        ))}
+                    </Select>
+                </div>
+            ) : null}
 
             {showLimit && (
                 <div>

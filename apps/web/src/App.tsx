@@ -5,6 +5,7 @@ import { DashboardPage } from '@/pages/DashboardPage';
 import { ImportPage } from '@/pages/ImportPage';
 import { LibraryPage } from '@/pages/LibraryPage';
 import { LoginPage } from '@/pages/LoginPage';
+import { MagazinesPage } from '@/pages/MagazinesPage';
 import { AttemptPage } from '@/pages/AttemptPage';
 import { ResultPage } from '@/pages/ResultPage';
 import { ReviewPage } from '@/pages/ReviewPage';
@@ -55,6 +56,7 @@ export function App() {
             >
                 <Route index element={<DashboardPage />} />
                 <Route path="/library" element={<LibraryPage />} />
+                <Route path="/magazines" element={<MagazinesPage />} />
                 <Route path="/import" element={<ImportPage />} />
                 <Route path="/tests" element={<TestsPage />} />
                 <Route path="/tests/:id" element={<TestDetailPage />} />

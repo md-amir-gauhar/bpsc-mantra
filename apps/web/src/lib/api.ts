@@ -4,6 +4,7 @@ import type {
     Dashboard,
     ImportRecord,
     LabelGroupNode,
+    MagazineSummary,
     Me,
     PlayableQuestion,
     ResultQuestion,
@@ -114,6 +115,8 @@ export const api = {
             questions: unknown[];
             labelGroups: string[];
             applyLabels: string[];
+            magazineId?: string;
+            newMagazine?: { title: string; month: number; year: number };
         }) =>
             post<{
                 importId: string;
@@ -121,7 +124,18 @@ export const api = {
                 imported: number;
                 duplicates: number;
                 test: { id: string; title: string } | null;
+                magazine: { id: string; title: string; month: number; year: number } | null;
             }>('/api/imports', body),
+    },
+
+    magazines: {
+        list: () => get<{ magazines: MagazineSummary[] }>('/api/magazines'),
+        get: (id: string) => get<{ magazine: MagazineSummary }>(`/api/magazines/${id}`),
+        create: (body: { title: string; month: number; year: number }) =>
+            post<{ magazine: MagazineSummary }>('/api/magazines', body),
+        update: (id: string, body: Partial<{ title: string; month: number; year: number }>) =>
+            patch<{ magazine: MagazineSummary }>(`/api/magazines/${id}`, body),
+        remove: (id: string) => del<{ ok: true }>(`/api/magazines/${id}`),
     },
 
     questions: {

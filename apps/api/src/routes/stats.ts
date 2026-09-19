@@ -5,6 +5,8 @@ import {
     dailyActivity,
     labelGroups,
     labels,
+    magazineSrs,
+    magazines,
     questionLabels,
     questions,
     reviewStates,
@@ -29,6 +31,7 @@ export const statsRoute = router()
             labelMastery,
             trend,
             [inProgress],
+            magazineRows,
         ] = await Promise.all([
             db
                 .select({
@@ -134,6 +137,35 @@ export const statsRoute = router()
                 .where(and(eq(attempts.ownerId, ownerId), eq(attempts.state, 'in_progress')))
                 .orderBy(desc(attempts.startedAt))
                 .limit(1),
+
+            db
+                .select({
+                    id: magazines.id,
+                    title: magazines.title,
+                    month: magazines.month,
+                    year: magazines.year,
+                    box: magazineSrs.box,
+                    nextDueAt: magazineSrs.nextDueAt,
+                    questionCount: sql<number>`(
+                        SELECT COUNT(*)::int FROM ${questions}
+                        WHERE ${questions.magazineId} = ${magazines.id}
+                    )`,
+                    wrongCount: sql<number>`(
+                        SELECT COUNT(*)::int FROM ${questions}
+                        WHERE ${questions.magazineId} = ${magazines.id}
+                          AND ${questions.timesAnswered} > 0
+                          AND ${questions.timesCorrect} < ${questions.timesAnswered}
+                    )`,
+                })
+                .from(magazines)
+                .leftJoin(magazineSrs, eq(magazineSrs.magazineId, magazines.id))
+                .where(eq(magazines.ownerId, ownerId))
+                .orderBy(
+                    desc(sql`${magazineSrs.nextDueAt} IS NOT NULL AND ${magazineSrs.nextDueAt} <= now()`),
+                    desc(magazines.year),
+                    desc(magazines.month),
+                )
+                .limit(24),
         ]);
 
         const bankTotals = bank ?? { totalQuestions: 0, attempted: 0, mastered: 0 };
@@ -167,6 +199,11 @@ export const statsRoute = router()
             labelMastery,
             trend,
             resumable: inProgress ?? null,
+            magazines: magazineRows.map((row) => ({
+                ...row,
+                box: row.box ?? 0,
+                due: row.nextDueAt ? row.nextDueAt.getTime() <= Date.now() : true,
+            })),
         });
     })
 

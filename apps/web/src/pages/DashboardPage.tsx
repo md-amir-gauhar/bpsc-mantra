@@ -29,6 +29,7 @@ import {
     Zap,
     type LucideIcon,
 } from 'lucide-react';
+import { MONTH_NAMES } from '@mantra/shared';
 import { differenceInCalendarDays, format, parseISO } from 'date-fns';
 import { api } from '@/lib/api';
 import { useQuickTest } from '@/lib/useQuickTest';
@@ -216,6 +217,78 @@ export function DashboardPage() {
                             />
                         </div>
                     </section>
+
+                    {(data.magazines ?? []).length > 0 && (
+                        <section>
+                            <div className="mb-3 flex items-center justify-between">
+                                <h2 className="text-[13px] font-semibold uppercase tracking-wide text-ink-faint">
+                                    Magazine curriculum
+                                </h2>
+                                <Link to="/magazines" className="text-[13px] text-brand-300 hover:text-brand-200">
+                                    All months
+                                </Link>
+                            </div>
+                            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                                {((data.magazines ?? []).some((m) => m.due)
+                                    ? (data.magazines ?? []).filter((m) => m.due)
+                                    : (data.magazines ?? [])
+                                )
+                                    .slice(0, 6)
+                                    .map((magazine) => (
+                                        <Card key={magazine.id} className="flex flex-col p-4">
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="min-w-0">
+                                                    <p className="truncate text-[14px] font-semibold">{magazine.title}</p>
+                                                    <p className="mt-0.5 text-[12px] text-ink-faint">
+                                                        {MONTH_NAMES[magazine.month - 1]} {magazine.year} ·{' '}
+                                                        {magazine.questionCount} questions
+                                                    </p>
+                                                </div>
+                                                <Badge tone={magazine.due ? 'warn' : 'neutral'}>
+                                                    {magazine.due ? 'Due' : `Box ${magazine.box + 1}`}
+                                                </Badge>
+                                            </div>
+                                            <div className="mt-3 flex justify-end gap-1.5">
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    disabled={magazine.wrongCount === 0 || quickTest.isPending}
+                                                    onClick={() =>
+                                                        quickTest.mutate({
+                                                            title: `${magazine.title} · Wrongs`,
+                                                            filter: {
+                                                                magazineIds: [magazine.id],
+                                                                status: 'wrong',
+                                                                limit: 300,
+                                                            },
+                                                        })
+                                                    }
+                                                >
+                                                    Wrongs
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    variant="secondary"
+                                                    disabled={magazine.questionCount === 0 || quickTest.isPending}
+                                                    onClick={() =>
+                                                        quickTest.mutate({
+                                                            title: `${magazine.title} · Full`,
+                                                            filter: {
+                                                                magazineIds: [magazine.id],
+                                                                status: 'all',
+                                                                limit: 300,
+                                                            },
+                                                        })
+                                                    }
+                                                >
+                                                    Full
+                                                </Button>
+                                            </div>
+                                        </Card>
+                                    ))}
+                            </div>
+                        </section>
+                    )}
 
                     <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
                         <Card>

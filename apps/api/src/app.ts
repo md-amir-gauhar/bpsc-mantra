@@ -9,6 +9,7 @@ import { devBypassEnabled, env } from './env.ts';
 import { attemptsRoute } from './routes/attempts.ts';
 import { importsRoute } from './routes/imports.ts';
 import { labelsRoute } from './routes/labels.ts';
+import { magazinesRoute } from './routes/magazines.ts';
 import { meRoute } from './routes/me.ts';
 import { questionsRoute } from './routes/questions.ts';
 import { pushRoute } from './routes/push.ts';
@@ -40,6 +41,7 @@ const api = app
     .route('/imports', importsRoute)
     .route('/questions', questionsRoute)
     .route('/labels', labelsRoute)
+    .route('/magazines', magazinesRoute)
     .route('/tests', testsRoute)
     .route('/attempts', attemptsRoute)
     .route('/reviews', reviewsRoute)

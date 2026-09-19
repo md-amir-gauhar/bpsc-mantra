@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import {
     CSV_FIELDS,
     LIMITS,
+    MONTH_NAMES,
     autoMapColumns,
     parseRows,
     type ColumnMapping,
@@ -61,6 +62,14 @@ export function ImportPage() {
     const [testTitle, setTestTitle] = useState('');
     const [bulkLabels, setBulkLabels] = useState('');
     const [dragging, setDragging] = useState(false);
+    const [magazineMode, setMagazineMode] = useState<'none' | 'existing' | 'new'>('none');
+    const [magazineId, setMagazineId] = useState('');
+    const now = new Date();
+    const [newMagazineTitle, setNewMagazineTitle] = useState('');
+    const [newMagazineMonth, setNewMagazineMonth] = useState(now.getMonth() + 1);
+    const [newMagazineYear, setNewMagazineYear] = useState(now.getFullYear());
+
+    const magazines = useQuery({ queryKey: ['magazines'], queryFn: api.magazines.list });
 
     const history = useQuery({ queryKey: ['imports'], queryFn: api.imports.list });
 
@@ -111,6 +120,18 @@ export function ImportPage() {
         mutationFn: async () => {
             if (!summary?.valid.length) throw new Error('Nothing to import');
             return api.imports.commit({
+                ...(magazineMode === 'existing' && magazineId ? { magazineId } : {}),
+                ...(magazineMode === 'new'
+                    ? {
+                        newMagazine: {
+                            title:
+                                newMagazineTitle.trim() ||
+                                `${MONTH_NAMES[newMagazineMonth - 1]} ${newMagazineYear}`,
+                            month: newMagazineMonth,
+                            year: newMagazineYear,
+                        },
+                    }
+                    : {}),
                 fileName,
                 testTitle: testTitle.trim() || undefined,
                 questions: summary.valid,
@@ -377,6 +398,79 @@ export function ImportPage() {
                                                 </span>
                                             ))}
                                         </p>
+                                    </div>
+                                )}
+                            </CardBody>
+                        </Card>
+
+                        <Card>
+                            <CardHeader>
+                                <div>
+                                    <CardTitle>Attach to a magazine</CardTitle>
+                                    <p className="mt-0.5 text-[13px] text-ink-muted">
+                                        Optional. Pick an existing month or create one — not both.
+                                    </p>
+                                </div>
+                            </CardHeader>
+                            <CardBody className="space-y-4 pt-4">
+                                <div>
+                                    <Label>Magazine</Label>
+                                    <Select
+                                        value={magazineMode === 'existing' ? magazineId : magazineMode}
+                                        onChange={(event) => {
+                                            const value = event.target.value;
+                                            if (value === 'none' || value === 'new') {
+                                                setMagazineMode(value);
+                                                setMagazineId('');
+                                                return;
+                                            }
+                                            setMagazineMode('existing');
+                                            setMagazineId(value);
+                                        }}
+                                    >
+                                        <option value="none">Skip — library only</option>
+                                        <option value="new">Create a new magazine</option>
+                                        {(magazines.data?.magazines ?? []).map((magazine) => (
+                                            <option key={magazine.id} value={magazine.id}>
+                                                {magazine.title} · {MONTH_NAMES[magazine.month - 1]} {magazine.year}
+                                            </option>
+                                        ))}
+                                    </Select>
+                                </div>
+
+                                {magazineMode === 'new' && (
+                                    <div className="grid gap-3 sm:grid-cols-[1.4fr_1fr_0.8fr]">
+                                        <div>
+                                            <Label>Title</Label>
+                                            <Input
+                                                value={newMagazineTitle}
+                                                onChange={(event) => setNewMagazineTitle(event.target.value)}
+                                                placeholder={`${MONTH_NAMES[newMagazineMonth - 1]} Current Affairs`}
+                                            />
+                                        </div>
+                                        <div>
+                                            <Label>Month</Label>
+                                            <Select
+                                                value={String(newMagazineMonth)}
+                                                onChange={(event) => setNewMagazineMonth(Number(event.target.value))}
+                                            >
+                                                {MONTH_NAMES.map((name, index) => (
+                                                    <option key={name} value={index + 1}>
+                                                        {name}
+                                                    </option>
+                                                ))}
+                                            </Select>
+                                        </div>
+                                        <div>
+                                            <Label>Year</Label>
+                                            <Input
+                                                type="number"
+                                                min={2000}
+                                                max={2100}
+                                                value={newMagazineYear}
+                                                onChange={(event) => setNewMagazineYear(Number(event.target.value))}
+                                            />
+                                        </div>
                                     </div>
                                 )}
                             </CardBody>

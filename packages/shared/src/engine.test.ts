@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { autoMapColumns, parseRows } from './csv.ts';
-import { gradeFromOutcome, newCard, schedule } from './srs.ts';
+import { gradeFromOutcome, newCard, newMagazineSrs, schedule, scheduleMagazine } from './srs.ts';
 import { scoreAttempt } from './scoring.ts';
 
 const noFuzz = { fuzz: false, now: new Date('2026-01-01T00:00:00Z') } as const;
@@ -123,4 +123,28 @@ test('negative marking is applied to wrong answers only', () => {
     assert.equal(result.maxScore, 6);
     assert.equal(result.skipped, 1);
     assert.equal(result.accuracy, 0.5);
+});
+
+test('a magazine month climbs 1 → 3 → 7 → 14 → 30 on clean attempts', () => {
+    let card = newMagazineSrs(noFuzz.now);
+    const intervals: number[] = [];
+    for (let i = 0; i < 5; i++) {
+        card = scheduleMagazine(card, true, card.nextDueAt);
+        intervals.push(Math.round((card.nextDueAt.getTime() - (card.lastReviewedAt?.getTime() ?? 0)) / 86_400_000));
+    }
+    assert.deepEqual(intervals, [1, 3, 7, 14, 30]);
+    assert.equal(card.box, 4);
+});
+
+test('a magazine miss resets the month to the 1-day box', () => {
+    let card = newMagazineSrs(noFuzz.now);
+    for (let i = 0; i < 4; i++) card = scheduleMagazine(card, true, card.nextDueAt);
+    assert.equal(card.box, 3);
+
+    card = scheduleMagazine(card, false, card.nextDueAt);
+    assert.equal(card.box, 0);
+    assert.equal(
+        Math.round((card.nextDueAt.getTime() - (card.lastReviewedAt?.getTime() ?? 0)) / 86_400_000),
+        1,
+    );
 });

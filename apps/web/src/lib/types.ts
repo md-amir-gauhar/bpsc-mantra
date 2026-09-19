@@ -178,6 +178,22 @@ export interface Dashboard {
     }[];
     trend: { day: string; percentage: number; attempts: number }[];
     resumable: { id: string; testTitle: string; startedAt: string; questionCount: number } | null;
+    magazines: MagazineSummary[];
+}
+
+export interface MagazineSummary {
+    id: string;
+    title: string;
+    month: number;
+    year: number;
+    questionCount: number;
+    wrongCount: number;
+    box: number;
+    nextDueAt: string | null;
+    lastReviewedAt?: string | null;
+    due: boolean;
+    createdAt?: string;
+    updatedAt?: string;
 }
 
 export interface ImportRecord {

@@ -114,6 +114,9 @@ export async function selectQuestions(
     if (filter.importIds.length) {
         conditions.push(inArray(questions.importId, filter.importIds));
     }
+    if (filter.magazineIds.length) {
+        conditions.push(inArray(questions.magazineId, filter.magazineIds));
+    }
     if (filter.search?.trim()) {
         conditions.push(sql`${questions.stem} ILIKE ${`%${escapeLike(filter.search.trim())}%`} ESCAPE '\\'`);
     }
@@ -138,6 +141,7 @@ export async function countQuestions(ownerId: string, filter: SmartFilter): Prom
     const conditions: (SQL | undefined)[] = [eq(questions.ownerId, ownerId)];
     if (filter.difficulties.length) conditions.push(inArray(questions.difficulty, filter.difficulties));
     if (filter.importIds.length) conditions.push(inArray(questions.importId, filter.importIds));
+    if (filter.magazineIds.length) conditions.push(inArray(questions.magazineId, filter.magazineIds));
     if (filter.search?.trim()) {
         conditions.push(sql`${questions.stem} ILIKE ${`%${escapeLike(filter.search.trim())}%`} ESCAPE '\\'`);
     }

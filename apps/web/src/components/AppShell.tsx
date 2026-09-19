@@ -2,6 +2,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import {
+    BookOpen,
     BrainCircuit,
     ChevronRight,
     Flame,
@@ -22,6 +23,7 @@ const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/review', label: 'Review', icon: BrainCircuit },
     { to: '/tests', label: 'Tests', icon: Sparkles },
+    { to: '/magazines', label: 'Magazines', icon: BookOpen },
     { to: '/library', label: 'Library', icon: Library },
     { to: '/import', label: 'Import', icon: Upload },
 ];

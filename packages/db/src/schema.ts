@@ -89,6 +89,49 @@ export const imports = pgTable(
     (t) => [index('imports_owner_idx').on(t.ownerId, t.createdAt)],
 );
 
+/* -------------------------------------------------------------- magazines */
+
+export const magazines = pgTable(
+    'magazines',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id, { onDelete: 'cascade' }),
+        title: text('title').notNull(),
+        month: integer('month').notNull(),
+        year: integer('year').notNull(),
+        /** Object storage key; PDF ingest is a later phase. */
+        pdfKey: text('pdf_key'),
+        pageCount: integer('page_count'),
+        lastPage: integer('last_page'),
+        createdAt,
+        updatedAt,
+    },
+    (t) => [
+        uniqueIndex('magazines_owner_year_month_title_idx').on(t.ownerId, t.year, t.month, t.title),
+        index('magazines_owner_idx').on(t.ownerId, t.year, t.month),
+    ],
+);
+
+export const magazineSrs = pgTable(
+    'magazine_srs',
+    {
+        magazineId: uuid('magazine_id')
+            .primaryKey()
+            .references(() => magazines.id, { onDelete: 'cascade' }),
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id, { onDelete: 'cascade' }),
+        /** 0-based index into MAGAZINE_BOX_DAYS (1/3/7/14/30). */
+        box: integer('box').notNull().default(0),
+        lastReviewedAt: timestamp('last_reviewed_at', { withTimezone: true }),
+        nextDueAt: timestamp('next_due_at', { withTimezone: true }).notNull().defaultNow(),
+        updatedAt,
+    },
+    (t) => [index('magazine_srs_owner_due_idx').on(t.ownerId, t.nextDueAt)],
+);
+
 /* -------------------------------------------------------------- questions */
 
 export const questions = pgTable(
@@ -99,6 +142,7 @@ export const questions = pgTable(
             .notNull()
             .references(() => users.id, { onDelete: 'cascade' }),
         importId: uuid('import_id').references(() => imports.id, { onDelete: 'set null' }),
+        magazineId: uuid('magazine_id').references(() => magazines.id, { onDelete: 'set null' }),
         stem: text('stem').notNull(),
         options: jsonb('options').$type<QuestionOption[]>().notNull(),
         correctKey: varchar('correct_key', { length: 1 }).notNull(),
@@ -117,6 +161,7 @@ export const questions = pgTable(
     (t) => [
         uniqueIndex('questions_owner_hash_idx').on(t.ownerId, t.contentHash),
         index('questions_owner_created_idx').on(t.ownerId, t.createdAt),
+        index('questions_magazine_idx').on(t.magazineId),
         index('questions_import_idx').on(t.importId),
     ],
 );
@@ -189,6 +234,7 @@ export type SmartFilterJson = {
     labelMode: 'any' | 'all';
     status: string;
     difficulties: string[];
+    magazineIds: string[];
     importIds: string[];
     search?: string;
     limit: number;
@@ -244,6 +290,7 @@ export const attempts = pgTable(
         ownerId: uuid('owner_id')
             .notNull()
             .references(() => users.id, { onDelete: 'cascade' }),
+        magazineId: uuid('magazine_id').references(() => magazines.id, { onDelete: 'set null' }),
         testId: uuid('test_id').references(() => tests.id, { onDelete: 'set null' }),
         /** Snapshot so history survives the test being renamed or deleted. */
         testTitle: text('test_title').notNull(),
@@ -266,6 +313,7 @@ export const attempts = pgTable(
     },
     (t) => [
         index('attempts_owner_started_idx').on(t.ownerId, t.startedAt),
+        index('attempts_magazine_idx').on(t.magazineId),
         index('attempts_owner_state_idx').on(t.ownerId, t.state),
         index('attempts_test_idx').on(t.testId),
     ],
@@ -423,14 +471,25 @@ export const pushSubscriptions = pgTable(
 
 export const usersRelations = relations(users, ({ many }) => ({
     questions: many(questions),
-    tests: many(tests),
+    magazines: many(magazines),
+}));
+
+export const magazinesRelations = relations(magazines, ({ one, many }) => ({
+    owner: one(users, { fields: [magazines.ownerId], references: [users.id] }),
+    srs: one(magazineSrs, { fields: [magazines.id], references: [magazineSrs.magazineId] }),
+    questions: many(questions),
     attempts: many(attempts),
-    labelGroups: many(labelGroups),
+}));
+
+export const magazineSrsRelations = relations(magazineSrs, ({ one }) => ({
+    magazine: one(magazines, { fields: [magazineSrs.magazineId], references: [magazines.id] }),
+    owner: one(users, { fields: [magazineSrs.ownerId], references: [users.id] }),
 }));
 
 export const questionsRelations = relations(questions, ({ one, many }) => ({
     owner: one(users, { fields: [questions.ownerId], references: [users.id] }),
     import: one(imports, { fields: [questions.importId], references: [imports.id] }),
+    magazine: one(magazines, { fields: [questions.magazineId], references: [magazines.id] }),
     labels: many(questionLabels),
 }));
 
@@ -463,6 +522,7 @@ export const testQuestionsRelations = relations(testQuestions, ({ one }) => ({
 export const attemptsRelations = relations(attempts, ({ one, many }) => ({
     owner: one(users, { fields: [attempts.ownerId], references: [users.id] }),
     test: one(tests, { fields: [attempts.testId], references: [tests.id] }),
+    magazine: one(magazines, { fields: [attempts.magazineId], references: [magazines.id] }),
     answers: many(attemptAnswers),
 }));
 
@@ -477,3 +537,5 @@ export type Test = typeof tests.$inferSelect;
 export type Attempt = typeof attempts.$inferSelect;
 export type ReviewStateRow = typeof reviewStates.$inferSelect;
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
+export type Magazine = typeof magazines.$inferSelect;
+export type MagazineSrsRow = typeof magazineSrs.$inferSelect;
