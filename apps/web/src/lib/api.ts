@@ -15,6 +15,7 @@ import type {
     RevisionSummary,
     SavedAnswer,
     SmartFilter,
+    TopicProgress,
     TestConfig,
     TestSummary,
 } from './types';
@@ -221,6 +222,7 @@ export const api = {
 
     stats: {
         dashboard: () => get<Dashboard>('/api/stats/dashboard'),
+        topics: () => get<{ topics: TopicProgress[] }>('/api/stats/topics'),
         timing: () =>
             get<{ points: { questionId: string; stem: string; avgTimeMs: number; accuracy: number; timesAnswered: number }[] }>(
                 '/api/stats/timing',

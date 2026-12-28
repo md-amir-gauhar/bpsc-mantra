@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import {
     attemptAnswers,
     attempts,
@@ -9,9 +9,11 @@ import {
     magazines,
     questionLabels,
     questions,
+    reviewLogs,
     reviewStates,
+    users,
 } from '@mantra/db';
-import { formatDay } from '@mantra/shared';
+import { formatDay, shiftDay, startOfDay } from '@mantra/shared';
 import { db } from '../db.ts';
 import { router } from '../router.ts';
 import { visibleContent } from '../lib/catalog.ts';
@@ -32,10 +34,10 @@ export const statsRoute = router()
             heatmap,
             recentAttempts,
             labelMastery,
-            trend,
             [inProgress],
             magazineRows,
             [lastTimed],
+            [streak],
         ] = await Promise.all([
             db
                 .select({
@@ -117,23 +119,6 @@ export const statsRoute = router()
 
             db
                 .select({
-                    day: sql<string>`to_char(${attempts.submittedAt} AT TIME ZONE ${user.timezone}, 'YYYY-MM-DD')`,
-                    percentage: sql<number>`avg(${attempts.percentage})::float`,
-                    attempts: sql<number>`count(*)::int`,
-                })
-                .from(attempts)
-                .where(
-                    and(
-                        eq(attempts.ownerId, ownerId),
-                        eq(attempts.state, 'submitted'),
-                        sql`${attempts.submittedAt} >= now() - interval '60 days'`,
-                    ),
-                )
-                .groupBy(sql`1`)
-                .orderBy(sql`1`),
-
-            db
-                .select({
                     id: attempts.id,
                     testTitle: attempts.testTitle,
                     startedAt: attempts.startedAt,
@@ -168,6 +153,12 @@ export const statsRoute = router()
                 .where(and(eq(attempts.ownerId, ownerId), eq(attempts.state, 'submitted'), eq(attempts.mode, 'exam')))
                 .orderBy(desc(attempts.submittedAt))
                 .limit(1),
+
+            // Read fresh: the signed-in user is cached for a minute, and practice changes these.
+            db
+                .select({ count: users.streakCount, longest: users.longestStreak, lastActiveOn: users.lastActiveOn })
+                .from(users)
+                .where(eq(users.id, ownerId)),
         ]);
 
         const bankTotals = bank ?? { totalQuestions: 0, attempted: 0, mastered: 0 };
@@ -177,8 +168,9 @@ export const statsRoute = router()
             user: {
                 displayName: user.displayName,
                 photoUrl: user.photoUrl,
-                streak: user.streakCount,
-                longestStreak: user.longestStreak,
+                // Over once a whole day has passed without practice.
+                streak: streak?.lastActiveOn && streak.lastActiveOn >= shiftDay(today, -1) ? streak.count : 0,
+                longestStreak: streak?.longest ?? 0,
                 dailyGoal: user.dailyGoal,
                 reviewDailyCap: user.reviewDailyCap,
                 targetExam: user.targetExam,
@@ -201,7 +193,6 @@ export const statsRoute = router()
             heatmap,
             recentAttempts,
             labelMastery,
-            trend,
             resumable: inProgress ?? null,
             lastTimedTestAt: lastTimed?.submittedAt ?? null,
             magazines: magazineRows.map((row) => ({
@@ -210,6 +201,41 @@ export const statsRoute = router()
                 due: row.nextDueAt ? row.nextDueAt.getTime() <= Date.now() : true,
             })),
         });
+    })
+
+    /** Every answer so far by subject and topic, with the last four weeks counted apart to show change. */
+    .get('/topics', async (c) => {
+        const { id: ownerId, timezone } = c.get('user');
+        const since = startOfDay(shiftDay(formatDay(new Date(), timezone), -27), timezone).toISOString();
+        const recent = sql`${reviewLogs.reviewedAt} >= ${since}::timestamptz`;
+        const kind = sql<'subject' | 'topic'>`lower(${labelGroups.name})`;
+
+        const topics = await db
+            .select({
+                id: labels.id,
+                name: labels.name,
+                kind,
+                answers: sql<number>`count(*)::int`,
+                correct: sql<number>`(count(*) FILTER (WHERE ${reviewLogs.isCorrect}))::int`,
+                recentAnswers: sql<number>`(count(*) FILTER (WHERE ${recent}))::int`,
+                recentCorrect: sql<number>`(count(*) FILTER (WHERE ${recent} AND ${reviewLogs.isCorrect}))::int`,
+            })
+            .from(reviewLogs)
+            .innerJoin(questions, eq(questions.id, reviewLogs.questionId))
+            .innerJoin(questionLabels, eq(questionLabels.questionId, questions.id))
+            .innerJoin(labels, eq(labels.id, questionLabels.labelId))
+            .innerJoin(labelGroups, eq(labelGroups.id, labels.groupId))
+            .where(
+                and(
+                    eq(reviewLogs.ownerId, ownerId),
+                    visibleContent(questions.ownerId, ownerId),
+                    inArray(kind, ['subject', 'topic']),
+                ),
+            )
+            .groupBy(labels.id, labels.name, labelGroups.name)
+            .orderBy(labels.name);
+
+        return c.json({ topics });
     })
 
     /** Speed vs accuracy — finds the "fast but wrong" traps. */

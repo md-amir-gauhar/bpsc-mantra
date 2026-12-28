@@ -55,6 +55,9 @@ export const CCE_PATTERN = {
 /** Stored when the learner picks "Not attempted". Not `E`, because some papers have a real option E. */
 export const NOT_ATTEMPTED = '-';
 
+/** Fewer answers than this say too little about accuracy over a period to put a number on it. */
+export const MIN_ACCURACY_ANSWERS = 20;
+
 /** A topic is called weak only with enough answers to support it. */
 export const WEAK_TOPIC = { minAnswers: 10, maxAccuracy: 0.6 } as const;
 

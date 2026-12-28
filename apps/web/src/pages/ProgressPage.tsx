@@ -1,49 +1,43 @@
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import {
-    Area,
-    AreaChart,
-    Bar,
-    BarChart,
-    CartesianGrid,
-    Line,
-    LineChart,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { ChartNoAxesColumn } from 'lucide-react';
-import { format, parseISO } from 'date-fns';
+import {
+    accuracyByWeek,
+    activityTotals,
+    catchUpDays,
+    compareAccuracy,
+    daysBetween,
+    formatDay,
+    MIN_ACCURACY_ANSWERS,
+    shiftDay,
+    WEAK_TOPIC,
+} from '@mantra/shared';
 import { api } from '@/lib/api';
-import { useQuickTest } from '@/lib/useQuickTest';
-import { cn, pct } from '@/lib/utils';
+import type { Dashboard, RevisionSummary } from '@/lib/types';
+import { pct, plural } from '@/lib/utils';
 import { Heatmap, relativeDay } from '@/components/Heatmap';
+import { AccuracyChart, BacklogChart } from '@/components/ProgressCharts';
+import { TopicProgress } from '@/components/TopicProgress';
 import { Button, Card, CardBody, CardHeader, CardTitle, EmptyState, Progress, Skeleton } from '@/components/ui';
 
-const BLUE = '#315bce';
-const GRID = '#e3e7ed';
-const AXIS = { tick: { fill: '#4f5c73', fontSize: 12 }, axisLine: false, tickLine: false } as const;
-const MARGIN = { top: 8, right: 8, left: -20, bottom: 0 };
+/** Four whole weeks, so every weekday counts the same number of times. */
+const PERIOD = 28;
+const CHART_WEEKS = 12;
 
 export function ProgressPage() {
     const navigate = useNavigate();
-    const quickTest = useQuickTest();
-
-    const dashboard = useQuery({ queryKey: ['dashboard'], queryFn: api.stats.dashboard });
-    const forecast = useQuery({ queryKey: ['forecast'], queryFn: api.reviews.forecast });
-    const retention = useQuery({ queryKey: ['retention'], queryFn: api.reviews.retention });
+    const dashboard = useQuery({ queryKey: ['dashboard'], queryFn: api.stats.dashboard, staleTime: 0 });
+    const topics = useQuery({ queryKey: ['topics'], queryFn: api.stats.topics, staleTime: 0 });
+    const summary = useQuery({ queryKey: ['review-summary'], queryFn: api.reviews.summary, staleTime: 0 });
+    const forecast = useQuery({ queryKey: ['forecast'], queryFn: api.reviews.forecast, staleTime: 0 });
+    const recall = useQuery({ queryKey: ['retention'], queryFn: api.reviews.retention, staleTime: 0 });
 
     if (dashboard.isLoading) return <ProgressSkeleton />;
 
     const data = dashboard.data;
     if (!data) return <EmptyState title="Could not load your progress" description={dashboard.error?.message} />;
-
-    const weakest = data.labelMastery
-        .filter((label) => label.attempted > 0 && /^(subject|topic)$/i.test(label.group))
-        .sort((a, b) => a.accuracy - b.accuracy)
-        .slice(0, 7);
+    const today = formatDay(new Date(), data.user.timezone);
 
     return (
         <div className="space-y-6">
@@ -51,7 +45,7 @@ export function ProgressPage() {
                 <h1 className="text-[26px] font-bold tracking-tight text-navy">My Progress</h1>
                 {data.bank.attempted > 0 && (
                     <p className="mt-1 text-ink-muted">
-                        You have tried {data.bank.attempted} of {data.bank.totalQuestions} questions.
+                        You have tried {data.bank.attempted} of {plural(data.bank.totalQuestions, 'question')}.
                     </p>
                 )}
             </header>
@@ -60,219 +54,252 @@ export function ProgressPage() {
                 <EmptyState
                     icon={<ChartNoAxesColumn className="h-5 w-5" />}
                     title="Nothing to show yet"
-                    description="Answer a few questions and your accuracy, weak topics and revision schedule will appear here."
+                    description="Answer a few questions and your accuracy, weak topics and revision will appear here."
                     action={<Button onClick={() => navigate('/')}>Go to today's plan</Button>}
                 />
             ) : (
                 <>
-                    <div className="grid gap-5 lg:grid-cols-2">
-                        <Panel title="Weakest topics" note="Pick one to practise it">
-                            {weakest.length ? (
-                                <div className="space-y-1">
-                                    {weakest.map((label) => (
-                                        <button
-                                            key={label.labelId}
-                                            type="button"
-                                            disabled={quickTest.isPending}
-                                            onClick={() =>
-                                                quickTest.mutate({
-                                                    title: `${label.label} drill`,
-                                                    filter: { labelIds: [label.labelId], order: 'accuracy', limit: 20 },
-                                                })
-                                            }
-                                            className="group -mx-2 block w-[calc(100%+1rem)] rounded-lg px-2 py-2.5 text-left hover:bg-raised"
-                                        >
-                                            <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13px]">
-                                                <span>
-                                                    <span className="font-semibold group-hover:text-brand">{label.label}</span>{' '}
-                                                    <span className="text-ink-faint">{label.group}</span>
-                                                </span>
-                                                <span className="num text-ink-muted">{pct(label.accuracy)}</span>
-                                            </div>
-                                            <Progress value={label.accuracy} />
-                                        </button>
-                                    ))}
-                                </div>
-                            ) : (
-                                <Quiet>The questions you have tried have no subject or topic yet.</Quiet>
-                            )}
-                        </Panel>
-
-                        <Panel title="Recent sessions" note={<PanelLink to="/tests">Mock tests</PanelLink>}>
-                            {data.recentAttempts.length ? (
-                                <div className="space-y-1">
-                                    {data.recentAttempts.map((attempt) => (
-                                        <Link
-                                            key={attempt.id}
-                                            to={`/attempt/${attempt.id}/result`}
-                                            className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-raised"
-                                        >
-                                            <span
-                                                className={cn(
-                                                    'num w-11 shrink-0 text-[15px] font-bold',
-                                                    attempt.percentage >= 75
-                                                        ? 'text-good'
-                                                        : attempt.percentage >= 45
-                                                            ? 'text-warn'
-                                                            : 'text-bad',
-                                                )}
-                                            >
-                                                {Math.round(attempt.percentage)}%
-                                            </span>
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block truncate text-[13px] font-medium">{attempt.testTitle}</span>
-                                                <span className="block text-[12px] text-ink-faint">
-                                                    {attempt.correctCount} correct, {attempt.wrongCount} wrong,{' '}
-                                                    {attempt.skippedCount} skipped
-                                                </span>
-                                            </span>
-                                            <span className="shrink-0 text-[12px] text-ink-faint">
-                                                {relativeDay(attempt.submittedAt)}
-                                            </span>
-                                        </Link>
-                                    ))}
-                                </div>
-                            ) : (
-                                <Quiet>Finish a practice set or a test to see it here.</Quiet>
-                            )}
-                        </Panel>
+                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                        <Accuracy data={data} today={today} />
+                        <Consistency data={data} today={today} />
                     </div>
 
-                    <Panel title="Consistency" note={`Longest streak: ${data.user.longestStreak} ${data.user.longestStreak === 1 ? 'day' : 'days'}`}>
-                        <Heatmap data={data.heatmap} />
+                    <Panel title="Subjects and topics" lead="Weakest first, from every answer you have given.">
+                        <Loaded query={topics}>{({ topics: rows }) => <TopicProgress topics={rows} />}</Loaded>
                     </Panel>
 
-                    <div className="grid gap-5 lg:grid-cols-2">
-                        <Panel title="Score trend" note="Average score per day">
-                            {data.trend.length > 1 ? (
-                                <Chart>
-                                    <LineChart data={data.trend} margin={MARGIN}>
-                                        <CartesianGrid vertical={false} stroke={GRID} />
-                                        <XAxis dataKey="day" tickFormatter={shortDay} minTickGap={28} {...AXIS} />
-                                        <YAxis domain={[0, 100]} {...AXIS} />
-                                        <Tooltip content={<ChartTooltip suffix="%" />} cursor={{ stroke: GRID }} />
-                                        <Line
-                                            type="monotone"
-                                            dataKey="percentage"
-                                            stroke={BLUE}
-                                            strokeWidth={2.5}
-                                            dot={{ r: 3, fill: BLUE, strokeWidth: 0 }}
-                                        />
-                                    </LineChart>
-                                </Chart>
-                            ) : (
-                                <Quiet>Finish tests on two different days to see a trend.</Quiet>
+                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                        <Loaded query={summary}>
+                            {(revision) => (
+                                <Loaded query={forecast}>
+                                    {(ahead) => <Backlog summary={revision} forecast={ahead.forecast} today={today} />}
+                                </Loaded>
                             )}
-                        </Panel>
-
-                        <Panel title="Revision ahead" note={`${forecast.data?.overdue ?? 0} due now, next 30 days shown`}>
-                            {forecast.data?.forecast.length ? (
-                                <Chart>
-                                    <BarChart data={forecast.data.forecast} margin={MARGIN}>
-                                        <CartesianGrid vertical={false} stroke={GRID} />
-                                        <XAxis dataKey="day" tickFormatter={shortDay} minTickGap={24} {...AXIS} />
-                                        <YAxis allowDecimals={false} {...AXIS} />
-                                        <Tooltip content={<ChartTooltip suffix=" questions" />} cursor={{ fill: '#eef1f5' }} />
-                                        <Bar dataKey="count" fill={BLUE} radius={[4, 4, 0, 0]} maxBarSize={22} />
-                                    </BarChart>
-                                </Chart>
-                            ) : (
-                                <Quiet>Nothing is scheduled in the next 30 days.</Quiet>
-                            )}
-                        </Panel>
+                        </Loaded>
+                        <Loaded query={recall}>{({ curve }) => <Recall curve={curve} />}</Loaded>
                     </div>
 
-                    <Panel title="What you still recall" note="Share answered correctly after each gap">
-                        {retention.data?.curve.some((point) => point.reviews > 0) ? (
-                            <Chart>
-                                <AreaChart data={retention.data.curve} margin={MARGIN}>
-                                    <CartesianGrid vertical={false} stroke={GRID} />
-                                    <XAxis dataKey="bucket" {...AXIS} />
-                                    <YAxis domain={[0, 1]} tickFormatter={(v: number) => `${Math.round(v * 100)}%`} {...AXIS} />
-                                    <Tooltip content={<RetentionTooltip />} cursor={{ stroke: GRID }} />
-                                    <Area
-                                        type="monotone"
-                                        dataKey="retention"
-                                        stroke={BLUE}
-                                        strokeWidth={2}
-                                        fill={BLUE}
-                                        fillOpacity={0.1}
-                                    />
-                                </AreaChart>
-                            </Chart>
-                        ) : (
-                            <Quiet>Come back after a few revision sessions.</Quiet>
-                        )}
-                    </Panel>
+                    <RecentSessions attempts={data.recentAttempts} />
                 </>
             )}
         </div>
     );
 }
 
-function shortDay(value: string): string {
-    return format(parseISO(value), 'd MMM');
+function Accuracy({ data, today }: { data: Dashboard; today: string }) {
+    const { dailyGoal } = data.user;
+    const recent = activityTotals(data.heatmap, shiftDay(today, 1 - PERIOD), PERIOD, dailyGoal);
+    const before = activityTotals(data.heatmap, shiftDay(today, 1 - 2 * PERIOD), PERIOD, dailyGoal);
+    const change = compareAccuracy(recent, before);
+    const weeks = accuracyByWeek(data.heatmap, today, CHART_WEEKS);
+
+    const then = pct(before.correct / before.answers);
+    const comparison =
+        change === 'same'
+            ? `, about the same as the 4 weeks before (${then})`
+            : change
+                ? `, ${change} from ${then} in the 4 weeks before`
+                : '';
+
+    return (
+        <Panel
+            title="Accuracy"
+            lead={
+                recent.answers >= MIN_ACCURACY_ANSWERS
+                    ? `${pct(recent.correct / recent.answers)} right in the last 4 weeks${comparison}.`
+                    : `Answer ${plural(MIN_ACCURACY_ANSWERS - recent.answers, 'more question')} to see your accuracy for the last 4 weeks.`
+            }
+        >
+            {weeks.filter((week) => week.accuracy !== null).length > 1 ? (
+                <>
+                    <AccuracyChart weeks={weeks} />
+                    <p className="mt-3 text-[12px] text-ink-muted">
+                        Counts every answer, including questions you had seen before. Weeks with fewer than{' '}
+                        {MIN_ACCURACY_ANSWERS} answers are left out.
+                    </p>
+                </>
+            ) : (
+                <Quiet>
+                    The week by week chart starts once you have {MIN_ACCURACY_ANSWERS} answers in each of two weeks.
+                </Quiet>
+            )}
+        </Panel>
+    );
 }
 
-function Panel({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
+function Consistency({ data, today }: { data: Dashboard; today: string }) {
+    const { user, heatmap } = data;
+    const sinceJoining = daysBetween(formatDay(new Date(user.createdAt), user.timezone), today) + 1;
+    const days = Math.min(PERIOD, Math.max(1, sinceJoining));
+    const { activeDays, goalDays } = activityTotals(heatmap, shiftDay(today, 1 - days), days, user.dailyGoal);
+
+    return (
+        <Panel
+            title="Consistency"
+            lead={
+                days === 1
+                    ? 'You started today. Your practice days will fill in here.'
+                    : `You practised on ${activeDays} of the last ${days} days.`
+            }
+        >
+            <Heatmap data={heatmap} />
+            <dl className="mt-4 divide-y divide-line-soft text-[13px]">
+                <Fact name={`Reached your target of ${user.dailyGoal} questions`} value={plural(goalDays, 'day')} />
+                <Fact name="Current streak" value={plural(user.streak, 'day')} />
+                <Fact name="Longest streak" value={plural(user.longestStreak, 'day')} />
+            </dl>
+        </Panel>
+    );
+}
+
+function Fact({ name, value }: { name: string; value: string }) {
+    return (
+        <div className="flex justify-between gap-4 py-2.5">
+            <dt className="text-ink-muted">{name}</dt>
+            <dd className="num font-semibold">{value}</dd>
+        </div>
+    );
+}
+
+function Backlog({
+    summary,
+    forecast,
+    today,
+}: {
+    summary: RevisionSummary;
+    forecast: { day: string; count: number }[];
+    today: string;
+}) {
+    const navigate = useNavigate();
+    const { due, overdue, dailyLimit, doneToday } = summary;
+    const days = catchUpDays(forecast, today, dailyLimit, doneToday);
+
+    const waiting = `${due} due now${overdue > 0 ? `, ${overdue} of them overdue` : ''}.`;
+    const pace =
+        days === 1
+            ? 'That fits in today.'
+            : days === null
+                ? `At your limit of ${dailyLimit} a day this will not clear within a month. You can raise the limit in Profile.`
+                : `At your limit of ${dailyLimit} a day you catch up in about ${days} days.`;
+
+    return (
+        <Panel title="Revision backlog" lead={due > 0 ? `${waiting} ${pace}` : 'Nothing is waiting for you right now.'}>
+            {forecast.length > 0 ? (
+                <BacklogChart forecast={forecast} today={today} />
+            ) : (
+                <Quiet>Nothing is scheduled in the next 30 days.</Quiet>
+            )}
+            {due > 0 && (
+                <Button
+                    variant={overdue > 0 ? 'accent' : 'secondary'}
+                    className="mt-4 w-full sm:w-auto"
+                    onClick={() => navigate('/review/session')}
+                >
+                    Revise {summary.nextSession} now
+                </Button>
+            )}
+        </Panel>
+    );
+}
+
+const GAP_NAMES: Record<string, string> = {
+    '1d': 'Up to a day',
+    '2-3d': '1 to 3 days',
+    '4-7d': '3 to 7 days',
+    '1-2w': '1 to 2 weeks',
+    '2-4w': '2 to 4 weeks',
+    '1-2m': '1 to 2 months',
+    '2m+': 'Over 2 months',
+};
+
+function Recall({ curve }: { curve: { bucket: string; reviews: number; recalled: number; retention: number }[] }) {
+    const gaps = curve.filter((gap) => gap.reviews > 0);
+    const longest = gaps.filter((gap) => gap.reviews >= WEAK_TOPIC.minAnswers).at(-1);
+
+    return (
+        <Panel
+            title="Recall after a gap"
+            lead={
+                longest
+                    ? `${pct(longest.retention)} right after a gap of ${GAP_NAMES[longest.bucket]?.toLowerCase()}.`
+                    : 'How often you are right when a question comes back.'
+            }
+        >
+            {gaps.length ? (
+                <ul className="space-y-4">
+                    {gaps.map((gap) => (
+                        <li key={gap.bucket}>
+                            <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13px]">
+                                <span className="font-medium">{GAP_NAMES[gap.bucket]}</span>
+                                <span className="num text-ink-muted">
+                                    {gap.reviews >= WEAK_TOPIC.minAnswers
+                                        ? `${pct(gap.retention)}, ${gap.recalled} of ${gap.reviews}`
+                                        : `${plural(gap.reviews, 'answer')}, ${WEAK_TOPIC.minAnswers} needed`}
+                                </span>
+                            </div>
+                            <Progress value={gap.reviews >= WEAK_TOPIC.minAnswers ? gap.retention : 0} />
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <Quiet>This fills in as questions come back in Smart Revision.</Quiet>
+            )}
+        </Panel>
+    );
+}
+
+function RecentSessions({ attempts }: { attempts: Dashboard['recentAttempts'] }) {
+    return (
+        <Panel title="Recent sessions">
+            {attempts.length ? (
+                <ul className="-my-1 divide-y divide-line-soft">
+                    {attempts.map((attempt) => (
+                        <li key={attempt.id}>
+                            <Link
+                                to={`/attempt/${attempt.id}/result`}
+                                className="-mx-2 flex items-center justify-between gap-4 rounded-lg px-2 py-3 hover:bg-raised"
+                            >
+                                <span className="min-w-0">
+                                    <span className="block truncate text-sm font-medium">{attempt.testTitle}</span>
+                                    <span className="block text-[13px] text-ink-muted">{relativeDay(attempt.submittedAt)}</span>
+                                </span>
+                                <span className="num shrink-0 text-[13px] text-ink-muted">
+                                    {attempt.correctCount + attempt.wrongCount
+                                        ? `${attempt.correctCount} of ${attempt.correctCount + attempt.wrongCount + attempt.skippedCount} right`
+                                        : 'Nothing answered'}
+                                </span>
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <Quiet>Finish a practice set or a mock to see it here.</Quiet>
+            )}
+        </Panel>
+    );
+}
+
+/** One panel that fails to load should not take the page with it. */
+function Loaded<T>({ query, children }: { query: UseQueryResult<T>; children: (data: T) => ReactNode }) {
+    if (query.data) return children(query.data);
+    if (query.isLoading) return <Skeleton className="h-64" />;
+    return <Quiet>Could not load this part. {query.error?.message}</Quiet>;
+}
+
+function Panel({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
     return (
         <Card className="min-w-0">
-            <CardHeader className="flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-4">
+            <CardHeader className="flex-col gap-1">
                 <CardTitle>{title}</CardTitle>
-                <div className="text-[13px] text-ink-muted">{note}</div>
+                {lead && <p className="text-sm text-ink-muted">{lead}</p>}
             </CardHeader>
             <CardBody className="pt-4">{children}</CardBody>
         </Card>
     );
 }
 
-function PanelLink({ to, children }: { to: string; children: ReactNode }) {
-    return (
-        <Link to={to} className="font-semibold text-brand underline-offset-4 hover:text-brand-strong hover:underline">
-            {children}
-        </Link>
-    );
-}
-
-function Chart({ children }: { children: React.ReactElement }) {
-    return (
-        <div className="h-[210px]">
-            <ResponsiveContainer width="100%" height="100%">
-                {children}
-            </ResponsiveContainer>
-        </div>
-    );
-}
-
 function Quiet({ children }: { children: ReactNode }) {
-    return <p className="py-8 text-center text-[13px] text-ink-faint">{children}</p>;
-}
-
-function ChartTooltip({ active, payload, label, suffix = '' }: any) {
-    if (!active || !payload?.length) return null;
-    return (
-        <div className="plate rounded-lg px-3 py-2 text-[12px]">
-            <p className="text-ink-faint">{shortDay(label)}</p>
-            <p className="num font-semibold">
-                {Math.round(Number(payload[0].value))}
-                {suffix}
-            </p>
-        </div>
-    );
-}
-
-function RetentionTooltip({ active, payload }: any) {
-    if (!active || !payload?.length) return null;
-    const point = payload[0].payload;
-    return (
-        <div className="plate rounded-lg px-3 py-2 text-[12px]">
-            <p className="text-ink-faint">Gap of {point.bucket}</p>
-            <p className="num font-semibold">{pct(point.retention)} recalled</p>
-            <p className="text-ink-faint">
-                {point.recalled} of {point.reviews} answers
-            </p>
-        </div>
-    );
+    return <p className="py-2 text-[13px] text-ink-muted">{children}</p>;
 }
 
 function ProgressSkeleton() {

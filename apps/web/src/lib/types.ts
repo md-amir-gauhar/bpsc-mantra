@@ -220,6 +220,17 @@ export interface RevisionSummary {
     topics: RevisionTopic[];
 }
 
+export interface TopicProgress {
+    id: string;
+    name: string;
+    kind: 'subject' | 'topic';
+    answers: number;
+    correct: number;
+    /** In the last four weeks. */
+    recentAnswers: number;
+    recentCorrect: number;
+}
+
 export interface Dashboard {
     user: {
         displayName: string | null;
@@ -257,7 +268,6 @@ export interface Dashboard {
         attempted: number;
         accuracy: number;
     }[];
-    trend: { day: string; percentage: number; attempts: number }[];
     resumable: { id: string; testTitle: string; startedAt: string; questionCount: number } | null;
     lastTimedTestAt: string | null;
     magazines: MagazineSummary[];

@@ -1,3 +1,4 @@
+import { MIN_ACCURACY_ANSWERS } from './constants.ts';
 import { daysBetween, shiftDay } from './days.ts';
 
 export interface PlanInput {
@@ -17,9 +18,6 @@ export function dailyPlan({ goal, answered, reviewed, due, reviewCap, unseen }: 
     const fresh = Math.min(unseen, Math.max(0, goal - answered - revise));
     return { revise, fresh, total: answered + revise + fresh };
 }
-
-/** Fewer answers than this say too little about accuracy to put a number on it. */
-const MIN_WEEK_ANSWERS = 20;
 
 export type DayStatus = 'met' | 'some' | 'none' | 'ahead';
 
@@ -51,7 +49,7 @@ export function weekSummary(activity: Activity[], today: string, goal: number) {
         });
         const answered = rows.reduce((sum, row) => sum + row.questionsAnswered, 0);
         const correct = rows.reduce((sum, row) => sum + row.correctCount, 0);
-        return answered >= MIN_WEEK_ANSWERS ? correct / answered : null;
+        return answered >= MIN_ACCURACY_ANSWERS ? correct / answered : null;
     };
 
     const accuracy = accuracyFrom(monday);
