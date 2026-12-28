@@ -2,7 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { bookmarks, labelGroups, labels, questionLabels, questions, reviewStates } from '@mantra/db';
 import { PAPER_GROUPS } from '@mantra/shared';
 import { db } from '../db.ts';
-import { visibleContent } from '../lib/catalog.ts';
+import { practisable, visibleContent } from '../lib/catalog.ts';
 import { bookmarkJoin, labelOf, learnerReviewJoin, timesAnswered, timesCorrect } from '../lib/questions.ts';
 import { router } from '../router.ts';
 
@@ -23,7 +23,7 @@ export const practiceRoute = router()
                 .from(questions)
                 .leftJoin(reviewStates, learnerReviewJoin(ownerId))
                 .leftJoin(bookmarks, bookmarkJoin(ownerId))
-                .where(visibleContent(questions.ownerId, ownerId)),
+                .where(practisable(ownerId)),
 
             db
                 .select({
@@ -45,7 +45,7 @@ export const practiceRoute = router()
                 .where(
                     and(
                         visibleContent(labels.ownerId, ownerId),
-                        visibleContent(questions.ownerId, ownerId),
+                        practisable(ownerId),
                         inArray(group, ['subject', 'topic', ...PAPER_GROUPS]),
                     ),
                 )

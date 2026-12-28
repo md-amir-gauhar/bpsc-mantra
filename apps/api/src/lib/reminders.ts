@@ -34,13 +34,14 @@ async function sendDailyDigests(): Promise<number> {
            ${users.displayName} AS "displayName",
            ${localDate} AS "localDay",
            (SELECT count(*)::int FROM review_states rs
+             INNER JOIN questions q ON q.id = rs.question_id AND q.hidden_at IS NULL
              WHERE rs.owner_id = ${users.id} AND rs.due_at <= now()) AS "dueCount",
            (SELECT count(*)::int FROM questions q
-             WHERE q.owner_id IN (${users.id}, ${CATALOG_OWNER_ID})
+             WHERE q.owner_id IN (${users.id}, ${CATALOG_OWNER_ID}) AND q.hidden_at IS NULL
                AND NOT EXISTS (SELECT 1 FROM review_states rs
                  WHERE rs.owner_id = ${users.id} AND rs.question_id = q.id)) AS "newCount"
       FROM ${users}
-     WHERE ${users.remindersEnabled}
+     WHERE ${users.remindersEnabled} AND ${users.blockedAt} IS NULL
        AND ${users.id} <> ${CATALOG_OWNER_ID}
        AND ${localHour} = ${users.reminderHour}
        AND (${users.lastRemindedOn} IS NULL OR ${users.lastRemindedOn} < ${localDate})
@@ -89,7 +90,7 @@ async function sendStreakNudges(): Promise<number> {
            ${users.streakCount} AS "streakCount",
            ${localDate} AS "localDay"
       FROM ${users}
-     WHERE ${users.streakNudgeEnabled}
+     WHERE ${users.streakNudgeEnabled} AND ${users.blockedAt} IS NULL
        AND ${users.streakCount} > 0
        AND ${localHour} = ${STREAK_NUDGE_HOUR}
        AND (${users.lastActiveOn} IS NULL OR ${users.lastActiveOn} < ${localDate})

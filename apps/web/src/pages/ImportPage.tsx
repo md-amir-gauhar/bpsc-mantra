@@ -9,7 +9,6 @@ import {
     ArrowRight,
     Check,
     CheckCircle2,
-    FileSpreadsheet,
     Tag,
     Trash2,
     TriangleAlert,
@@ -28,7 +27,8 @@ import {
 } from '@mantra/shared';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Input, Label, Select } from '@/components/ui';
+import { PastUploads } from '@/pages/admin/PastUploads';
+import { Button, Card, CardBody, CardHeader, CardTitle, Input, Label, Select } from '@/components/ui';
 
 type Step = 'upload' | 'map' | 'confirm';
 
@@ -70,8 +70,6 @@ export function ImportPage() {
     const [newMagazineYear, setNewMagazineYear] = useState(now.getFullYear());
 
     const magazines = useQuery({ queryKey: ['magazines'], queryFn: api.magazines.list });
-
-    const history = useQuery({ queryKey: ['imports'], queryFn: api.imports.list });
 
     const summary: ParseSummary | null = useMemo(() => {
         if (!rows.length || !mapping.stem) return null;
@@ -218,27 +216,7 @@ export function ImportPage() {
                             </code>
                         </div>
 
-                        {history.data?.imports.length ? (
-                            <Card className="mt-5">
-                                <CardHeader>
-                                    <CardTitle>Previous imports</CardTitle>
-                                </CardHeader>
-                                <CardBody className="space-y-1 pt-3">
-                                    {history.data.imports.slice(0, 6).map((record) => (
-                                        <div key={record.id} className="flex items-center gap-3 rounded-lg px-2 py-2">
-                                            <FileSpreadsheet className="h-4 w-4 shrink-0 text-ink-faint" />
-                                            <span className="min-w-0 flex-1 truncate text-[13px]">{record.fileName}</span>
-                                            <Badge tone={record.status === 'completed' ? 'good' : 'warn'}>
-                                                {record.importedCount} added
-                                            </Badge>
-                                            {record.duplicateCount > 0 && (
-                                                <span className="text-[11px] text-ink-faint">{record.duplicateCount} dupes</span>
-                                            )}
-                                        </div>
-                                    ))}
-                                </CardBody>
-                            </Card>
-                        ) : null}
+                        <PastUploads />
                     </motion.div>
                 )}
 

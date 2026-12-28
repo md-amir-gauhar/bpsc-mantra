@@ -9,7 +9,7 @@ import {
     LogOut,
     PencilLine,
     RotateCcw,
-    Upload,
+    ShieldCheck,
     UserRound,
     type LucideIcon,
 } from 'lucide-react';
@@ -40,7 +40,7 @@ const MORE: NavItem[] = [
     { to: '/profile', label: 'Profile', icon: UserRound },
 ];
 
-const ADMIN: NavItem = { to: '/import', label: 'Import', icon: Upload };
+const ADMIN: NavItem = { to: '/admin', label: 'Admin', icon: ShieldCheck };
 
 export function AppShell() {
     const { signOut, devMode } = useAuth();

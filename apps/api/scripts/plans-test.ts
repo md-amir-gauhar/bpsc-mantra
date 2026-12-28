@@ -117,10 +117,9 @@ await call(learner, 'GET', '/reviews/queue', 402);
 // Learners cannot upgrade themselves; an admin can upgrade them, at once.
 await call(learner, 'PATCH', '/me', 200, { plan: 'pro', dailyGoal: 25 });
 assert.equal((await me(learner)).plan, 'free');
-await call(learner, 'PATCH', '/admin/pro', 403, { email: learner, pro: true });
-await call(admin, 'PATCH', '/admin/pro', 404, { email: 'nobody@mantra.test', pro: true });
-await call(admin, 'PATCH', '/admin/pro', 200, { email: learner, pro: true });
-assert.deepEqual(await call(admin, 'GET', '/admin/pro'), { members: [{ email: learner }] });
+const account = `/admin/users/${(await me(learner)).id}`;
+await call(learner, 'PATCH', account, 403, { plan: 'pro' });
+await call(admin, 'PATCH', account, 200, { plan: 'pro' });
 assert.equal((await me(learner)).limits, null);
 assert.equal((await start(learner)).questions.length, 50);
 await PRO_ONLY(200);
@@ -128,7 +127,7 @@ assert.ok((await summary()).nextSession > 0);
 
 // Losing Pro in the middle of a mock does not lose the mock.
 const mock = await start(learner, 201, { mode: 'exam' });
-await call(admin, 'PATCH', '/admin/pro', 200, { email: learner, pro: false });
+await call(admin, 'PATCH', account, 200, { plan: 'free' });
 await start(learner, 402, { mode: 'exam' });
 await submit(learner, mock);
 await call(learner, 'GET', `/attempts/${mock.attempt.id}/result`);

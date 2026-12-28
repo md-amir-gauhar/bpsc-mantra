@@ -9,7 +9,7 @@ import { needsPro } from '../lib/plans.ts';
 import { recordOutcomes } from '../lib/review.ts';
 import { revisionSummary, selectRevisionQueue } from '../lib/revision.ts';
 import { router } from '../router.ts';
-import { visibleContent } from '../lib/catalog.ts';
+import { practisable, visibleContent } from '../lib/catalog.ts';
 
 const queueQuery = z.object({
     limit: z.coerce.number().int().min(1).max(200).optional(),
@@ -78,9 +78,11 @@ export const reviewsRoute = router()
                 count: sql<number>`count(*)::int`,
             })
             .from(reviewStates)
+            .innerJoin(questions, eq(questions.id, reviewStates.questionId))
             .where(
                 and(
                     eq(reviewStates.ownerId, ownerId),
+                    practisable(ownerId),
                     sql`${reviewStates.dueAt} < now() + interval '30 days'`,
                 ),
             )
@@ -90,7 +92,8 @@ export const reviewsRoute = router()
         const [overdue] = await db
             .select({ count: sql<number>`count(*)::int` })
             .from(reviewStates)
-            .where(and(eq(reviewStates.ownerId, ownerId), sql`${reviewStates.dueAt} <= now()`));
+            .innerJoin(questions, eq(questions.id, reviewStates.questionId))
+            .where(and(eq(reviewStates.ownerId, ownerId), practisable(ownerId), sql`${reviewStates.dueAt} <= now()`));
 
         return c.json({ forecast: rows, overdue: overdue?.count ?? 0 });
     })

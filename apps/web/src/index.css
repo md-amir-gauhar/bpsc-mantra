@@ -94,6 +94,12 @@
     box-shadow: var(--shadow-plate);
 }
 
+@utility select-arrow {
+    background: var(--color-surface)
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%234f5c73' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+        no-repeat right 0.75rem center / 16px;
+}
+
 @utility num {
     font-variant-numeric: tabular-nums;
 }

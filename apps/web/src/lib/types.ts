@@ -293,15 +293,55 @@ export interface MagazineSummary {
     updatedAt?: string;
 }
 
-export interface ImportRecord {
+/** Account details only: learners' answers and scores are private. */
+export interface AdminUser {
+    id: string;
+    email: string;
+    displayName: string | null;
+    plan: 'free' | 'pro';
+    isAdmin: boolean;
+    blockedAt: string | null;
+    createdAt: string;
+    lastSeenAt: string;
+}
+
+export interface AdminOverview {
+    users: { total: number; newThisWeek: number; activeThisWeek: number; blocked: number };
+    questions: { live: number; hidden: number; noTopic: number; noExplanation: number };
+}
+
+export interface AdminQuestion {
+    id: string;
+    stem: string;
+    options: QuestionOption[];
+    correctKey: string;
+    explanation: string | null;
+    sourceRef: string | null;
+    difficulty: Difficulty | null;
+    magazineId: string | null;
+    hiddenAt: string | null;
+    labels: QuestionLabel[];
+    /** How many learners have answered it. */
+    learners: number;
+}
+
+export interface AdminTest {
+    id: string;
+    title: string;
+    description: string | null;
+    config: TestConfig;
+    questionCount: number;
+}
+
+export interface AdminUpload {
     id: string;
     fileName: string;
-    status: 'pending' | 'completed' | 'failed';
-    rowCount: number;
     importedCount: number;
-    skippedCount: number;
     duplicateCount: number;
     createdAt: string;
+    /** Still in the bank, and how many learners have answered any of them. */
+    questionCount: number;
+    learners: number;
 }
 
 export type { AttemptMode, Confidence, Difficulty, OptionKey, QuestionStatus, SmartFilter, TestConfig, Visibility };

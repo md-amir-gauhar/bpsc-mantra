@@ -22,7 +22,7 @@ import {
 } from '@mantra/shared';
 import { db } from '../db.ts';
 import { activityToday, limitsFor } from './plans.ts';
-import { visibleContent } from './catalog.ts';
+import { practisable } from './catalog.ts';
 import { bookmarked, bookmarkJoin, labelOf } from './questions.ts';
 
 /** One question left open for an hour should not inflate the time estimate. */
@@ -97,7 +97,7 @@ export async function selectRevisionQueue(user: User, scope: QueueScope) {
         .where(
             and(
                 eq(reviewStates.ownerId, user.id),
-                visibleContent(questions.ownerId, user.id),
+                practisable(user.id),
                 isDue,
                 scope.topic === undefined
                     ? undefined
@@ -168,7 +168,7 @@ export async function revisionSummary(user: User) {
             })
             .from(reviewStates)
             .innerJoin(questions, eq(questions.id, reviewStates.questionId))
-            .where(and(eq(reviewStates.ownerId, user.id), visibleContent(questions.ownerId, user.id)))
+            .where(and(eq(reviewStates.ownerId, user.id), practisable(user.id)))
             .groupBy(sql`1`),
         activityToday(user),
     ]);

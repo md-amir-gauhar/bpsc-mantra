@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
-import type { SmartFilter } from '@mantra/shared';
-import { bookmarks, labelGroups, labels, questionLabels, questions, reviewStates } from '@mantra/db';
+import { contentKey, type SmartFilter } from '@mantra/shared';
+import { bookmarks, labelGroups, labels, questionLabels, questions, reviewStates, testQuestions, tests } from '@mantra/db';
 import { db } from '../db.ts';
-import { CATALOG_OWNER_ID, visibleContent } from './catalog.ts';
+import { CATALOG_OWNER_ID, practisable } from './catalog.ts';
 
 export const timesAnswered = sql<number>`coalesce(${reviewStates.reps}, 0)`;
 export const timesCorrect = sql<number>`coalesce(${reviewStates.timesCorrect}, 0)`;
@@ -69,8 +70,20 @@ const baseColumns = {
     intervalDays: reviewStates.intervalDays,
 };
 
+/** Recognises the same question again. Kept when an admin edits one, so its old CSV still finds it. */
+export function hashQuestion(question: { stem: string; options: { text: string }[] }): string {
+    return createHash('sha256').update(contentKey(question)).digest('hex');
+}
+
+/** What a fixed paper really holds now, after any of its questions were hidden or deleted. */
+export const testQuestionCount = sql<number>`(${sql`
+    SELECT count(*)::int FROM ${testQuestions}
+    INNER JOIN ${questions} ON ${questions.id} = ${testQuestions.questionId}
+    WHERE ${testQuestions.testId} = ${tests.id} AND ${questions.hiddenAt} IS NULL
+`})`;
+
 /** LIKE wildcards are metacharacters, not injection — but they still surprise users. */
-function escapeLike(input: string): string {
+export function escapeLike(input: string): string {
     return input.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
@@ -138,7 +151,7 @@ export async function selectQuestions(
     ownerId: string,
     filter: SmartFilter,
 ): Promise<QuestionRow[]> {
-    const conditions: (SQL | undefined)[] = [visibleContent(questions.ownerId, ownerId)];
+    const conditions: (SQL | undefined)[] = [practisable(ownerId)];
 
     if (filter.difficulties.length) {
         conditions.push(inArray(questions.difficulty, filter.difficulties));
@@ -171,7 +184,7 @@ export async function selectQuestions(
 }
 
 export async function countQuestions(ownerId: string, filter: SmartFilter): Promise<number> {
-    const conditions: (SQL | undefined)[] = [visibleContent(questions.ownerId, ownerId)];
+    const conditions: (SQL | undefined)[] = [practisable(ownerId)];
     if (filter.difficulties.length) conditions.push(inArray(questions.difficulty, filter.difficulties));
     if (filter.importIds.length) conditions.push(inArray(questions.importId, filter.importIds));
     if (filter.magazineIds.length) conditions.push(inArray(questions.magazineId, filter.magazineIds));

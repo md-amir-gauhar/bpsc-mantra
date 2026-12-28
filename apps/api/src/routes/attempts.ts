@@ -25,7 +25,7 @@ import { bookmarked, bookmarkJoin, labelOf, selectQuestions } from '../lib/quest
 import { activityToday, limitsFor, needsPro } from '../lib/plans.ts';
 import { recordOutcomes } from '../lib/review.ts';
 import { router } from '../router.ts';
-import { visibleContent } from '../lib/catalog.ts';
+import { practisable, visibleContent } from '../lib/catalog.ts';
 
 const idParam = z.object({ id: z.string().uuid() });
 
@@ -103,7 +103,8 @@ async function fromTest(ownerId: string, testId: string) {
             ? await db
                 .select({ id: testQuestions.questionId })
                 .from(testQuestions)
-                .where(eq(testQuestions.testId, test.id))
+                .innerJoin(questions, eq(questions.id, testQuestions.questionId))
+                .where(and(eq(testQuestions.testId, test.id), practisable(ownerId)))
                 .orderBy(sql`${testQuestions.position} ASC`)
             : await selectQuestions(ownerId, smartFilterSchema.parse(test.filter ?? {}));
 

@@ -27,6 +27,20 @@ export const optionSchema = z.object({
     text: z.string().trim().min(1).max(LIMITS.optionMaxLength),
 });
 
+function checkOptions(value: { options: { key: string }[]; correctKey: string }, ctx: z.RefinementCtx) {
+    const keys = value.options.map((o) => o.key);
+    if (new Set(keys).size !== keys.length) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['options'], message: 'Duplicate option keys' });
+    }
+    if (!keys.includes(value.correctKey)) {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['correctKey'],
+            message: 'Correct key is not one of the provided options',
+        });
+    }
+}
+
 export const questionInputSchema = z
     .object({
         stem: z.string().trim().min(3).max(LIMITS.stemMaxLength),
@@ -37,21 +51,26 @@ export const questionInputSchema = z
         difficulty: difficultySchema.optional(),
         labels: z.record(z.string().trim().min(1).max(60), z.string().trim().min(1).max(120)).default({}),
     })
-    .superRefine((value, ctx) => {
-        const keys = value.options.map((o) => o.key);
-        if (new Set(keys).size !== keys.length) {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['options'], message: 'Duplicate option keys' });
-        }
-        if (!keys.includes(value.correctKey)) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ['correctKey'],
-                message: 'Correct key is not one of the provided options',
-            });
-        }
-    });
+    .superRefine(checkOptions);
 
 export type QuestionInput = z.infer<typeof questionInputSchema>;
+
+/** A shared question as the admin editor saves it: every field, every time. */
+export const adminQuestionSchema = z
+    .object({
+        stem: z.string().trim().min(3).max(LIMITS.stemMaxLength),
+        options: z.array(optionSchema).min(2).max(OPTION_KEYS.length),
+        correctKey: optionKeySchema,
+        explanation: z.string().trim().max(LIMITS.explanationMaxLength).nullable(),
+        sourceRef: z.string().trim().max(200).nullable(),
+        difficulty: difficultySchema.nullable(),
+        magazineId: uuid.nullable(),
+        labels: z
+            .array(z.object({ group: z.string().trim().min(1).max(60), name: z.string().trim().min(1).max(120) }))
+            .max(30),
+    })
+    .superRefine(checkOptions);
+export type AdminQuestionInput = z.infer<typeof adminQuestionSchema>;
 
 export const magazineCreateSchema = z.object({
     title: z.string().trim().min(1).max(120),

@@ -1,10 +1,15 @@
+import type { AdminQuestionInput } from '@mantra/shared';
 import type {
+    AdminOverview,
+    AdminQuestion,
+    AdminTest,
+    AdminUpload,
+    AdminUser,
     AttemptRecord,
     BankQuestion,
     Confidence,
     Dashboard,
     EarlierAttempt,
-    ImportRecord,
     LabelGroupNode,
     MagazineSummary,
     Me,
@@ -76,16 +81,44 @@ const put = <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'PUT', body: body === undefined ? undefined : JSON.stringify(body) });
 const del = <T>(path: string) => request<T>(path, { method: 'DELETE' });
 
+type ListQuery = Record<string, string | number>;
+type Paged = { total: number; pageSize: number };
+
+/** Leaves out empty values, which the API would read as a filter. */
+function queryString(query: ListQuery): string {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) if (value) params.set(key, String(value));
+    return `?${params}`;
+}
+
 export const api = {
     health: () => get<{ ok: boolean; devAuthBypass: boolean }>('/health'),
 
     /** Public: whether limits are off for everybody. */
     plans: () => get<{ earlyAccess: boolean }>('/api/plans'),
     admin: {
-        list: () => get<{ admins: { email: string }[] }>('/api/admin'),
-        update: (email: string, isAdmin: boolean) => patch<{ ok: true }>('/api/admin', { email, isAdmin }),
-        pro: () => get<{ members: { email: string }[] }>('/api/admin/pro'),
-        setPro: (email: string, pro: boolean) => patch<{ ok: true }>('/api/admin/pro', { email, pro }),
+        overview: () => get<AdminOverview>('/api/admin/overview'),
+
+        users: (query: ListQuery) => get<{ users: AdminUser[] } & Paged>(`/api/admin/users${queryString(query)}`),
+        updateUser: (id: string, body: { isAdmin?: boolean; plan?: 'free' | 'pro'; blocked?: boolean }) =>
+            patch<{ ok: true }>(`/api/admin/users/${id}`, body),
+
+        questions: (query: ListQuery) =>
+            get<{ questions: AdminQuestion[] } & Paged>(`/api/admin/questions${queryString(query)}`),
+        createQuestion: (body: AdminQuestionInput) => post<{ id: string }>('/api/admin/questions', body),
+        updateQuestion: (id: string, body: AdminQuestionInput) => put<{ ok: true }>(`/api/admin/questions/${id}`, body),
+        changeQuestions: (ids: string[], action: 'hide' | 'show' | 'delete') =>
+            post<{ changed: number }>('/api/admin/questions/bulk', { ids, action }),
+
+        renameLabel: (id: string, name: string) => patch<{ ok: true }>(`/api/admin/labels/${id}`, { name }),
+        mergeLabel: (id: string, intoId: string) => post<{ ok: true }>(`/api/admin/labels/${id}/merge`, { intoId }),
+        removeLabel: (id: string) => del<{ ok: true }>(`/api/admin/labels/${id}`),
+        removeLabelGroup: (id: string) => del<{ ok: true }>(`/api/admin/labels/groups/${id}`),
+
+        tests: () => get<{ tests: AdminTest[] }>('/api/admin/tests'),
+
+        uploads: () => get<{ imports: AdminUpload[] }>('/api/admin/imports'),
+        undoUpload: (id: string) => del<{ removed: number }>(`/api/admin/imports/${id}`),
     },
 
     me: {
@@ -124,7 +157,6 @@ export const api = {
     },
 
     imports: {
-        list: () => get<{ imports: ImportRecord[] }>('/api/imports'),
         commit: (body: {
             fileName: string;
             testTitle?: string;
@@ -167,12 +199,8 @@ export const api = {
 
     labels: {
         tree: () => get<{ groups: LabelGroupNode[] }>('/api/labels'),
-        createGroup: (body: { name: string; color?: string }) =>
-            post<{ group: { id: string; name: string; color: string } }>('/api/labels/groups', body),
         create: (body: { groupId: string; name: string; color?: string }) =>
             post<{ label: { id: string; name: string } }>('/api/labels', body),
-        remove: (id: string) => del<{ ok: true }>(`/api/labels/${id}`),
-        removeGroup: (id: string) => del<{ ok: true }>(`/api/labels/groups/${id}`),
     },
 
     tests: {

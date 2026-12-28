@@ -43,6 +43,13 @@
       "when": 1798453385090,
       "tag": "0005_target_exam",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798458655467,
+      "tag": "0006_admin_controls",
+      "breakpoints": true
     }
   ]
 }

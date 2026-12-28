@@ -16,7 +16,7 @@ import {
 import { formatDay, shiftDay, startOfDay } from '@mantra/shared';
 import { db } from '../db.ts';
 import { router } from '../router.ts';
-import { visibleContent } from '../lib/catalog.ts';
+import { practisable, visibleContent } from '../lib/catalog.ts';
 import { learnerReviewJoin, timesAnswered, timesCorrect, totalTimeMs } from '../lib/questions.ts';
 import { limitsFor, needsPro } from '../lib/plans.ts';
 import { magazineProgress, magazineReviewJoin } from '../lib/magazines.ts';
@@ -48,7 +48,7 @@ export const statsRoute = router()
                 })
                 .from(questions)
                 .leftJoin(reviewStates, learnerReviewJoin(ownerId))
-                .where(visibleContent(questions.ownerId, ownerId)),
+                .where(practisable(ownerId)),
 
             db
                 .select({
@@ -58,7 +58,8 @@ export const statsRoute = router()
                     leeches: sql<number>`count(*) FILTER (WHERE ${reviewStates.state} = 'leech')::int`,
                 })
                 .from(reviewStates)
-                .where(eq(reviewStates.ownerId, ownerId)),
+                .innerJoin(questions, eq(questions.id, reviewStates.questionId))
+                .where(and(eq(reviewStates.ownerId, ownerId), practisable(ownerId))),
 
             db
                 .select()
@@ -113,7 +114,7 @@ export const statsRoute = router()
                 .innerJoin(labelGroups, eq(labelGroups.id, labels.groupId))
                 .innerJoin(questions, eq(questions.id, questionLabels.questionId))
                 .leftJoin(reviewStates, learnerReviewJoin(ownerId))
-                .where(and(visibleContent(labels.ownerId, ownerId), visibleContent(questions.ownerId, ownerId)))
+                .where(and(visibleContent(labels.ownerId, ownerId), practisable(ownerId)))
                 .groupBy(labels.id, labels.name, labelGroups.name, labelGroups.color)
                 .orderBy(sql`3 ASC`)
                 .limit(60),

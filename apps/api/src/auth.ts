@@ -121,6 +121,7 @@ export const requireAuth = createMiddleware<{ Variables: AuthVariables }>(async 
     if (identity.uid === 'mantra:catalog') throw new HTTPException(403, { message: 'Catalog account cannot sign in' });
     const user = await upsertUser(identity);
     if (user.id === CATALOG_OWNER_ID) throw new HTTPException(403, { message: 'Catalog account cannot sign in' });
+    if (user.blockedAt) throw new HTTPException(403, { message: 'This account has been blocked' });
     c.set('user', user);
     await next();
 });
