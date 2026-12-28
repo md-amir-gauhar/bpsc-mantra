@@ -134,11 +134,23 @@ export interface ResultQuestion extends PlayableQuestion {
     correctKey: string;
     explanation: string | null;
     subject: string | null;
+    subjectId: string | null;
     topic: string | null;
+    topicId: string | null;
     selectedKey: string | null;
     isCorrect: boolean | null;
     timeSpentMs: number;
     markedForReview: boolean;
+}
+
+/** An earlier attempt at the same paper. */
+export interface EarlierAttempt {
+    id: string;
+    score: number;
+    maxScore: number;
+    percentage: number;
+    accuracy: number;
+    submittedAt: string;
 }
 
 export interface RevisionQuestion {

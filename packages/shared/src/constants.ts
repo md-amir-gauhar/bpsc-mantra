@@ -40,6 +40,21 @@ export type Confidence = (typeof CONFIDENCES)[number];
 /** Label groups (lower case) whose labels name a previous-year paper. */
 export const PAPER_GROUPS = ['previous year', 'pyq'];
 
+/**
+ * BPSC CCE prelims. Length, time and the one-third penalty are printed on the Commission's
+ * General Studies booklet 19-C/FI/CC/PT-2023; the penalty for a blank is in its notice of 1 May 2026.
+ */
+export const CCE_PATTERN = {
+    questions: 150,
+    durationMinutes: 120,
+    marksPerCorrect: 1,
+    negativeMarks: 1 / 3,
+    blankMarks: 1 / 3,
+} as const;
+
+/** Stored when the learner picks "Not attempted". Not `E`, because some papers have a real option E. */
+export const NOT_ATTEMPTED = '-';
+
 /** A topic is called weak only with enough answers to support it. */
 export const WEAK_TOPIC = { minAnswers: 10, maxAccuracy: 0.6 } as const;
 
@@ -73,6 +88,7 @@ export const DEFAULT_TEST_CONFIG = {
     durationMinutes: 30,
     marksPerCorrect: 1,
     negativeMarks: 0,
+    blankMarks: 0,
     shuffleQuestions: true,
     shuffleOptions: false,
     showExplanationDuringTest: false,

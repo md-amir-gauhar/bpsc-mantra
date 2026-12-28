@@ -1,14 +1,16 @@
 import { zValidator } from '@hono/zod-validator';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { attemptAnswers, attempts, bookmarks, labels, questions, testQuestions, tests } from '@mantra/db';
 import {
+    attemptModeSchema,
     attemptStartSchema,
     attemptSubmitSchema,
     attemptSyncSchema,
     DEFAULT_TEST_CONFIG,
     hashToSeed,
+    NOT_ATTEMPTED,
     scoreAttempt,
     seededShuffle,
     smartFilterSchema,
@@ -74,7 +76,9 @@ async function loadQuestions(ownerId: string, ids: string[]) {
             explanation: questions.explanation,
             bookmarked,
             subject: labelOf('subject', labels.name),
+            subjectId: labelOf('subject', labels.id),
             topic: labelOf('topic', labels.name),
+            topicId: labelOf('topic', labels.id),
         })
         .from(questions)
         .leftJoin(bookmarks, bookmarkJoin(ownerId))
@@ -126,9 +130,38 @@ async function fromFilter(
     };
 }
 
+/** The learner's own earlier timed attempts at the same paper, newest first. */
+function earlierAttempts(attempt: typeof attempts.$inferSelect) {
+    return db
+        .select({
+            id: attempts.id,
+            score: attempts.score,
+            maxScore: attempts.maxScore,
+            percentage: attempts.percentage,
+            accuracy: attempts.accuracy,
+            submittedAt: attempts.submittedAt,
+        })
+        .from(attempts)
+        .where(
+            and(
+                eq(attempts.ownerId, attempt.ownerId),
+                eq(attempts.mode, 'exam'),
+                eq(attempts.state, 'submitted'),
+                lt(attempts.submittedAt, attempt.submittedAt!),
+                // One-off papers have no saved test, so their title identifies them.
+                attempt.testId
+                    ? eq(attempts.testId, attempt.testId)
+                    : and(isNull(attempts.testId), eq(attempts.testTitle, attempt.testTitle)),
+            ),
+        )
+        .orderBy(desc(attempts.submittedAt))
+        .limit(5);
+}
+
 export const attemptsRoute = router()
-    .get('/', async (c) => {
+    .get('/', zValidator('query', z.object({ mode: attemptModeSchema.optional() })), async (c) => {
         const ownerId = c.get('user').id;
+        const { mode } = c.req.valid('query');
         const rows = await db
             .select({
                 id: attempts.id,
@@ -149,7 +182,7 @@ export const attemptsRoute = router()
                 questionCount: sql<number>`jsonb_array_length(${attempts.questionOrder})`,
             })
             .from(attempts)
-            .where(eq(attempts.ownerId, ownerId))
+            .where(and(eq(attempts.ownerId, ownerId), mode && eq(attempts.mode, mode)))
             .orderBy(desc(attempts.startedAt))
             .limit(50);
 
@@ -305,7 +338,7 @@ export const attemptsRoute = router()
                 return [
                     {
                         questionId,
-                        selectedKey: (answer?.selectedKey ?? null) as OptionKey | null,
+                        selectedKey: answer?.selectedKey ?? null,
                         correctKey,
                         timeSpentMs: answer?.timeSpentMs ?? 0,
                         markedForReview: answer?.markedForReview ?? false,
@@ -317,6 +350,7 @@ export const attemptsRoute = router()
             const score = scoreAttempt(graded, {
                 marksPerCorrect: attempt.config.marksPerCorrect,
                 negativeMarks: attempt.config.negativeMarks,
+                blankMarks: attempt.mode === 'exam' ? attempt.config.blankMarks : 0,
             });
 
             // Empty when every question was deleted mid-attempt; the attempt must still close.
@@ -328,7 +362,10 @@ export const attemptsRoute = router()
                             attemptId: id,
                             questionId: g.questionId,
                             selectedKey: g.selectedKey,
-                            isCorrect: g.selectedKey === null ? null : g.selectedKey === g.correctKey,
+                            isCorrect:
+                                g.selectedKey === null || g.selectedKey === NOT_ATTEMPTED
+                                    ? null
+                                    : g.selectedKey === g.correctKey,
                             timeSpentMs: g.timeSpentMs,
                             markedForReview: g.markedForReview,
                             guessed: g.guessed,
@@ -428,6 +465,7 @@ export const attemptsRoute = router()
 
         return c.json({
             attempt,
+            previous: attempt.mode === 'exam' ? await earlierAttempts(attempt) : [],
             questions: rows.map((row) => {
                 const answer = answerById.get(row.id);
                 return {

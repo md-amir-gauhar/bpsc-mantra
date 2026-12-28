@@ -3,6 +3,7 @@ import type {
     BankQuestion,
     Confidence,
     Dashboard,
+    EarlierAttempt,
     ImportRecord,
     LabelGroupNode,
     MagazineSummary,
@@ -180,7 +181,8 @@ export const api = {
     practice: () => get<Practice>('/api/practice'),
 
     attempts: {
-        list: () => get<{ attempts: (AttemptRecord & { questionCount: number })[] }>('/api/attempts'),
+        /** Timed attempts only, newest first. */
+        mocks: () => get<{ attempts: (AttemptRecord & { questionCount: number })[] }>('/api/attempts?mode=exam'),
         start: (
             body:
                 | { testId: string; mode: string }
@@ -196,7 +198,7 @@ export const api = {
                 body,
             ),
         result: (id: string) =>
-            get<{ attempt: AttemptRecord; questions: ResultQuestion[] }>(`/api/attempts/${id}/result`),
+            get<{ attempt: AttemptRecord; questions: ResultQuestion[]; previous: EarlierAttempt[] }>(`/api/attempts/${id}/result`),
         remove: (id: string) => del<{ ok: true }>(`/api/attempts/${id}`),
     },
 

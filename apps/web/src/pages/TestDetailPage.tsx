@@ -5,7 +5,7 @@ import { ArrowLeft, Clock, GraduationCap, Play, Sparkles, Target, Timer } from '
 import { toast } from 'sonner';
 import type { AttemptMode } from '@mantra/shared';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { cn, formatMarks } from '@/lib/utils';
 import { Badge, Button, Card, CardBody, Skeleton } from '@/components/ui';
 
 const MODES: { value: AttemptMode; title: string; body: string; icon: typeof Play }[] = [
@@ -73,8 +73,12 @@ export function TestDetailPage() {
                         />
                         <Stat label="Marks each" value={test.config.marksPerCorrect} />
                         <Stat
-                            label="Negative"
-                            value={test.config.negativeMarks ? `−${test.config.negativeMarks}` : 'None'}
+                            label="Wrong answer"
+                            value={test.config.negativeMarks ? `−${formatMarks(test.config.negativeMarks)}` : 'No loss'}
+                        />
+                        <Stat
+                            label="Left blank"
+                            value={test.config.blankMarks ? `−${formatMarks(test.config.blankMarks)}` : 'No loss'}
                         />
                         {test.bestPercentage !== null && (
                             <Stat label="Best" value={`${Math.round(test.bestPercentage)}%`} tone="text-good" />
@@ -134,7 +138,7 @@ export function TestDetailPage() {
                     <div className="flex items-center gap-2 text-[13px] text-ink-muted">
                         <Clock className="h-4 w-4" />
                         {mode === 'exam' && test.config.durationMinutes
-                            ? `You'll have ${test.config.durationMinutes} minutes. The paper auto-submits when time runs out.`
+                            ? `You'll have ${test.config.durationMinutes} minutes. The paper is submitted when time is up.${test.config.blankMarks ? ' To skip a question without losing marks, choose "Not attempted".' : ''}`
                             : 'Take as long as you need — every answer still updates your revision schedule.'}
                     </div>
                     <Button size="lg" loading={start.isPending} disabled={usable === 0} onClick={() => start.mutate()}>

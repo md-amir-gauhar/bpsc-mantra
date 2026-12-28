@@ -5,6 +5,7 @@ import {
     EXAM_IDS,
     DIFFICULTIES,
     LIMITS,
+    NOT_ATTEMPTED,
     OPTION_KEYS,
     QUESTION_STATUSES,
     REVIEW_GRADES,
@@ -87,6 +88,8 @@ export const testConfigSchema = z.object({
     durationMinutes: z.number().int().min(1).max(600).nullable().default(30),
     marksPerCorrect: z.number().min(0.25).max(10).default(1),
     negativeMarks: z.number().min(0).max(5).default(0),
+    /** Cost of a question left blank without choosing "Not attempted". Timed tests only. */
+    blankMarks: z.number().min(0).max(5).default(0),
     shuffleQuestions: z.boolean().default(true),
     shuffleOptions: z.boolean().default(false),
     showExplanationDuringTest: z.boolean().default(false),
@@ -166,7 +169,7 @@ export const attemptStartSchema = z.union([
 
 export const attemptAnswerSchema = z.object({
     questionId: uuid,
-    selectedKey: optionKeySchema.nullable(),
+    selectedKey: z.union([optionKeySchema, z.literal(NOT_ATTEMPTED)]).nullable(),
     timeSpentMs: z.number().int().min(0).max(3 * 60 * 60 * 1000),
     markedForReview: z.boolean().default(false),
     guessed: z.boolean().default(false),

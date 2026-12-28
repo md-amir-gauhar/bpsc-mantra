@@ -1,12 +1,14 @@
-import type { OptionKey } from './constants.ts';
+import { CCE_PATTERN, NOT_ATTEMPTED, type OptionKey } from './constants.ts';
 
 export interface ScoreConfig {
     marksPerCorrect: number;
     negativeMarks: number;
+    /** Cost of a blank. Absent on attempts from before it existed. */
+    blankMarks?: number;
 }
 
 export interface ScorableAnswer {
-    selectedKey: OptionKey | null;
+    selectedKey: OptionKey | typeof NOT_ATTEMPTED | null;
     correctKey: OptionKey;
     timeSpentMs?: number;
 }
@@ -16,7 +18,10 @@ export interface AttemptScore {
     maxScore: number;
     correct: number;
     wrong: number;
+    /** Everything unanswered: marked "Not attempted" or left blank. */
     skipped: number;
+    /** The part of `skipped` that was left blank. */
+    blank: number;
     total: number;
     /** Share of *attempted* questions answered correctly. */
     accuracy: number;
@@ -31,18 +36,23 @@ export function scoreAttempt(
     let correct = 0;
     let wrong = 0;
     let skipped = 0;
+    let blank = 0;
     let totalTime = 0;
 
     for (const answer of answers) {
         totalTime += answer.timeSpentMs ?? 0;
-        if (answer.selectedKey === null) skipped += 1;
+        if (answer.selectedKey === null) {
+            skipped += 1;
+            blank += 1;
+        } else if (answer.selectedKey === NOT_ATTEMPTED) skipped += 1;
         else if (answer.selectedKey === answer.correctKey) correct += 1;
         else wrong += 1;
     }
 
     const total = answers.length;
     const attempted = correct + wrong;
-    const rawScore = correct * config.marksPerCorrect - wrong * config.negativeMarks;
+    const rawScore =
+        correct * config.marksPerCorrect - wrong * config.negativeMarks - blank * (config.blankMarks ?? 0);
     const score = Math.round(rawScore * 100) / 100;
     const maxScore = Math.round(total * config.marksPerCorrect * 100) / 100;
 
@@ -52,11 +62,17 @@ export function scoreAttempt(
         correct,
         wrong,
         skipped,
+        blank,
         total,
         accuracy: attempted ? correct / attempted : 0,
         percentage: maxScore > 0 ? Math.max(0, (score / maxScore) * 100) : 0,
         averageTimeMs: total ? Math.round(totalTime / total) : 0,
     };
+}
+
+/** Minutes for a shorter paper at the pace of the full CCE prelims. */
+export function examMinutes(questions: number): number {
+    return Math.max(1, Math.round((questions * CCE_PATTERN.durationMinutes) / CCE_PATTERN.questions));
 }
 
 /** Deterministic shuffle so a resumed attempt keeps its question order. */

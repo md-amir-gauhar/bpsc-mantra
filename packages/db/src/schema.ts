@@ -231,6 +231,8 @@ export type TestConfigJson = {
     durationMinutes: number | null;
     marksPerCorrect: number;
     negativeMarks: number;
+    /** Absent on tests and attempts saved before it existed. */
+    blankMarks?: number;
     shuffleQuestions: boolean;
     shuffleOptions: boolean;
     showExplanationDuringTest: boolean;

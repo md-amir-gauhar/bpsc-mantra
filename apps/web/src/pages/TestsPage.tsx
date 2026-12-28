@@ -12,9 +12,13 @@ import {
     Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import type { SmartFilter } from '@mantra/shared';
+import { CCE_PATTERN, examMinutes, type SmartFilter } from '@mantra/shared';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import type { PracticeLabel } from '@/lib/types';
+import { useQuickTest } from '@/lib/useQuickTest';
+import { cn, formatMarks, pct, plural } from '@/lib/utils';
+import { DrillRow } from '@/components/DrillRow';
+import { MockRules, type Mock } from '@/components/MockRules';
 import { relativeDay } from '@/components/Heatmap';
 import { useMe } from '@/lib/useMe';
 import { FilterPanel } from '@/components/FilterPanel';
@@ -52,20 +56,23 @@ export function TestsPage() {
             <header className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                     <h1 className="text-[26px] font-bold tracking-tight text-navy">Mock Tests</h1>
-                    <p className="mt-1 text-sm text-ink-muted">
-                        Timed papers, and custom tests that draw a fresh set of questions each time.
-                    </p>
+                    <p className="mt-1 text-ink-muted">Timed papers, marked the way BPSC marks them.</p>
                 </div>
                 <div className="flex gap-2">
                     {isAdmin && <Button variant="outline" onClick={() => navigate('/import')}>
                         <Upload className="h-4 w-4" /> Import
                     </Button>}
-                    <Button onClick={() => setBuilderOpen(true)}>
+                    <Button variant="secondary" onClick={() => setBuilderOpen(true)}>
                         <Plus className="h-4 w-4" /> Custom test
                     </Button>
                 </div>
             </header>
 
+            <Mocks />
+
+            {(isLoading || Boolean(data?.tests.length)) && (
+                <h2 className="text-[15px] font-semibold text-navy">Saved papers and custom tests</h2>
+            )}
             {isLoading ? (
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     {Array.from({ length: 6 }).map((_, i) => (
@@ -139,24 +146,149 @@ export function TestsPage() {
                         </Card>
                     ))}
                 </div>
-            ) : (
-                <EmptyState
-                    icon={<Sparkles className="h-5 w-5" />}
-                    title="No tests yet"
-                    description="Papers appear here as they are added. You can also build a custom test."
-                    action={
-                        <div className="flex gap-2">
-                            {isAdmin && <Button variant="secondary" onClick={() => navigate('/import')}>
-                                Import CSV
-                            </Button>}
-                            <Button onClick={() => setBuilderOpen(true)}>Build a custom test</Button>
-                        </div>
-                    }
-                />
-            )}
+            ) : null}
 
             <SmartTestBuilder open={builderOpen} onClose={() => setBuilderOpen(false)} />
         </div>
+    );
+}
+
+const SUBJECT_MOCK_SIZE = 50;
+/** Fewer questions than this do not make a paper. */
+const MIN_PAPER = 10;
+
+/** Papers built from the question bank, and how earlier ones went. */
+function Mocks() {
+    const quickTest = useQuickTest();
+    const [mock, setMock] = useState<Mock | null>(null);
+    const practice = useQuery({ queryKey: ['practice'], queryFn: api.practice, staleTime: 0 });
+    const past = useQuery({ queryKey: ['mocks'], queryFn: api.attempts.mocks, staleTime: 0 });
+
+    if (practice.isLoading || past.isLoading) return <Skeleton className="h-64" />;
+    if (!practice.data) return <EmptyState title="Could not load mock tests" description={practice.error?.message} />;
+
+    const { total, subjects, papers } = practice.data;
+    const submitted = past.data?.attempts.filter((attempt) => attempt.state === 'submitted') ?? [];
+    const paper = (title: string, labelIds: string[], questions: number): Mock => ({
+        title,
+        labelIds,
+        questions,
+        minutes: examMinutes(questions),
+    });
+    const usable = (labels: PracticeLabel[]) => labels.filter((label) => label.total >= MIN_PAPER);
+
+    return (
+        <>
+            <Card className="p-5 sm:p-6">
+                <h2 className="text-lg font-semibold text-navy">Full-length mock</h2>
+                <p className="mt-1 text-ink-muted">
+                    {CCE_PATTERN.questions} questions in {CCE_PATTERN.durationMinutes / 60} hours, as in the BPSC CCE
+                    prelims.
+                </p>
+                {total >= CCE_PATTERN.questions ? (
+                    <>
+                        {subjects.length > 0 && subjects.length < 3 && (
+                            <p className="mt-2 text-[13px] text-ink-muted">
+                                Your question bank covers {subjects.map((subject) => subject.name).join(' and ')} so far. The
+                                real paper covers more subjects.
+                            </p>
+                        )}
+                        <Button
+                            variant="accent"
+                            className="mt-4"
+                            onClick={() => setMock(paper('Full-length mock', [], CCE_PATTERN.questions))}
+                        >
+                            Take a full mock
+                        </Button>
+                    </>
+                ) : (
+                    <p className="mt-2 text-[13px] text-ink-muted">
+                        This opens once the question bank has {CCE_PATTERN.questions} questions. It has {total} now.
+                    </p>
+                )}
+            </Card>
+
+            <PaperList
+                title="Previous-year papers"
+                papers={usable(papers).map((label) => paper(label.name, [label.id], Math.min(label.total, CCE_PATTERN.questions)))}
+                onPick={setMock}
+            />
+            <PaperList
+                title="By subject"
+                papers={usable(subjects).map((label) =>
+                    paper(`${label.name} mock`, [label.id], Math.min(label.total, SUBJECT_MOCK_SIZE)),
+                )}
+                onPick={setMock}
+            />
+
+            {submitted.length > 0 && (
+                <section>
+                    <h2 className="mb-3 text-[15px] font-semibold text-navy">Your results</h2>
+                    <Card className="divide-y divide-line-soft">
+                        {submitted.slice(0, 5).map((attempt) => (
+                            <Link
+                                key={attempt.id}
+                                to={`/attempt/${attempt.id}/result`}
+                                className="group flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-raised"
+                            >
+                                <span className="min-w-0">
+                                    <span className="block truncate text-sm font-semibold group-hover:text-brand">
+                                        {attempt.testTitle}
+                                    </span>
+                                    <span className="block text-[13px] text-ink-muted">
+                                        {relativeDay(attempt.submittedAt)},{' '}
+                                        {attempt.correctCount + attempt.wrongCount
+                                            ? `${pct(attempt.accuracy)} accuracy`
+                                            : 'nothing answered'}
+                                    </span>
+                                </span>
+                                <span className="num shrink-0 text-sm font-semibold text-navy">
+                                    {formatMarks(attempt.score)} / {formatMarks(attempt.maxScore)}
+                                </span>
+                            </Link>
+                        ))}
+                    </Card>
+                </section>
+            )}
+
+            <MockRules
+                mock={mock}
+                starting={quickTest.isPending}
+                onClose={() => setMock(null)}
+                onStart={({ title, labelIds, questions, minutes }) =>
+                    quickTest.mutate({
+                        title,
+                        mode: 'exam',
+                        filter: { labelIds, limit: questions },
+                        config: {
+                            durationMinutes: minutes,
+                            marksPerCorrect: CCE_PATTERN.marksPerCorrect,
+                            negativeMarks: CCE_PATTERN.negativeMarks,
+                            blankMarks: CCE_PATTERN.blankMarks,
+                        },
+                    })
+                }
+            />
+        </>
+    );
+}
+
+function PaperList({ title, papers, onPick }: { title: string; papers: Mock[]; onPick: (mock: Mock) => void }) {
+    if (!papers.length) return null;
+    return (
+        <section>
+            <h2 className="mb-3 text-[15px] font-semibold text-navy">{title}</h2>
+            <Card className="divide-y divide-line-soft">
+                {papers.map((mock) => (
+                    <DrillRow
+                        key={mock.labelIds[0]}
+                        title={mock.title}
+                        detail={`${plural(mock.questions, 'question')}, ${plural(mock.minutes, 'minute')}`}
+                        onClick={() => onPick(mock)}
+                    />
+                ))}
+            </Card>
+        </section>
     );
 }
 
@@ -167,7 +299,7 @@ function SmartTestBuilder({ open, onClose }: { open: boolean; onClose: () => voi
     const [title, setTitle] = useState('');
     const [filter, setFilter] = useState<Partial<SmartFilter>>({ limit: 25, order: 'random', status: 'all' });
     const [timed, setTimed] = useState(true);
-    const [negative, setNegative] = useState(false);
+    const [negative, setNegative] = useState(true);
 
     const preview = useQuery({
         queryKey: ['question-count', filter],
@@ -182,8 +314,9 @@ function SmartTestBuilder({ open, onClose }: { open: boolean; onClose: () => voi
                 kind: 'smart',
                 filter,
                 config: {
-                    durationMinutes: timed ? Math.max(5, Math.round((filter.limit ?? 25) * 0.75)) : null,
-                    negativeMarks: negative ? 0.25 : 0,
+                    durationMinutes: timed ? examMinutes(willUse) : null,
+                    negativeMarks: negative ? CCE_PATTERN.negativeMarks : 0,
+                    blankMarks: negative ? CCE_PATTERN.blankMarks : 0,
                     shuffleQuestions: true,
                 },
             }),
@@ -220,8 +353,8 @@ function SmartTestBuilder({ open, onClose }: { open: boolean; onClose: () => voi
                 <FilterPanel value={filter} onChange={setFilter} />
 
                 <div className="flex flex-wrap gap-5 border-t border-line-soft pt-4">
-                    <Switch checked={timed} onChange={setTimed} label="Timed like a real exam" />
-                    <Switch checked={negative} onChange={setNegative} label="Negative marking (−0.25)" />
+                    <Switch checked={timed} onChange={setTimed} label="Timed at exam pace" />
+                    <Switch checked={negative} onChange={setNegative} label="Exam marking (−1/3 for a wrong answer or a blank)" />
                 </div>
 
                 <div className="flex items-center justify-between rounded-xl border border-line-soft bg-elevated/60 px-4 py-3">

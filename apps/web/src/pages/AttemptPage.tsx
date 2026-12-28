@@ -13,8 +13,9 @@ import {
     X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { NOT_ATTEMPTED } from '@mantra/shared';
 import { api } from '@/lib/api';
-import { cn, formatClock, plural } from '@/lib/utils';
+import { cn, formatClock, formatMarks, plural } from '@/lib/utils';
 import type { PlayableQuestion } from '@/lib/types';
 import { BookmarkButton } from '@/components/BookmarkButton';
 import { Button, Modal, Progress } from '@/components/ui';
@@ -31,7 +32,13 @@ const EMPTY: AnswerState = { selectedKey: null, timeSpentMs: 0, markedForReview:
 /** Longer than this on one question means the learner walked away. The API refuses times over three hours. */
 const MAX_VISIT_MS = 10 * 60_000;
 
-const timeOnQuestion = (since: number) => Math.min(Date.now() - since, MAX_VISIT_MS);
+/** Shorter than this and the question only flashed past. */
+const MIN_VISIT_MS = 250;
+
+function timeOnQuestion(since: number) {
+    const elapsed = Date.now() - since;
+    return elapsed < MIN_VISIT_MS ? 0 : Math.min(elapsed, MAX_VISIT_MS);
+}
 
 export function AttemptPage() {
     const { id = '' } = useParams();
@@ -60,6 +67,13 @@ export function AttemptPage() {
     const questions = useMemo(() => data?.questions ?? [], [data]);
     const current = questions[index];
     const practiceMode = attempt?.mode !== 'exam';
+    /** What a blank costs. When it costs something, the paper offers "Not attempted". */
+    const blankMarks = practiceMode ? 0 : (attempt?.config.blankMarks ?? 0);
+    const options = useMemo((): AnswerOption[] => {
+        if (!current || !blankMarks) return current?.options ?? [];
+        const letter = current.options.some((option) => option.key === 'E') ? '–' : 'E';
+        return [...current.options, { key: NOT_ATTEMPTED, text: 'Not attempted', letter }];
+    }, [current, blankMarks]);
 
     // Hydrate saved answers exactly once so autosave never fights the server.
     useEffect(() => {
@@ -104,7 +118,7 @@ export function AttemptPage() {
             const elapsed = timeOnQuestion(enteredAt.current);
             enteredAt.current = Date.now();
             // Reading the explanation is not time spent answering.
-            if (elapsed < 250 || revealed[questionId]) return;
+            if (!elapsed || revealed[questionId]) return;
             setAnswers((current) => ({
                 ...current,
                 [questionId]: {
@@ -192,7 +206,7 @@ export function AttemptPage() {
             // Practice can be finished another day, so its time is time on questions, not the clock.
             const durationMs = practiceMode
                 ? payload.reduce((sum, answer) => sum + answer.timeSpentMs, 0)
-                : Date.now() - startedAt.current;
+                : Math.min(Date.now(), deadline ?? Infinity) - startedAt.current;
             return api.attempts.submit(id, { answers: payload, durationMs });
         },
         onSuccess: () => {
@@ -227,10 +241,11 @@ export function AttemptPage() {
             const key = event.key.toLowerCase();
 
             if (/^[1-6]$/.test(key)) {
-                const option = current?.options[Number(key) - 1];
+                const option = options[Number(key) - 1];
                 if (option) select(option.key);
-            } else if (/^[a-f]$/.test(key) && current?.options.some((o) => o.key.toLowerCase() === key)) {
-                select(key.toUpperCase());
+            } else if (/^[a-f]$/.test(key)) {
+                const option = options.find((o) => letterOf(o).toLowerCase() === key);
+                if (option) select(option.key);
             } else if (key === 'arrowright' || key === 'n') {
                 goTo(index + 1);
             } else if (key === 'arrowleft' || key === 'p') {
@@ -243,7 +258,7 @@ export function AttemptPage() {
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [current, index, goTo, select, toggleMark, practiceMode]);
+    }, [options, index, goTo, select, toggleMark, practiceMode]);
 
     // Until saved answers are in place, a tap could overwrite one.
     if (isLoading || (data && !hydrated.current)) {
@@ -272,7 +287,10 @@ export function AttemptPage() {
         return null;
     }
 
-    const answered = questions.filter((q) => answers[q.id]?.selectedKey).length;
+    const chosen = questions.filter((q) => answers[q.id]?.selectedKey).length;
+    const declined = questions.filter((q) => answers[q.id]?.selectedKey === NOT_ATTEMPTED).length;
+    const answered = chosen - declined;
+    const blank = questions.length - chosen;
     const marked = questions.filter((q) => answers[q.id]?.markedForReview).length;
     const answer = answers[current.id] ?? EMPTY;
     const showFeedback = practiceMode && revealed[current.id] && current.correctKey;
@@ -287,9 +305,10 @@ export function AttemptPage() {
 
                     <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px] font-semibold">{attempt.testTitle}</p>
-                        <p className="num text-[12px] text-ink-faint">
-                            {answered}/{questions.length} answered
-                            {marked > 0 && ` · ${marked} marked`}
+                        <p className="num truncate text-[12px] text-ink-faint">
+                            {answered}/{questions.length}
+                            <span className={cn(remaining !== null && 'hidden sm:inline')}> answered</span>
+                            {marked > 0 && <span className="hidden sm:inline"> · {marked} marked</span>}
                         </p>
                     </div>
 
@@ -317,7 +336,7 @@ export function AttemptPage() {
                         {practiceMode ? 'Finish' : 'Submit'}
                     </Button>
                 </div>
-                <Progress value={answered / questions.length} className="h-[3px] rounded-none" />
+                <Progress value={chosen / questions.length} className="h-[3px] rounded-none" />
             </header>
 
             <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-8">
@@ -331,7 +350,7 @@ export function AttemptPage() {
                         className="flex-1"
                     >
                         <div className="mb-4 flex items-center justify-between">
-                            <span className="num text-[13px] font-semibold text-ink-faint">
+                            <span className="num shrink-0 text-[13px] font-semibold text-ink-faint">
                                 Question {index + 1}
                                 <span className="text-ink-faint"> / {questions.length}</span>
                             </span>
@@ -348,7 +367,8 @@ export function AttemptPage() {
                                         )}
                                     >
                                         <Flag className="h-3.5 w-3.5" />
-                                        {answer.markedForReview ? 'Marked' : 'Mark for review'}
+                                        {answer.markedForReview ? 'Marked' : 'Mark'}
+                                            {!answer.markedForReview && <span className="hidden sm:inline">for review</span>}
                                     </button>
                                 )}
                                 <BookmarkButton question={current} />
@@ -358,7 +378,7 @@ export function AttemptPage() {
                         <p className="text-[17px] font-medium leading-[1.6]">{current.stem}</p>
 
                         <div className="mt-6 space-y-2.5">
-                            {current.options.map((option, optionIndex) => (
+                            {options.map((option, optionIndex) => (
                                 <OptionRow
                                     key={option.key}
                                     option={option}
@@ -438,8 +458,9 @@ export function AttemptPage() {
             <Modal open={paletteOpen} onClose={() => setPaletteOpen(false)} title="Question palette" size="lg">
                 <div className="mb-4 flex flex-wrap gap-3 text-[12px] text-ink-muted">
                     <LegendDot className="bg-good/25 border-good/50" label="Answered" />
-                    {!practiceMode && <LegendDot className="bg-accent/25 border-accent/50" label="Marked" />}
-                    <LegendDot className="bg-ink/5 border-line" label="Not answered" />
+                    {!practiceMode && <LegendDot className="rounded-full border-accent bg-accent" label="Marked" />}
+                    {blankMarks > 0 && <LegendDot className="bg-ink/20 border-ink-faint" label="Not attempted" />}
+                    <LegendDot className="bg-ink/5 border-line" label={blankMarks > 0 ? 'Blank' : 'Not answered'} />
                 </div>
                 <div className="grid grid-cols-8 gap-2 sm:grid-cols-10">
                     {questions.map((question, questionIndex) => {
@@ -450,16 +471,21 @@ export function AttemptPage() {
                                 type="button"
                                 onClick={() => goTo(questionIndex)}
                                 className={cn(
-                                    'num grid h-10 place-items-center rounded-lg border text-[13px] font-semibold transition-colors hover:border-brand',
+                                    'num relative grid h-10 place-items-center rounded-lg border text-[13px] font-semibold transition-colors hover:border-brand',
                                     questionIndex === index && 'ring-2 ring-brand ring-offset-2 ring-offset-surface',
-                                    state?.markedForReview
-                                        ? 'border-accent/50 bg-accent/20 text-warn'
+                                    state?.selectedKey === NOT_ATTEMPTED
+                                        ? 'border-ink-faint bg-ink/20 text-ink'
                                         : state?.selectedKey
                                             ? 'border-good/50 bg-good/20 text-good'
                                             : 'border-line bg-ink/5 text-ink-muted',
                                 )}
                             >
                                 {questionIndex + 1}
+                                {state?.markedForReview && (
+                                    <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-surface bg-accent">
+                                        <span className="sr-only">, marked for review</span>
+                                    </span>
+                                )}
                             </button>
                         );
                     })}
@@ -471,20 +497,39 @@ export function AttemptPage() {
                 onClose={() => setConfirmOpen(false)}
                 title={practiceMode ? 'Finish this session?' : 'Submit this paper?'}
                 description={
-                    answered < questions.length
-                        ? `${plural(questions.length - answered, 'question')} left unanswered.${practiceMode ? ' They will not count as wrong.' : ''}`
-                        : 'Every question is answered.'
+                    blank === 0
+                        ? declined > 0
+                            ? 'No question is blank.'
+                            : 'Every question is answered.'
+                        : blankMarks > 0
+                            ? `${plural(blank, 'question')} left blank, and each one costs ${formatMarks(blankMarks)} mark. Choose "Not attempted" to skip without losing marks.`
+                            : `${plural(blank, 'question')} left unanswered.${practiceMode ? ' They will not count as wrong.' : ''}`
                 }
             >
                 <div className={cn('grid gap-3 text-center', practiceMode ? 'grid-cols-2' : 'grid-cols-3')}>
                     <MiniStat value={answered} label="Answered" tone="text-good" />
-                    <MiniStat value={questions.length - answered} label="Skipped" tone="text-ink-muted" />
-                    {!practiceMode && <MiniStat value={marked} label="Marked" tone="text-warn" />}
+                    {blankMarks > 0 && <MiniStat value={declined} label="Not attempted" tone="text-ink-muted" />}
+                    <MiniStat
+                        value={blank}
+                        label={blankMarks > 0 ? 'Blank' : 'Skipped'}
+                        tone={blankMarks > 0 && blank > 0 ? 'text-bad' : 'text-ink-muted'}
+                    />
+                    {!practiceMode && !blankMarks && <MiniStat value={marked} label="Marked" tone="text-warn" />}
                 </div>
                 <div className="mt-6 flex justify-end gap-2">
                     {practiceMode ? (
                         <Button variant="secondary" loading={finishLater.isPending} onClick={() => finishLater.mutate()}>
                             Finish later
+                        </Button>
+                    ) : blankMarks > 0 && blank > 0 ? (
+                        <Button
+                            variant="secondary"
+                            onClick={() => {
+                                setConfirmOpen(false);
+                                goTo(questions.findIndex((q) => !answers[q.id]?.selectedKey));
+                            }}
+                        >
+                            Go to blanks
                         </Button>
                     ) : (
                         <Button variant="ghost" onClick={() => setConfirmOpen(false)}>
@@ -500,6 +545,10 @@ export function AttemptPage() {
     );
 }
 
+/** `letter` is set when the printed letter is not the stored key. */
+type AnswerOption = { key: string; text: string; letter?: string };
+const letterOf = (option: AnswerOption) => option.letter ?? option.key;
+
 function OptionRow({
     option,
     index,
@@ -507,7 +556,7 @@ function OptionRow({
     state,
     onSelect,
 }: {
-    option: PlayableQuestion['options'][number];
+    option: AnswerOption;
     index: number;
     selected: boolean;
     state: 'idle' | 'correct' | 'wrong';
@@ -534,7 +583,7 @@ function OptionRow({
                     state === 'idle' && !selected && 'bg-ink/5 text-ink-muted group-hover:bg-brand/12 group-hover:text-brand-strong',
                 )}
             >
-                {option.key}
+                {letterOf(option)}
             </span>
             <span className="min-w-0 flex-1 text-[14px] leading-relaxed">{option.text}</span>
             <span className="mt-0.5 hidden shrink-0 text-[12px] text-ink-faint sm:block">{index + 1}</span>

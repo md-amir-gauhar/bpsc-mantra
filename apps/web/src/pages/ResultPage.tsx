@@ -2,10 +2,12 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, XCircle } from 'lucide-react';
+import { NOT_ATTEMPTED } from '@mantra/shared';
 import { api } from '@/lib/api';
 import { useQuickTest } from '@/lib/useQuickTest';
 import type { ResultQuestion } from '@/lib/types';
-import { cn, formatMs, pct } from '@/lib/utils';
+import { cn, formatMarks, formatMs, pct } from '@/lib/utils';
+import { Breakdown, Comparison, MarksLost, TimeReport } from '@/components/MockReport';
 import { BookmarkButton } from '@/components/BookmarkButton';
 import { Button, Card, CardBody, Segmented, Skeleton } from '@/components/ui';
 
@@ -25,7 +27,7 @@ export function ResultPage() {
     const visible = useMemo(() => {
         const questions = data?.questions ?? [];
         if (filter === 'wrong') return questions.filter((q) => q.isCorrect === false);
-        if (filter === 'skipped') return questions.filter((q) => q.selectedKey === null);
+        if (filter === 'skipped') return questions.filter((q) => q.isCorrect === null);
         if (filter === 'marked') return questions.filter((q) => q.markedForReview);
         return questions;
     }, [data, filter]);
@@ -33,25 +35,25 @@ export function ResultPage() {
     if (isLoading) return <Skeleton className="h-96" />;
     if (!data) return null;
 
-    const { attempt, questions } = data;
+    const { attempt, questions, previous } = data;
     const practice = attempt.mode !== 'exam';
     const attempted = attempt.correctCount + attempt.wrongCount;
     const topics = topicsToRevise(questions);
 
     return (
         <div className="space-y-6">
-            <Button variant="ghost" size="sm" onClick={() => navigate(attempt.testId ? '/tests' : '/practice')}>
-                <ArrowLeft className="h-4 w-4" /> {attempt.testId ? 'Mock Tests' : 'Practice'}
+            <Button variant="ghost" size="sm" onClick={() => navigate(practice ? '/practice' : '/tests')}>
+                <ArrowLeft className="h-4 w-4" /> {practice ? 'Practice' : 'Mock Tests'}
             </Button>
 
             <Card className="px-5 py-6 sm:px-7">
                 <p className="text-[13px] text-ink-muted">{attempt.testTitle}</p>
                 <h1 className="mt-1 text-[26px] font-bold tracking-tight text-navy">
-                    {attempted === 0
+                    {attempted === 0 && attempt.score === 0
                         ? 'You did not answer any questions'
                         : practice
                             ? `You got ${attempt.correctCount} of ${attempted} right`
-                            : `You scored ${attempt.score} out of ${attempt.maxScore}`}
+                            : `You scored ${formatMarks(attempt.score)} out of ${formatMarks(attempt.maxScore)}`}
                 </h1>
                 <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-5">
                     <Stat label="Attempted" value={`${attempted} of ${questions.length}`} />
@@ -82,9 +84,9 @@ export function ResultPage() {
                     ) : (
                         <Button
                             variant={attempt.wrongCount > 0 ? 'secondary' : 'accent'}
-                            onClick={() => navigate('/practice')}
+                            onClick={() => navigate(practice ? '/practice' : '/tests')}
                         >
-                            Choose another set
+                            {practice ? 'Choose another set' : 'Back to Mock Tests'}
                         </Button>
                     )}
                     <Button variant="ghost" onClick={() => navigate('/')}>
@@ -92,6 +94,15 @@ export function ResultPage() {
                     </Button>
                 </div>
             </Card>
+
+            {!practice && (
+                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+                    <MarksLost attempt={attempt} questions={questions} />
+                    <Comparison attempt={attempt} previous={previous} />
+                    <Breakdown questions={questions} />
+                    <TimeReport attempt={attempt} questions={questions} />
+                </div>
+            )}
 
             {attempt.wrongCount > 0 && (
                 <Card className="p-5">
@@ -109,11 +120,26 @@ export function ResultPage() {
                     {topics.length > 0 && (
                         <ul className="mt-3 divide-y divide-line-soft text-sm">
                             {topics.map((topic) => (
-                                <li key={topic.name} className="flex justify-between gap-4 py-2.5 last:pb-0">
-                                    <span className="font-medium">{topic.name}</span>
-                                    <span className="num shrink-0 text-ink-muted">
-                                        {topic.wrong} of {topic.answered} wrong
+                                <li key={topic.name} className="flex items-center justify-between gap-4 py-2.5 last:pb-0">
+                                    <span>
+                                        <span className="block font-medium">{topic.name}</span>
+                                        <span className="num block text-[13px] text-ink-muted">
+                                            {topic.wrong} of {topic.answered} wrong
+                                        </span>
                                     </span>
+                                    <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        disabled={quickTest.isPending}
+                                        onClick={() =>
+                                            quickTest.mutate({
+                                                title: topic.name,
+                                                filter: { labelIds: [topic.labelId], order: 'accuracy', limit: 20 },
+                                            })
+                                        }
+                                    >
+                                        Practise
+                                    </Button>
                                 </li>
                             ))}
                         </ul>
@@ -180,6 +206,12 @@ export function ResultPage() {
                                 })}
                             </div>
 
+                            {question.isCorrect === null && (
+                                <p className="text-[13px] text-ink-muted">
+                                    {question.selectedKey === NOT_ATTEMPTED ? 'You chose "Not attempted".' : 'You left this blank.'}
+                                </p>
+                            )}
+
                             {question.explanation && (
                                 <div className="rounded-lg border border-line-soft bg-elevated/50 px-3.5 py-3">
                                     <p className="text-[12px] font-semibold text-ink-faint">
@@ -209,11 +241,12 @@ export function ResultPage() {
 
 /** Topics with at least one wrong answer in this session, most wrong first. */
 function topicsToRevise(questions: ResultQuestion[]) {
-    const byName = new Map<string, { name: string; wrong: number; answered: number }>();
+    const byName = new Map<string, { name: string; labelId: string; wrong: number; answered: number }>();
     for (const question of questions) {
         const name = question.topic ?? question.subject;
-        if (!name || question.selectedKey === null) continue;
-        const topic = byName.get(name) ?? { name, wrong: 0, answered: 0 };
+        const labelId = question.topicId ?? question.subjectId;
+        if (!name || !labelId || question.isCorrect === null) continue;
+        const topic = byName.get(name) ?? { name, labelId, wrong: 0, answered: 0 };
         topic.answered += 1;
         if (question.isCorrect === false) topic.wrong += 1;
         byName.set(name, topic);

@@ -141,7 +141,7 @@ export function DashboardPage() {
                                         title: 'Random 25',
                                         filter: { status: 'all', order: 'random', limit: 25 },
                                         mode: 'exam',
-                                        durationMinutes: 25,
+                                        config: { durationMinutes: 25 },
                                     })
                                 }
                             />
