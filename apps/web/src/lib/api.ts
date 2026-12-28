@@ -82,6 +82,8 @@ export const api = {
     admin: {
         list: () => get<{ admins: { email: string }[] }>('/api/admin'),
         update: (email: string, isAdmin: boolean) => patch<{ ok: true }>('/api/admin', { email, isAdmin }),
+        pro: () => get<{ members: { email: string }[] }>('/api/admin/pro'),
+        setPro: (email: string, pro: boolean) => patch<{ ok: true }>('/api/admin/pro', { email, pro }),
     },
 
     me: {
@@ -189,7 +191,7 @@ export const api = {
                 | { testId: string; mode: string }
                 | { title: string; filter: Partial<SmartFilter>; config: Partial<TestConfig>; mode: string },
         ) =>
-            post<{ attempt: AttemptRecord; questions: PlayableQuestion[] }>('/api/attempts', body),
+            post<{ attempt: AttemptRecord; questions: PlayableQuestion[]; shortened: boolean }>('/api/attempts', body),
         get: (id: string) =>
             get<{ attempt: AttemptRecord; questions: PlayableQuestion[]; answers: SavedAnswer[] }>(`/api/attempts/${id}`),
         sync: (id: string, answers: unknown[]) => patch<{ saved: number }>(`/api/attempts/${id}`, { answers }),

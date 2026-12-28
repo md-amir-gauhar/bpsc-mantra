@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, CalendarCheck, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { CONFIDENCES } from '@mantra/shared';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import type { Confidence, RevisionQuestion } from '@/lib/types';
 import { cn, plural } from '@/lib/utils';
 import { BookmarkButton } from '@/components/BookmarkButton';
+import { ProNote } from '@/components/Pro';
 import { Button, EmptyState, Progress, Skeleton, Textarea } from '@/components/ui';
 
 const RATING_LABEL: Record<Confidence, string> = { guessed: 'Guessed', unsure: 'Unsure', sure: 'Sure' };
+
+const FREE_DONE = 'More opens at midnight. With Pro you can revise everything that is due.';
 
 export function RevisionSessionPage() {
     const navigate = useNavigate();
@@ -70,6 +73,8 @@ export function RevisionSessionPage() {
             <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-5 pt-7">
                 {isLoading ? (
                     <Skeleton className="h-96" />
+                ) : error instanceof ApiError && error.status === 402 ? (
+                    <ProNote title="You have done today's free revision" body={FREE_DONE} />
                 ) : error ? (
                     <EmptyState
                         title="Could not load your revision"
@@ -364,13 +369,15 @@ function Finished({
     const { data } = useQuery({ queryKey: ['review-left'], queryFn: api.reviews.summary, staleTime: 0, gcTime: 0 });
 
     const total = tally.correct + tally.wrong;
-    const left = !data
+    const due = !data
         ? 0
         : scope.topic
             ? (data.topics.find((topic) => (topic.id ?? 'none') === scope.topic)?.due ?? 0)
             : scope.priority
                 ? data.priority
                 : data.due;
+    const freeDone = due > 0 && data?.nextSession === 0;
+    const left = freeDone ? 0 : due;
 
     return (
         <div className="plate rounded-2xl px-6 py-8">
@@ -380,6 +387,14 @@ function Finished({
                 {tally.tomorrow > 0 && ` ${tally.tomorrow} ${tally.tomorrow === 1 ? 'comes' : 'come'} back tomorrow.`}
             </p>
             <Progress value={total ? tally.correct / total : 0} tone="good" className="mt-5" />
+            {freeDone && (
+                <p className="mt-5 text-sm text-ink-muted">
+                    That is today's free revision. {FREE_DONE}{' '}
+                    <Link to="/plans" className="font-semibold text-brand underline-offset-4 hover:text-brand-strong hover:underline">
+                        See what Pro includes
+                    </Link>
+                </p>
+            )}
             <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
                 {left > 0 && (
                     <Button variant="accent" onClick={onContinue}>

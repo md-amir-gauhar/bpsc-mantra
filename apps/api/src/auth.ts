@@ -131,11 +131,3 @@ export const requireAdmin = createMiddleware<{ Variables: AuthVariables }>(async
     }
     await next();
 });
-
-/** Placeholder gate so paid features are one line to add once billing lands. */
-export const requirePro = createMiddleware<{ Variables: AuthVariables }>(async (c, next) => {
-    if (c.get('user').plan !== 'pro') {
-        throw new HTTPException(402, { message: 'This feature needs a Pro plan' });
-    }
-    await next();
-});

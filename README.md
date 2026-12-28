@@ -49,7 +49,9 @@ rejected outright when `NODE_ENV=production`.
 
 ### Shared catalog
 
-Anyone who signs in can practise shared questions, magazine drills and published papers for free.
+Anyone who signs in can practise shared questions, magazine drills and published papers.
+By default everyone has everything. With `PLAN_LIMITS=true` in the API environment, free accounts are
+held to the daily limits in `packages/shared/src/limits.ts`; admins can give Pro in **Profile → Pro members**.
 Only admins can upload CSVs and create catalog magazines. Imports can publish a fixed test.
 Existing personal content stays private, and new smart tests, attempts, bookmarks and review
 progress are private to each learner.

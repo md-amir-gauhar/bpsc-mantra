@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Clock, GraduationCap, Play, Sparkles, Target, Timer } from 'lucide-react';
-import { toast } from 'sonner';
 import type { AttemptMode } from '@mantra/shared';
 import { api } from '@/lib/api';
+import { useLimits } from '@/lib/useMe';
+import { useStartAttempt } from '@/lib/useStartAttempt';
 import { cn, formatMarks } from '@/lib/utils';
 import { Badge, Button, Card, CardBody, Skeleton } from '@/components/ui';
 
@@ -26,15 +27,13 @@ const MODES: { value: AttemptMode; title: string; body: string; icon: typeof Pla
 export function TestDetailPage() {
     const { id = '' } = useParams();
     const navigate = useNavigate();
-    const [mode, setMode] = useState<AttemptMode>('exam');
+    const limits = useLimits();
+    const [chosen, setMode] = useState<AttemptMode | null>(null);
+    const mode = chosen ?? (limits ? 'practice' : 'exam');
 
     const { data, isLoading } = useQuery({ queryKey: ['test', id], queryFn: () => api.tests.get(id) });
 
-    const start = useMutation({
-        mutationFn: () => api.attempts.start({ testId: id, mode }),
-        onSuccess: ({ attempt }) => navigate(`/attempt/${attempt.id}`),
-        onError: (error) => toast.error(error instanceof Error ? error.message : 'Could not start'),
-    });
+    const start = useStartAttempt();
 
     if (isLoading) return <Skeleton className="h-96" />;
     if (!data) return null;
@@ -126,6 +125,7 @@ export function TestDetailPage() {
                                     <Icon className="h-4 w-4" />
                                 </span>
                                 <span className="text-[14px] font-semibold">{title}</span>
+                                {limits && value === 'exam' && <Badge tone="brand">Pro</Badge>}
                             </div>
                             <p className="mt-2 text-[12px] leading-relaxed text-ink-faint">{body}</p>
                         </button>
@@ -141,7 +141,7 @@ export function TestDetailPage() {
                             ? `You'll have ${test.config.durationMinutes} minutes. The paper is submitted when time is up.${test.config.blankMarks ? ' To skip a question without losing marks, choose "Not attempted".' : ''}`
                             : 'Take as long as you need — every answer still updates your revision schedule.'}
                     </div>
-                    <Button size="lg" loading={start.isPending} disabled={usable === 0} onClick={() => start.mutate()}>
+                    <Button size="lg" loading={start.isPending} disabled={usable === 0} onClick={() => start.mutate({ testId: id, mode })}>
                         <Play className="h-4 w-4" /> Start {mode === 'exam' ? 'exam' : 'practice'}
                     </Button>
                 </CardBody>

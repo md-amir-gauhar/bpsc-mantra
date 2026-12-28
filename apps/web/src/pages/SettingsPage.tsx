@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LogOut, Plus, Tags, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -7,11 +8,14 @@ import { useAuth } from '@/auth/AuthProvider';
 import { api } from '@/lib/api';
 import { NotificationSettings } from '@/components/NotificationSettings';
 import { useMe } from '@/lib/useMe';
-import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Input, Label, Select, Skeleton } from '@/components/ui';
+import { FreeTargetNote } from '@/components/Pro';
+import { planStatus } from '@/pages/PlansPage';
+import { Button, Card, CardBody, CardHeader, CardTitle, Input, Label, Select, Skeleton } from '@/components/ui';
 
 export function SettingsPage() {
     const { signOut } = useAuth();
     const queryClient = useQueryClient();
+    const navigate = useNavigate();
 
     const me = useMe();
     const labels = useQuery({ queryKey: ['labels'], queryFn: api.labels.tree });
@@ -97,6 +101,7 @@ export function SettingsPage() {
                                 value={dailyGoal}
                                 onChange={(event) => setDailyGoal(Number(event.target.value))}
                             />
+                            <FreeTargetNote limits={me.data?.user.limits} target={dailyGoal} />
                         </div>
                         <div>
                             <Label>Most revision questions per day</Label>
@@ -148,7 +153,25 @@ export function SettingsPage() {
             </Card>
 
             {me.data && <NotificationSettings user={me.data.user} />}
-            {me.data?.user.isAdmin && <CatalogAdmins email={me.data.user.email} />}
+            {me.data?.user.isAdmin && (
+                <>
+                    <MemberList
+                        title="Catalog admins"
+                        help="Grant access by Google email after the user signs in."
+                        queryKey="catalog-admins"
+                        list={async () => (await api.admin.list()).admins}
+                        change={api.admin.update}
+                        keep={me.data.user.email}
+                    />
+                    <MemberList
+                        title="Pro members"
+                        help="Give Pro by Google email after the learner signs in. No payment is taken."
+                        queryKey="pro-members"
+                        list={async () => (await api.admin.pro()).members}
+                        change={api.admin.setPro}
+                    />
+                </>
+            )}
 
             {me.data?.user.isAdmin && (
                 <Card>
@@ -237,9 +260,11 @@ export function SettingsPage() {
                 <CardBody className="flex items-center justify-between gap-4">
                     <div>
                         <p className="text-[13px] font-medium">Plan</p>
-                        <p className="text-[12px] text-ink-faint">Everything is free during early access.</p>
+                        {me.data && <p className="mt-0.5 text-[13px] text-ink-muted">{planStatus(me.data.user)}</p>}
                     </div>
-                    <Badge tone="brand">{me.data?.user.plan ?? 'free'}</Badge>
+                    <Button variant="outline" size="sm" className="shrink-0" onClick={() => navigate('/plans')}>
+                        Free and Pro
+                    </Button>
                 </CardBody>
             </Card>
 
@@ -250,40 +275,56 @@ export function SettingsPage() {
     );
 }
 
-function CatalogAdmins({ email }: { email: string }) {
-    const [newAdmin, setNewAdmin] = useState('');
+/** Accounts with some access, granted and removed by email. */
+function MemberList({
+    title,
+    help,
+    queryKey,
+    list,
+    change,
+    keep,
+}: {
+    title: string;
+    help: string;
+    queryKey: string;
+    list: () => Promise<{ email: string }[]>;
+    change: (email: string, grant: boolean) => Promise<unknown>;
+    /** This account cannot be removed here. */
+    keep?: string;
+}) {
+    const [email, setEmail] = useState('');
     const queryClient = useQueryClient();
-    const admins = useQuery({ queryKey: ['catalog-admins'], queryFn: api.admin.list });
-    const changeRole = useMutation({
-        mutationFn: ({ account, grant }: { account: string; grant: boolean }) => api.admin.update(account, grant),
+    const members = useQuery({ queryKey: [queryKey], queryFn: list });
+    const update = useMutation({
+        mutationFn: ({ account, grant }: { account: string; grant: boolean }) => change(account, grant),
         onSuccess: (_, { grant }) => {
-            if (grant) setNewAdmin('');
-            void queryClient.invalidateQueries({ queryKey: ['catalog-admins'] });
-            toast.success(grant ? 'Admin access granted' : 'Admin access removed');
+            if (grant) setEmail('');
+            void queryClient.invalidateQueries({ queryKey: [queryKey] });
+            toast.success(grant ? 'Access granted' : 'Access removed');
         },
         onError: (error) => toast.error(error.message),
     });
 
     return (
         <Card>
-            <CardHeader><CardTitle>Catalog admins</CardTitle></CardHeader>
+            <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
             <CardBody className="space-y-4 pt-4">
-                <p className="text-[13px] text-ink-muted">Grant access by Google email after the user signs in.</p>
+                <p className="text-[13px] text-ink-muted">{help}</p>
                 <form className="flex gap-2" onSubmit={(event) => {
                     event.preventDefault();
-                    if (newAdmin.trim()) changeRole.mutate({ account: newAdmin.trim(), grant: true });
+                    if (email.trim()) update.mutate({ account: email.trim(), grant: true });
                 }}>
-                    <Input type="email" aria-label="Google email" value={newAdmin}
-                        onChange={(event) => setNewAdmin(event.target.value)} required />
-                    <Button type="submit" loading={changeRole.isPending}>Grant access</Button>
+                    <Input type="email" aria-label={`${title}: Google email`} value={email}
+                        onChange={(event) => setEmail(event.target.value)} required />
+                    <Button type="submit" className="shrink-0" loading={update.isPending}>Grant access</Button>
                 </form>
-                {admins.isError && <p role="alert" className="text-sm text-bad">{admins.error.message}</p>}
-                {admins.isPending && <Skeleton className="h-8" />}
-                {admins.data?.admins.map((admin) => (
-                    <div className="flex items-center justify-between gap-2 text-sm" key={admin.email}>
-                        <span className="min-w-0 break-all">{admin.email}</span>
-                        {admin.email !== email && <Button variant="ghost" size="sm" disabled={changeRole.isPending}
-                            onClick={() => changeRole.mutate({ account: admin.email, grant: false })}>
+                {members.isError && <p role="alert" className="text-sm text-bad">{members.error.message}</p>}
+                {members.isPending && <Skeleton className="h-8" />}
+                {members.data?.map((member) => (
+                    <div className="flex items-center justify-between gap-2 text-sm" key={member.email}>
+                        <span className="min-w-0 break-all">{member.email}</span>
+                        {member.email !== keep && <Button variant="ghost" size="sm" disabled={update.isPending}
+                            onClick={() => update.mutate({ account: member.email, grant: false })}>
                             Remove
                         </Button>}
                     </div>

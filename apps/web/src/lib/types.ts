@@ -4,6 +4,7 @@ import type {
     Difficulty,
     ExamId,
     OptionKey,
+    PlanLimits,
     QuestionStatus,
     SmartFilter,
     TestConfig,
@@ -16,6 +17,9 @@ export interface Me {
     displayName: string | null;
     photoUrl: string | null;
     plan: 'free' | 'pro';
+    /** What the free plan allows, or null when this account has everything. */
+    limits: PlanLimits | null;
+    earlyAccess: boolean;
     isAdmin: boolean;
     timezone: string;
     dailyGoal: number;

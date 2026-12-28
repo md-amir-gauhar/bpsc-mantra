@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Library } from 'lucide-react';
+import { practiceLeft } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { PracticeLabel, SmartFilter } from '@/lib/types';
-import { useMe } from '@/lib/useMe';
+import { useLimits, useMe } from '@/lib/useMe';
 import { useQuickTest } from '@/lib/useQuickTest';
 import { pct, plural } from '@/lib/utils';
 import { DrillRow } from '@/components/DrillRow';
+import { ProNote } from '@/components/Pro';
 import { Button, Card, EmptyState, Segmented, Skeleton } from '@/components/ui';
 
 const SIZES = ['10', '20', '50'] as const;
@@ -54,6 +56,8 @@ export function PracticePage() {
                     <Segmented value={size} onChange={setSize} options={SIZES.map((value) => ({ value, label: value }))} />
                 </div>
             </header>
+
+            <FreePractice />
 
             <Card className="divide-y divide-line-soft">
                 <DrillRow
@@ -170,6 +174,25 @@ export function PracticePage() {
                 </p>
             )}
         </div>
+    );
+}
+
+/** How much of the free plan's practice is left today. Nothing on Pro. */
+function FreePractice() {
+    const limits = useLimits();
+    const { data } = useQuery({ queryKey: ['dashboard'], queryFn: api.stats.dashboard, enabled: limits !== null });
+    if (!limits || !data) return null;
+
+    const left = practiceLeft(limits, data.today);
+    return left > 0 ? (
+        <p className="text-[13px] text-ink-muted">
+            {left} of {limits.practicePerDay} free practice questions left today.
+        </p>
+    ) : (
+        <ProNote
+            title="You have done today's free practice"
+            body={`${plural(limits.practicePerDay, 'more question')} open at midnight. With Pro there is no daily limit.`}
+        />
     );
 }
 

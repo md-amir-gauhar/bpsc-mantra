@@ -8,6 +8,7 @@ import type { Me } from '@/lib/types';
 import { useMe } from '@/lib/useMe';
 import { cn, plural } from '@/lib/utils';
 import { Logo } from '@/components/AppShell';
+import { FreeTargetNote } from '@/components/Pro';
 import { Button, EmptyState, Input, Skeleton } from '@/components/ui';
 
 const TARGETS = [20, 30, 50, 100];
@@ -108,6 +109,7 @@ function SetupForm({ user }: { user: Me }) {
                             </Choice>
                         ))}
                 </div>
+                <FreeTargetNote limits={user.limits} target={target} />
             </fieldset>
 
             <Button type="submit" variant="accent" className="w-full" loading={save.isPending}>

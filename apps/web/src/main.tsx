@@ -7,6 +7,7 @@ import { Toaster } from 'sonner';
 import { AuthProvider } from '@/auth/AuthProvider';
 import { App } from '@/App';
 import { PwaBanners } from '@/components/PwaBanners';
+import { ApiError } from '@/lib/api';
 import { initPwa } from '@/lib/pwa';
 import '@/index.css';
 
@@ -19,7 +20,7 @@ const queryClient = new QueryClient({
             refetchOnWindowFocus: false,
             retry: (failureCount, error) =>
                 // Never retry auth or validation failures — they won't fix themselves.
-                !(error instanceof Error && /^(4\d\d)/.test(error.message)) && failureCount < 2,
+                !(error instanceof ApiError && error.status >= 400 && error.status < 500) && failureCount < 2,
         },
     },
 });
@@ -36,6 +37,7 @@ createRoot(document.getElementById('root')!).render(
                     <Toaster
                         theme="light"
                         position="top-center"
+                        toastOptions={{ actionButtonStyle: { background: 'var(--color-brand)' } }}
                     />
                 </BrowserRouter>
             </AuthProvider>

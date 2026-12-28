@@ -6,9 +6,11 @@ import { CalendarCheck, RotateCcw, Target } from 'lucide-react';
 import { WEAK_TOPIC } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { RevisionSummary, RevisionTopic } from '@/lib/types';
+import { useLimits } from '@/lib/useMe';
 import { useQuickTest } from '@/lib/useQuickTest';
 import { pct, plural, revisionMinutes } from '@/lib/utils';
 import { DueMonths } from '@/components/DueMonths';
+import { ProNote } from '@/components/Pro';
 import { RevisionTrack } from '@/components/RevisionTrack';
 import { Badge, Button, Card, EmptyState, Progress, Segmented, Skeleton } from '@/components/ui';
 
@@ -18,6 +20,7 @@ export function RevisionPage() {
     const navigate = useNavigate();
     const [tab, setTab] = useState<Tab>('due');
 
+    const limits = useLimits();
     const summary = useQuery({ queryKey: ['review-summary'], queryFn: api.reviews.summary, staleTime: 0 });
     const forecast = useQuery({ queryKey: ['forecast'], queryFn: api.reviews.forecast, staleTime: 0 });
     const dashboard = useQuery({ queryKey: ['dashboard'], queryFn: api.stats.dashboard });
@@ -42,14 +45,21 @@ export function RevisionPage() {
                             : 'Questions you have practised come back here when it is time to see them again.'}
                     </p>
                 </div>
-                {data.due > 0 && (
+                {data.nextSession > 0 && (
                     <Button variant="accent" className="shrink-0" onClick={() => navigate('/review/session')}>
                         {data.nextSession < data.due ? `Revise the first ${data.nextSession}` : `Revise all ${data.due}`}
                     </Button>
                 )}
             </header>
 
-            {data.due > 0 && data.doneToday >= data.dailyLimit && (
+            {limits && data.due > 0 && data.nextSession === 0 && (
+                <ProNote
+                    title="You have done today's free revision"
+                    body={`${plural(data.due, 'question')} still due. ${limits.revisionPerDay} more open at midnight. With Pro you can revise everything that is due.`}
+                />
+            )}
+
+            {data.nextSession > 0 && data.doneToday >= data.dailyLimit && (
                 <p className="rounded-xl border border-line bg-surface px-4 py-3 text-[13px] text-ink-muted">
                     You have revised {data.doneToday} questions today, which reaches your daily limit of {data.dailyLimit}. You
                     can stop here or carry on.
@@ -107,7 +117,7 @@ function Due({ data, next }: { data: RevisionSummary; next?: UpcomingDay }) {
 
     return (
         <div className="space-y-4">
-            {data.priority > 0 && data.priority < data.due && (
+            {data.nextSession > 0 && data.priority > 0 && data.priority < data.due && (
                 <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h2 className="text-[15px] font-semibold text-navy">Short on time?</h2>
@@ -117,20 +127,20 @@ function Due({ data, next }: { data: RevisionSummary; next?: UpcomingDay }) {
                         </p>
                     </div>
                     <Button variant="secondary" onClick={() => navigate('/review/session?priority=1')}>
-                        Revise these {data.priority}
+                        Revise {data.priority > data.nextSession ? `the first ${data.nextSession}` : `these ${data.priority}`}
                     </Button>
                 </Card>
             )}
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {topics.map((topic) => (
-                    <DueTopic key={topic.id ?? 'none'} topic={topic} />
+                    <DueTopic key={topic.id ?? 'none'} topic={topic} disabled={data.nextSession === 0} />
                 ))}
             </div>
         </div>
     );
 }
 
-function DueTopic({ topic }: { topic: RevisionTopic }) {
+function DueTopic({ topic, disabled }: { topic: RevisionTopic; disabled: boolean }) {
     const navigate = useNavigate();
     const late = topic.overdue > 0 ? differenceInCalendarDays(new Date(), parseISO(topic.oldestDueAt)) : 0;
 
@@ -156,6 +166,7 @@ function DueTopic({ topic }: { topic: RevisionTopic }) {
             <Button
                 variant="secondary"
                 className="mt-auto w-full"
+                disabled={disabled}
                 onClick={() => navigate(`/review/session?topic=${topic.id ?? 'none'}`)}
             >
                 Start revision

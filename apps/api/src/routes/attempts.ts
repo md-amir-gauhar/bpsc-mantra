@@ -11,6 +11,7 @@ import {
     DEFAULT_TEST_CONFIG,
     hashToSeed,
     NOT_ATTEMPTED,
+    practiceLeft,
     scoreAttempt,
     seededShuffle,
     smartFilterSchema,
@@ -21,6 +22,7 @@ import {
 import { db } from '../db.ts';
 import { bumpMagazineSrs } from '../lib/magazines.ts';
 import { bookmarked, bookmarkJoin, labelOf, selectQuestions } from '../lib/questions.ts';
+import { activityToday, limitsFor, needsPro } from '../lib/plans.ts';
 import { recordOutcomes } from '../lib/review.ts';
 import { router } from '../router.ts';
 import { visibleContent } from '../lib/catalog.ts';
@@ -192,6 +194,12 @@ export const attemptsRoute = router()
     .post('/', zValidator('json', attemptStartSchema), async (c) => {
         const user = c.get('user');
         const body = c.req.valid('json');
+        if (body.mode === 'exam') needsPro(user, 'Mock tests are part of Pro.');
+        const left = practiceLeft(limitsFor(user), await activityToday(user));
+        if (left === 0) {
+            throw new HTTPException(402, { message: 'You have done today\'s free practice. More opens tomorrow.' });
+        }
+
         const set = 'testId' in body ? await fromTest(user.id, body.testId) : await fromFilter(user.id, body);
 
         if (!set.questionIds.length) {
@@ -199,14 +207,16 @@ export const attemptsRoute = router()
         }
 
         const seed = hashToSeed(`${set.testId ?? user.id}:${Date.now()}`);
-        const order = set.config.shuffleQuestions ? seededShuffle(set.questionIds, seed) : set.questionIds;
+        const shuffled = set.config.shuffleQuestions ? seededShuffle(set.questionIds, seed) : set.questionIds;
+        const order = shuffled.slice(0, left);
 
         const [attempt] = await db
             .insert(attempts)
             .values({
                 ownerId: user.id,
                 testId: set.testId,
-                magazineId: set.magazineIds.length === 1 ? set.magazineIds[0] : null,
+                // Part of a month does not count as having gone through the month.
+                magazineId: set.magazineIds.length === 1 && order.length === shuffled.length ? set.magazineIds[0] : null,
                 testTitle: set.title,
                 mode: body.mode,
                 state: 'in_progress',
@@ -223,6 +233,8 @@ export const attemptsRoute = router()
             {
                 attempt,
                 questions: rows.map((row) => toPublic(row, body.mode !== 'exam')),
+                /** Cut to what the free plan has left today. */
+                shortened: order.length < shuffled.length,
             },
             201,
         );

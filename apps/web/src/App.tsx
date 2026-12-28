@@ -3,11 +3,13 @@ import { useAuth } from '@/auth/AuthProvider';
 import { AppShell } from '@/components/AppShell';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { ImportPage } from '@/pages/ImportPage';
+import { ProOnly } from '@/components/Pro';
 import { PracticeLayout } from '@/components/PracticeLayout';
 import { LibraryPage } from '@/pages/LibraryPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { MagazinesPage } from '@/pages/MagazinesPage';
 import { AttemptPage } from '@/pages/AttemptPage';
+import { PlansPage } from '@/pages/PlansPage';
 import { PracticePage } from '@/pages/PracticePage';
 import { ProgressPage } from '@/pages/ProgressPage';
 import { ResultPage } from '@/pages/ResultPage';
@@ -91,7 +93,7 @@ export function App() {
                 <Route index element={<DashboardPage />} />
                 <Route path="/practice" element={<PracticeLayout />}>
                     <Route index element={<PracticePage />} />
-                    <Route path="questions" element={<LibraryPage />} />
+                    <Route path="questions" element={<ProOnly feature="bank"><LibraryPage /></ProOnly>} />
                     <Route path="current-affairs" element={<MagazinesPage />} />
                 </Route>
                 <Route path="/import" element={<CatalogImport />} />
@@ -101,6 +103,7 @@ export function App() {
                 <Route path="/review" element={<RevisionPage />} />
                 <Route path="/progress" element={<ProgressPage />} />
                 <Route path="/profile" element={<SettingsPage />} />
+                <Route path="/plans" element={<PlansPage />} />
             </Route>
 
             {/* Old addresses, still used by installed apps and bookmarks. */}

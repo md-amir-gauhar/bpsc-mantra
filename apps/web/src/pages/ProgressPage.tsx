@@ -15,9 +15,11 @@ import {
 } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { Dashboard, RevisionSummary } from '@/lib/types';
-import { pct, plural } from '@/lib/utils';
+import { useLimits } from '@/lib/useMe';
+import { cn, pct, plural } from '@/lib/utils';
 import { Heatmap, relativeDay } from '@/components/Heatmap';
 import { AccuracyChart, BacklogChart } from '@/components/ProgressCharts';
+import { ProOnly } from '@/components/Pro';
 import { TopicProgress } from '@/components/TopicProgress';
 import { Button, Card, CardBody, CardHeader, CardTitle, EmptyState, Progress, Skeleton } from '@/components/ui';
 
@@ -27,11 +29,10 @@ const CHART_WEEKS = 12;
 
 export function ProgressPage() {
     const navigate = useNavigate();
+    const limits = useLimits();
     const dashboard = useQuery({ queryKey: ['dashboard'], queryFn: api.stats.dashboard, staleTime: 0 });
-    const topics = useQuery({ queryKey: ['topics'], queryFn: api.stats.topics, staleTime: 0 });
     const summary = useQuery({ queryKey: ['review-summary'], queryFn: api.reviews.summary, staleTime: 0 });
     const forecast = useQuery({ queryKey: ['forecast'], queryFn: api.reviews.forecast, staleTime: 0 });
-    const recall = useQuery({ queryKey: ['retention'], queryFn: api.reviews.retention, staleTime: 0 });
 
     if (dashboard.isLoading) return <ProgressSkeleton />;
 
@@ -64,11 +65,11 @@ export function ProgressPage() {
                         <Consistency data={data} today={today} />
                     </div>
 
-                    <Panel title="Subjects and topics" lead="Weakest first, from every answer you have given.">
-                        <Loaded query={topics}>{({ topics: rows }) => <TopicProgress topics={rows} />}</Loaded>
-                    </Panel>
+                    <ProOnly feature="analysis">
+                        <Topics />
+                    </ProOnly>
 
-                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                    <div className={cn('grid grid-cols-1 gap-5', !limits && 'lg:grid-cols-2')}>
                         <Loaded query={summary}>
                             {(revision) => (
                                 <Loaded query={forecast}>
@@ -76,13 +77,22 @@ export function ProgressPage() {
                                 </Loaded>
                             )}
                         </Loaded>
-                        <Loaded query={recall}>{({ curve }) => <Recall curve={curve} />}</Loaded>
+                        {!limits && <Recall />}
                     </div>
 
                     <RecentSessions attempts={data.recentAttempts} />
                 </>
             )}
         </div>
+    );
+}
+
+function Topics() {
+    const query = useQuery({ queryKey: ['topics'], queryFn: api.stats.topics, staleTime: 0 });
+    return (
+        <Panel title="Subjects and topics" lead="Weakest first, from every answer you have given.">
+            <Loaded query={query}>{({ topics }) => <TopicProgress topics={topics} />}</Loaded>
+        </Panel>
     );
 }
 
@@ -171,6 +181,7 @@ function Backlog({
     today: string;
 }) {
     const navigate = useNavigate();
+    const limits = useLimits();
     const { due, overdue, dailyLimit, doneToday } = summary;
     const days = catchUpDays(forecast, today, dailyLimit, doneToday);
 
@@ -179,7 +190,7 @@ function Backlog({
         days === 1
             ? 'That fits in today.'
             : days === null
-                ? `At your limit of ${dailyLimit} a day this will not clear within a month. You can raise the limit in Profile.`
+                ? `At your limit of ${dailyLimit} a day this will not clear within a month. ${limits && dailyLimit >= limits.revisionPerDay ? 'Pro has no daily limit.' : 'You can raise the limit in Profile.'}`
                 : `At your limit of ${dailyLimit} a day you catch up in about ${days} days.`;
 
     return (
@@ -189,7 +200,7 @@ function Backlog({
             ) : (
                 <Quiet>Nothing is scheduled in the next 30 days.</Quiet>
             )}
-            {due > 0 && (
+            {summary.nextSession > 0 && (
                 <Button
                     variant={overdue > 0 ? 'accent' : 'secondary'}
                     className="mt-4 w-full sm:w-auto"
@@ -212,7 +223,12 @@ const GAP_NAMES: Record<string, string> = {
     '2m+': 'Over 2 months',
 };
 
-function Recall({ curve }: { curve: { bucket: string; reviews: number; recalled: number; retention: number }[] }) {
+function Recall() {
+    const query = useQuery({ queryKey: ['retention'], queryFn: api.reviews.retention, staleTime: 0 });
+    return <Loaded query={query}>{({ curve }) => <RecallPanel curve={curve} />}</Loaded>;
+}
+
+function RecallPanel({ curve }: { curve: { bucket: string; reviews: number; recalled: number; retention: number }[] }) {
     const gaps = curve.filter((gap) => gap.reviews > 0);
     const longest = gaps.filter((gap) => gap.reviews >= WEAK_TOPIC.minAnswers).at(-1);
 

@@ -18,6 +18,7 @@ import { db } from '../db.ts';
 import { router } from '../router.ts';
 import { visibleContent } from '../lib/catalog.ts';
 import { learnerReviewJoin, timesAnswered, timesCorrect, totalTimeMs } from '../lib/questions.ts';
+import { limitsFor, needsPro } from '../lib/plans.ts';
 import { magazineProgress, magazineReviewJoin } from '../lib/magazines.ts';
 
 export const statsRoute = router()
@@ -172,7 +173,7 @@ export const statsRoute = router()
                 streak: streak?.lastActiveOn && streak.lastActiveOn >= shiftDay(today, -1) ? streak.count : 0,
                 longestStreak: streak?.longest ?? 0,
                 dailyGoal: user.dailyGoal,
-                reviewDailyCap: user.reviewDailyCap,
+                reviewDailyCap: Math.min(user.reviewDailyCap, limitsFor(user)?.revisionPerDay ?? Infinity),
                 targetExam: user.targetExam,
                 examDate: user.examDate,
                 createdAt: user.createdAt,
@@ -205,6 +206,7 @@ export const statsRoute = router()
 
     /** Every answer so far by subject and topic, with the last four weeks counted apart to show change. */
     .get('/topics', async (c) => {
+        needsPro(c.get('user'), 'Progress by subject and topic is part of Pro.');
         const { id: ownerId, timezone } = c.get('user');
         const since = startOfDay(shiftDay(formatDay(new Date(), timezone), -27), timezone).toISOString();
         const recent = sql`${reviewLogs.reviewedAt} >= ${since}::timestamptz`;

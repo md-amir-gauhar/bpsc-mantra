@@ -18,9 +18,10 @@ import type { PracticeLabel } from '@/lib/types';
 import { useQuickTest } from '@/lib/useQuickTest';
 import { cn, formatMarks, pct, plural } from '@/lib/utils';
 import { DrillRow } from '@/components/DrillRow';
+import { ProOnly } from '@/components/Pro';
 import { MockRules, type Mock } from '@/components/MockRules';
 import { relativeDay } from '@/components/Heatmap';
-import { useMe } from '@/lib/useMe';
+import { useLimits, useMe } from '@/lib/useMe';
 import { FilterPanel } from '@/components/FilterPanel';
 import {
     Badge,
@@ -40,6 +41,7 @@ export function TestsPage() {
     const queryClient = useQueryClient();
     const [builderOpen, setBuilderOpen] = useState(false);
     const isAdmin = useMe().data?.user.isAdmin;
+    const limits = useLimits();
 
     const { data, isLoading } = useQuery({ queryKey: ['tests'], queryFn: api.tests.list });
 
@@ -62,13 +64,16 @@ export function TestsPage() {
                     {isAdmin && <Button variant="outline" onClick={() => navigate('/import')}>
                         <Upload className="h-4 w-4" /> Import
                     </Button>}
-                    <Button variant="secondary" onClick={() => setBuilderOpen(true)}>
+                    {!limits && <Button variant="secondary" onClick={() => setBuilderOpen(true)}>
                         <Plus className="h-4 w-4" /> Custom test
-                    </Button>
+                    </Button>}
                 </div>
             </header>
 
-            <Mocks />
+            <ProOnly feature="mocks">
+                <Mocks />
+            </ProOnly>
+            <Results />
 
             {(isLoading || Boolean(data?.tests.length)) && (
                 <h2 className="text-[15px] font-semibold text-navy">Saved papers and custom tests</h2>
@@ -157,18 +162,16 @@ const SUBJECT_MOCK_SIZE = 50;
 /** Fewer questions than this do not make a paper. */
 const MIN_PAPER = 10;
 
-/** Papers built from the question bank, and how earlier ones went. */
+/** Papers built from the question bank. */
 function Mocks() {
     const quickTest = useQuickTest();
     const [mock, setMock] = useState<Mock | null>(null);
     const practice = useQuery({ queryKey: ['practice'], queryFn: api.practice, staleTime: 0 });
-    const past = useQuery({ queryKey: ['mocks'], queryFn: api.attempts.mocks, staleTime: 0 });
 
-    if (practice.isLoading || past.isLoading) return <Skeleton className="h-64" />;
+    if (practice.isLoading) return <Skeleton className="h-64" />;
     if (!practice.data) return <EmptyState title="Could not load mock tests" description={practice.error?.message} />;
 
     const { total, subjects, papers } = practice.data;
-    const submitted = past.data?.attempts.filter((attempt) => attempt.state === 'submitted') ?? [];
     const paper = (title: string, labelIds: string[], questions: number): Mock => ({
         title,
         labelIds,
@@ -221,36 +224,6 @@ function Mocks() {
                 onPick={setMock}
             />
 
-            {submitted.length > 0 && (
-                <section>
-                    <h2 className="mb-3 text-[15px] font-semibold text-navy">Your results</h2>
-                    <Card className="divide-y divide-line-soft">
-                        {submitted.slice(0, 5).map((attempt) => (
-                            <Link
-                                key={attempt.id}
-                                to={`/attempt/${attempt.id}/result`}
-                                className="group flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-raised"
-                            >
-                                <span className="min-w-0">
-                                    <span className="block truncate text-sm font-semibold group-hover:text-brand">
-                                        {attempt.testTitle}
-                                    </span>
-                                    <span className="block text-[13px] text-ink-muted">
-                                        {relativeDay(attempt.submittedAt)},{' '}
-                                        {attempt.correctCount + attempt.wrongCount
-                                            ? `${pct(attempt.accuracy)} accuracy`
-                                            : 'nothing answered'}
-                                    </span>
-                                </span>
-                                <span className="num shrink-0 text-sm font-semibold text-navy">
-                                    {formatMarks(attempt.score)} / {formatMarks(attempt.maxScore)}
-                                </span>
-                            </Link>
-                        ))}
-                    </Card>
-                </section>
-            )}
-
             <MockRules
                 mock={mock}
                 starting={quickTest.isPending}
@@ -270,6 +243,43 @@ function Mocks() {
                 }
             />
         </>
+    );
+}
+
+/** Past mocks stay open on either plan. */
+function Results() {
+    const { data } = useQuery({ queryKey: ['mocks'], queryFn: api.attempts.mocks, staleTime: 0 });
+    const submitted = data?.attempts.filter((attempt) => attempt.state === 'submitted') ?? [];
+    if (!submitted.length) return null;
+
+    return (
+        <section>
+            <h2 className="mb-3 text-[15px] font-semibold text-navy">Your results</h2>
+            <Card className="divide-y divide-line-soft">
+                {submitted.slice(0, 5).map((attempt) => (
+                    <Link
+                        key={attempt.id}
+                        to={`/attempt/${attempt.id}/result`}
+                        className="group flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-raised"
+                    >
+                        <span className="min-w-0">
+                            <span className="block truncate text-sm font-semibold group-hover:text-brand">
+                                {attempt.testTitle}
+                            </span>
+                            <span className="block text-[13px] text-ink-muted">
+                                {relativeDay(attempt.submittedAt)},{' '}
+                                {attempt.correctCount + attempt.wrongCount
+                                    ? `${pct(attempt.accuracy)} accuracy`
+                                    : 'nothing answered'}
+                            </span>
+                        </span>
+                        <span className="num shrink-0 text-sm font-semibold text-navy">
+                            {formatMarks(attempt.score)} / {formatMarks(attempt.maxScore)}
+                        </span>
+                    </Link>
+                ))}
+            </Card>
+        </section>
     );
 }
 

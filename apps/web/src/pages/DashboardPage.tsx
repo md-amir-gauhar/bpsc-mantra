@@ -3,11 +3,11 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Library, Upload } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
-import { dailyPlan, daysBetween, EXAMS, formatDay, weekSummary, type DayStatus } from '@mantra/shared';
+import { dailyPlan, daysBetween, EXAMS, formatDay, practiceLeft, weekSummary, type DayStatus } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { Dashboard, RevisionSummary, RevisionTopic } from '@/lib/types';
 import { useQuickTest } from '@/lib/useQuickTest';
-import { useMe } from '@/lib/useMe';
+import { useLimits, useMe } from '@/lib/useMe';
 import { cn, pct, plural, revisionMinutes } from '@/lib/utils';
 import { DrillRow } from '@/components/DrillRow';
 import { DueMonths } from '@/components/DueMonths';
@@ -24,6 +24,7 @@ export function DashboardPage() {
     const navigate = useNavigate();
     const quickTest = useQuickTest();
     const isAdmin = useMe().data?.user.isAdmin;
+    const limits = useLimits();
 
     const { data, isLoading, error } = useQuery({ queryKey: ['dashboard'], queryFn: api.stats.dashboard });
     const revision = useQuery({ queryKey: ['review-summary'], queryFn: api.reviews.summary, staleTime: 0 }).data;
@@ -132,7 +133,7 @@ export function DashboardPage() {
                                     }
                                 />
                             )}
-                            <DrillRow
+                            {!limits && <DrillRow
                                 title="Random 25"
                                 detail="25 mixed questions in 25 minutes"
                                 disabled={quickTest.isPending}
@@ -144,7 +145,7 @@ export function DashboardPage() {
                                         config: { durationMinutes: 25 },
                                     })
                                 }
-                            />
+                            />}
                         </Card>
                     </section>
 
@@ -186,19 +187,21 @@ function Plan({ data, revision, today }: { data: Dashboard; revision?: RevisionS
 
     const answered = data.today.questionsAnswered;
     const reviewed = data.today.reviewsDone;
+    const limits = useLimits();
+    const left = practiceLeft(limits, data.today);
     const { revise, fresh, total } = dailyPlan({
         goal: data.user.dailyGoal,
         answered,
         reviewed,
         due: data.review.dueNow,
         reviewCap: data.user.reviewDailyCap,
-        unseen: data.review.newCards,
+        unseen: Math.min(data.review.newCards, left),
     });
 
     const sinceMock = data.lastTimedTestAt
         ? daysBetween(formatDay(new Date(data.lastTimedTestAt), data.user.timezone), today)
         : null;
-    const mockDue = data.bank.attempted > 0 && (sinceMock === null || sinceMock >= MOCK_EVERY_DAYS);
+    const mockDue = !limits && data.bank.attempted > 0 && (sinceMock === null || sinceMock >= MOCK_EVERY_DAYS);
     const finished = revise === 0 && fresh === 0;
 
     return (
@@ -255,7 +258,27 @@ function Plan({ data, revision, today }: { data: Dashboard; revision?: RevisionS
                     )
                 )}
 
-                {(mockDue || (finished && answered === 0)) && (
+                {left === 0 && answered < data.user.dailyGoal && (
+                    <PlanStep
+                        done
+                        title="Today's free practice done"
+                        detail="More opens at midnight. With Pro your plan is sized to your own target."
+                    >
+                        <Button variant="onNavy" onClick={() => navigate('/plans')}>
+                            See Pro
+                        </Button>
+                    </PlanStep>
+                )}
+
+                {limits && finished && answered === 0 && (
+                    <PlanStep title="Nothing is due today" detail="Go over questions you have tried before.">
+                        <Button variant="accent" onClick={() => navigate('/practice')}>
+                            Practise
+                        </Button>
+                    </PlanStep>
+                )}
+
+                {!limits && (mockDue || (finished && answered === 0)) && (
                     <PlanStep
                         title={mockDue ? 'Take a mock this week' : 'Nothing is due today'}
                         detail={

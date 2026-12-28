@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { HTTPException } from 'hono/http-exception';
 import {
     bookmarks,
-    dailyActivity,
     labelGroups,
     labels,
     questionLabels,
@@ -16,14 +16,15 @@ import {
     formatDay,
     previewIntervals,
     revisionReason,
+    revisionSession,
     startOfDay,
     WEAK_TOPIC,
 } from '@mantra/shared';
 import { db } from '../db.ts';
+import { activityToday, limitsFor } from './plans.ts';
 import { visibleContent } from './catalog.ts';
 import { bookmarked, bookmarkJoin, labelOf } from './questions.ts';
 
-const SESSION_SIZE = 50;
 /** One question left open for an hour should not inflate the time estimate. */
 const MAX_ANSWER_MS = 120_000;
 
@@ -56,19 +57,7 @@ const isPriority = (ownerId: string) =>
         sql`(NOT ${reviewLogs.isCorrect} OR COALESCE(${reviewLogs.confidence} = 'guessed', false))`,
     )})`;
 
-async function reviewsDoneToday(user: User): Promise<number> {
-    const [row] = await db
-        .select({ done: dailyActivity.reviewsDone })
-        .from(dailyActivity)
-        .where(and(eq(dailyActivity.ownerId, user.id), eq(dailyActivity.day, formatDay(new Date(), user.timezone))));
-    return row?.done ?? 0;
-}
-
-/** Past the daily limit the learner has chosen to carry on, so that is a normal session again. */
-function sessionLimit(user: User, doneToday: number): number {
-    const remaining = user.reviewDailyCap - doneToday;
-    return remaining > 0 ? Math.min(remaining, SESSION_SIZE) : SESSION_SIZE;
-}
+const sessionLimit = (user: User, done: number) => revisionSession(limitsFor(user), { cap: user.reviewDailyCap, done });
 
 export interface QueueScope {
     /** A topic from the summary, or `none` for questions without one. */
@@ -79,7 +68,11 @@ export interface QueueScope {
 
 /** Due questions, longest waiting first, with what the session needs to explain each one. */
 export async function selectRevisionQueue(user: User, scope: QueueScope) {
-    const limit = scope.limit ?? sessionLimit(user, await reviewsDoneToday(user));
+    const next = sessionLimit(user, (await activityToday(user)).reviewsDone);
+    if (next === 0) {
+        throw new HTTPException(402, { message: 'You have done today\'s free revision. More opens tomorrow.' });
+    }
+    const limit = limitsFor(user) ? Math.min(scope.limit ?? next, next) : (scope.limit ?? next);
 
     const rows = await db
         .select({
@@ -154,7 +147,7 @@ export async function selectRevisionQueue(user: User, scope: QueueScope) {
 export async function revisionSummary(user: User) {
     const today = startOfDay(formatDay(new Date(), user.timezone), user.timezone).toISOString();
 
-    const [groups, doneToday] = await Promise.all([
+    const [groups, { reviewsDone: doneToday }] = await Promise.all([
         db
             .select({
                 topicId,
@@ -177,7 +170,7 @@ export async function revisionSummary(user: User) {
             .innerJoin(questions, eq(questions.id, reviewStates.questionId))
             .where(and(eq(reviewStates.ownerId, user.id), visibleContent(questions.ownerId, user.id)))
             .groupBy(sql`1`),
-        reviewsDoneToday(user),
+        activityToday(user),
     ]);
 
     const names = await topicNames(groups.map((group) => group.topicId));
@@ -194,7 +187,7 @@ export async function revisionSummary(user: User) {
         priority: total('priority'),
         nextSession: Math.min(total('due'), sessionLimit(user, doneToday)),
         doneToday,
-        dailyLimit: user.reviewDailyCap,
+        dailyLimit: Math.min(user.reviewDailyCap, limitsFor(user)?.revisionPerDay ?? Infinity),
         msPerQuestion,
         topics: groups
             .map(({ timeMs: _timeMs, topicId: id, ...group }) => {
