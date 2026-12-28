@@ -3,10 +3,12 @@ import { useAuth } from '@/auth/AuthProvider';
 import { AppShell } from '@/components/AppShell';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { ImportPage } from '@/pages/ImportPage';
+import { PracticeLayout } from '@/components/PracticeLayout';
 import { LibraryPage } from '@/pages/LibraryPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { MagazinesPage } from '@/pages/MagazinesPage';
 import { AttemptPage } from '@/pages/AttemptPage';
+import { ProgressPage } from '@/pages/ProgressPage';
 import { ResultPage } from '@/pages/ResultPage';
 import { ReviewPage } from '@/pages/ReviewPage';
 import { SettingsPage } from '@/pages/SettingsPage';
@@ -31,7 +33,7 @@ function Protected({ children }: { children: React.ReactNode }) {
     if (status === 'loading') {
         return (
             <div className="grid min-h-dvh place-items-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand border-t-transparent" />
             </div>
         );
     }
@@ -66,15 +68,23 @@ export function App() {
                 }
             >
                 <Route index element={<DashboardPage />} />
-                <Route path="/library" element={<LibraryPage />} />
-                <Route path="/magazines" element={<MagazinesPage />} />
+                <Route path="/practice" element={<PracticeLayout />}>
+                    <Route index element={<LibraryPage />} />
+                    <Route path="current-affairs" element={<MagazinesPage />} />
+                </Route>
                 <Route path="/import" element={<CatalogImport />} />
                 <Route path="/tests" element={<TestsPage />} />
                 <Route path="/tests/:id" element={<TestDetailPage />} />
                 <Route path="/attempt/:id/result" element={<ResultPage />} />
                 <Route path="/review" element={<ReviewPage />} />
-                <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/progress" element={<ProgressPage />} />
+                <Route path="/profile" element={<SettingsPage />} />
             </Route>
+
+            {/* Old addresses, still used by installed apps and bookmarks. */}
+            <Route path="/library" element={<Navigate to="/practice" replace />} />
+            <Route path="/magazines" element={<Navigate to="/practice/current-affairs" replace />} />
+            <Route path="/settings" element={<Navigate to="/profile" replace />} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

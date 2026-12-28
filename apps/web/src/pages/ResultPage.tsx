@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
 import { ArrowLeft, CheckCircle2, CircleSlash, Clock, RotateCcw, Target, XCircle } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useQuickTest } from '@/lib/useQuickTest';
@@ -50,64 +49,62 @@ export function ResultPage() {
                 )}
             </div>
 
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-                <Card className="overflow-hidden">
-                    <div
-                        className={cn(
-                            'px-6 py-7',
-                            grade === 'good' && 'bg-gradient-to-br from-good/12 to-transparent',
-                            grade === 'warn' && 'bg-gradient-to-br from-warn/12 to-transparent',
-                            grade === 'bad' && 'bg-gradient-to-br from-bad/12 to-transparent',
-                        )}
-                    >
-                        <p className="text-[13px] text-ink-muted">{attempt.testTitle}</p>
-                        <div className="mt-2 flex flex-wrap items-end gap-x-6 gap-y-3">
-                            <div>
-                                <p
-                                    className={cn(
-                                        'num text-[52px] font-extrabold leading-none tracking-tight',
-                                        grade === 'good' && 'text-good',
-                                        grade === 'warn' && 'text-warn',
-                                        grade === 'bad' && 'text-bad',
-                                    )}
-                                >
-                                    {attempt.score}
-                                    <span className="text-[24px] font-semibold text-ink-faint">/{attempt.maxScore}</span>
-                                </p>
-                                <p className="mt-1.5 text-[13px] text-ink-muted">
-                                    {Math.round(attempt.percentage)}% score · {pct(attempt.accuracy)} accuracy
-                                </p>
-                            </div>
+            <Card className="overflow-hidden">
+                <div
+                    className={cn(
+                        'px-6 py-7',
+                        grade === 'good' && 'bg-good/8',
+                        grade === 'warn' && 'bg-accent/10',
+                        grade === 'bad' && 'bg-bad/8',
+                    )}
+                >
+                    <p className="text-[13px] text-ink-muted">{attempt.testTitle}</p>
+                    <div className="mt-2 flex flex-wrap items-end gap-x-6 gap-y-3">
+                        <div>
+                            <p
+                                className={cn(
+                                    'num text-[52px] font-extrabold leading-none tracking-tight',
+                                    grade === 'good' && 'text-good',
+                                    grade === 'warn' && 'text-warn',
+                                    grade === 'bad' && 'text-bad',
+                                )}
+                            >
+                                {attempt.score}
+                                <span className="text-[24px] font-semibold text-ink-faint">/{attempt.maxScore}</span>
+                            </p>
+                            <p className="mt-1.5 text-[13px] text-ink-muted">
+                                {Math.round(attempt.percentage)}% score · {pct(attempt.accuracy)} accuracy
+                            </p>
+                        </div>
 
-                            <div className="flex flex-wrap gap-2">
-                                <Badge tone="good">
-                                    <CheckCircle2 className="h-3 w-3" /> {attempt.correctCount} correct
-                                </Badge>
-                                <Badge tone="bad">
-                                    <XCircle className="h-3 w-3" /> {attempt.wrongCount} wrong
-                                </Badge>
-                                <Badge>
-                                    <CircleSlash className="h-3 w-3" /> {attempt.skippedCount} skipped
-                                </Badge>
-                                <Badge tone="aqua">
-                                    <Clock className="h-3 w-3" /> {formatMs(attempt.durationMs)}
-                                </Badge>
-                            </div>
+                        <div className="flex flex-wrap gap-2">
+                            <Badge tone="good">
+                                <CheckCircle2 className="h-3 w-3" /> {attempt.correctCount} correct
+                            </Badge>
+                            <Badge tone="bad">
+                                <XCircle className="h-3 w-3" /> {attempt.wrongCount} wrong
+                            </Badge>
+                            <Badge>
+                                <CircleSlash className="h-3 w-3" /> {attempt.skippedCount} skipped
+                            </Badge>
+                            <Badge tone="brand">
+                                <Clock className="h-3 w-3" /> {formatMs(attempt.durationMs)}
+                            </Badge>
                         </div>
                     </div>
-                </Card>
-            </motion.div>
+                </div>
+            </Card>
 
             {wrongIds.length > 0 && (
-                <Card className="flex flex-wrap items-center justify-between gap-4 border-brand-500/25 bg-brand-500/[0.05] p-4">
+                <Card className="flex flex-wrap items-center justify-between gap-4 border-brand/25 bg-brand/5 p-4">
                     <div className="flex items-center gap-3">
-                        <div className="grid h-10 w-10 place-items-center rounded-xl bg-brand-500/15 text-brand-300">
+                        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/15 text-brand">
                             <Target className="h-4 w-4" />
                         </div>
                         <div>
-                            <p className="text-sm font-semibold">Turn these {wrongIds.length} mistakes into a drill</p>
+                            <p className="text-sm font-semibold">Practise your mistakes</p>
                             <p className="text-[13px] text-ink-muted">
-                                They're already scheduled for review — this just brings them forward.
+                                A short set of the questions you get wrong most often.
                             </p>
                         </div>
                     </div>
@@ -121,7 +118,7 @@ export function ResultPage() {
                             })
                         }
                     >
-                        Drill mistakes
+                        Practise now
                     </Button>
                 </Card>
             )}
@@ -147,16 +144,16 @@ export function ResultPage() {
                             <div className="flex items-start gap-3">
                                 <span
                                     className={cn(
-                                        'num mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md text-[11px] font-bold',
+                                        'num mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md text-[12px] font-bold',
                                         question.isCorrect === true && 'bg-good/15 text-good',
                                         question.isCorrect === false && 'bg-bad/15 text-bad',
-                                        question.isCorrect === null && 'bg-white/6 text-ink-faint',
+                                        question.isCorrect === null && 'bg-ink/5 text-ink-faint',
                                     )}
                                 >
                                     {index + 1}
                                 </span>
                                 <p className="flex-1 text-[15px] font-medium leading-relaxed">{question.stem}</p>
-                                <span className="num shrink-0 text-[11px] text-ink-faint">
+                                <span className="num shrink-0 text-[12px] text-ink-faint">
                                     {formatMs(question.timeSpentMs)}
                                 </span>
                             </div>
@@ -186,7 +183,7 @@ export function ResultPage() {
 
                             {question.explanation && (
                                 <div className="rounded-lg border border-line-soft bg-elevated/50 px-3.5 py-3">
-                                    <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+                                    <p className="text-[12px] font-semibold text-ink-faint">
                                         Explanation
                                     </p>
                                     <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">{question.explanation}</p>
@@ -202,9 +199,9 @@ export function ResultPage() {
             </div>
 
             <p className="pb-4 text-center text-[12px] text-ink-faint">
-                Every question here is now on your review schedule.{' '}
-                <Link to="/review" className="text-brand-300 hover:text-brand-200">
-                    Go to review
+                Every question here is now on your revision schedule.{' '}
+                <Link to="/review" className="text-brand underline-offset-4 hover:text-brand-strong hover:underline">
+                    Go to Smart Revision
                 </Link>
             </p>
         </div>

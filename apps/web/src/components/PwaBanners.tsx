@@ -22,7 +22,7 @@ export function PwaBanners() {
                         initial={{ y: -40, opacity: 0 }}
                         animate={{ y: 0, opacity: 1 }}
                         exit={{ y: -40, opacity: 0 }}
-                        className="fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-2 bg-warn/15 py-2 text-[12px] text-warn backdrop-blur-sm"
+                        className="fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-2 bg-navy py-2 text-[12px] text-white"
                     >
                         <WifiOff className="h-3.5 w-3.5" />
                         You're offline. Reconnect to load or submit your study data.
@@ -36,9 +36,9 @@ export function PwaBanners() {
                         initial={{ y: 60, opacity: 0 }}
                         animate={{ y: 0, opacity: 1 }}
                         exit={{ y: 60, opacity: 0 }}
-                        className="plate fixed bottom-4 left-4 z-50 flex items-center gap-3 rounded-xl px-4 py-3"
+                        className="plate fixed bottom-20 left-4 z-50 lg:bottom-4 flex items-center gap-3 rounded-xl px-4 py-3"
                     >
-                        <RefreshCw className="h-4 w-4 text-brand-300" />
+                        <RefreshCw className="h-4 w-4 text-brand" />
                         <span className="text-[13px]">A new version is ready.</span>
                         <Button size="sm" onClick={refresh}>
                             Reload
@@ -53,14 +53,14 @@ export function PwaBanners() {
                         initial={{ y: 60, opacity: 0 }}
                         animate={{ y: 0, opacity: 1 }}
                         exit={{ y: 60, opacity: 0 }}
-                        className="plate fixed bottom-4 left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl px-4 py-3 lg:left-auto lg:right-4 lg:translate-x-0"
+                        className="plate fixed bottom-20 left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl px-4 py-3 lg:bottom-4 lg:left-auto lg:right-4 lg:translate-x-0"
                     >
-                        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-500/15 text-brand-300">
+                        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand/15 text-brand">
                             <Download className="h-4 w-4" />
                         </div>
                         <div className="min-w-0">
-                            <p className="text-[13px] font-medium">Install Mantra</p>
-                            <p className="text-[11px] text-ink-faint">Open Mantra full screen from your home screen.</p>
+                            <p className="text-[13px] font-medium">Install BPSC Mantra</p>
+                            <p className="text-[12px] text-ink-faint">Open it full screen from your home screen.</p>
                         </div>
                         <Button size="sm" onClick={install}>
                             Install

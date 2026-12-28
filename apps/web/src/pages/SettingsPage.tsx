@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, LogOut, Plus, Tags, Target, Trash2 } from 'lucide-react';
+import { LogOut, Plus, Tags, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/auth/AuthProvider';
 import { api } from '@/lib/api';
@@ -40,7 +40,7 @@ export function SettingsPage() {
             }),
         onSuccess: () => {
             void queryClient.invalidateQueries();
-            toast.success('Settings saved');
+            toast.success('Changes saved');
         },
         onError: (error) => toast.error(error instanceof Error ? error.message : 'Could not save'),
     });
@@ -69,13 +69,13 @@ export function SettingsPage() {
     return (
         <div className="mx-auto max-w-2xl space-y-6">
             <header>
-                <h1 className="text-[26px] font-bold tracking-tight">Settings</h1>
+                <h1 className="text-[26px] font-bold tracking-tight text-navy">Profile</h1>
                 <p className="mt-1 text-sm text-ink-muted">{me.data?.user.email}</p>
             </header>
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Profile</CardTitle>
+                    <CardTitle>Preparation</CardTitle>
                 </CardHeader>
                 <CardBody className="space-y-4 pt-4">
                     <div>
@@ -85,9 +85,7 @@ export function SettingsPage() {
 
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div>
-                            <Label>
-                                <Target className="mr-1 inline h-3 w-3" /> Daily goal (questions)
-                            </Label>
+                            <Label>Daily goal (questions)</Label>
                             <Input
                                 type="number"
                                 min={5}
@@ -97,7 +95,7 @@ export function SettingsPage() {
                             />
                         </div>
                         <div>
-                            <Label>Max reviews per day</Label>
+                            <Label>Most revision questions per day</Label>
                             <Input
                                 type="number"
                                 min={10}
@@ -109,13 +107,10 @@ export function SettingsPage() {
                     </div>
 
                     <div>
-                        <Label>
-                            <CalendarClock className="mr-1 inline h-3 w-3" /> Exam date
-                        </Label>
+                        <Label>Exam date</Label>
                         <Input type="date" value={examDate} onChange={(event) => setExamDate(event.target.value)} />
                         <p className="mt-1.5 text-[12px] text-ink-faint">
-                            Set this and the scheduler compresses intervals so every question gets one last pass before
-                            the exam.
+                            With a date set, new revision dates fall before your exam.
                         </p>
                     </div>
 
@@ -130,92 +125,94 @@ export function SettingsPage() {
             {me.data && <NotificationSettings user={me.data.user} />}
             {me.data?.user.isAdmin && <CatalogAdmins email={me.data.user.email} />}
 
-            <Card>
-                <CardHeader>
-                    <div>
-                        <CardTitle>
-                            <Tags className="mr-1.5 inline h-4 w-4" /> Labels
-                        </CardTitle>
-                        <p className="mt-0.5 text-[13px] text-ink-muted">
-                            Groups become filter facets when you build smart tests.
-                        </p>
-                    </div>
-                </CardHeader>
-                <CardBody className="space-y-4 pt-4">
-                    <form
-                        className="flex gap-2"
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            if (newGroup.trim()) createGroup.mutate();
-                        }}
-                    >
-                        <Input
-                            value={newGroup}
-                            onChange={(event) => setNewGroup(event.target.value)}
-                            placeholder="New group, e.g. Subject"
-                        />
-                        <Button type="submit" variant="secondary" loading={createGroup.isPending}>
-                            <Plus className="h-4 w-4" /> Add
-                        </Button>
-                    </form>
-
-                    {labels.data?.groups.length ? (
-                        <div className="space-y-4">
-                            {labels.data.groups.map((group) => (
-                                <div key={group.id}>
-                                    <div className="mb-2 flex items-center gap-2">
-                                        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: group.color }} />
-                                        <span className="text-[13px] font-medium">{group.name}</span>
-                                        <span className="num text-[11px] text-ink-faint">{group.labels.length}</span>
-                                        {!group.readOnly && <button
-                                            type="button"
-                                            onClick={() => {
-                                                if (confirm(`Delete "${group.name}" and all its labels?`)) removeGroup.mutate(group.id);
-                                            }}
-                                            className="ml-auto rounded p-1 text-ink-faint hover:bg-bad/10 hover:text-bad"
-                                            aria-label="Delete group"
-                                        >
-                                            <Trash2 className="h-3.5 w-3.5" />
-                                        </button>}
-                                    </div>
-                                    <div className="flex flex-wrap gap-1.5">
-                                        {group.labels.map((label) => (
-                                            <span
-                                                key={label.id}
-                                                className="group inline-flex items-center gap-1.5 rounded-full border border-line-soft px-2.5 py-1 text-[12px] text-ink-muted"
-                                            >
-                                                {label.name}
-                                                <span className="num text-[10px] text-ink-faint">{label.questionCount}</span>
-                                                {!group.readOnly && <button
-                                                    type="button"
-                                                    onClick={() => removeLabel.mutate(label.id)}
-                                                    className="opacity-0 transition-opacity hover:text-bad group-hover:opacity-100"
-                                                    aria-label={`Delete ${label.name}`}
-                                                >
-                                                    <Trash2 className="h-3 w-3" />
-                                                </button>}
-                                            </span>
-                                        ))}
-                                        {!group.labels.length && (
-                                            <span className="text-[12px] text-ink-faint">No labels in this group yet.</span>
-                                        )}
-                                    </div>
-                                </div>
-                            ))}
+            {me.data?.user.isAdmin && (
+                <Card>
+                    <CardHeader>
+                        <div>
+                            <CardTitle>
+                                <Tags className="mr-1.5 inline h-4 w-4" /> Labels
+                            </CardTitle>
+                            <p className="mt-0.5 text-[13px] text-ink-muted">
+                                Subject and Topic drive practice filters and the weakest-topics list.
+                            </p>
                         </div>
-                    ) : (
-                        <p className="text-[13px] text-ink-faint">
-                            No label groups yet. Promote a CSV column during import, or add one above.
-                        </p>
-                    )}
-                </CardBody>
-            </Card>
+                    </CardHeader>
+                    <CardBody className="space-y-4 pt-4">
+                        <form
+                            className="flex gap-2"
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                if (newGroup.trim()) createGroup.mutate();
+                            }}
+                        >
+                            <Input
+                                value={newGroup}
+                                onChange={(event) => setNewGroup(event.target.value)}
+                                placeholder="New group, e.g. Subject"
+                            />
+                            <Button type="submit" variant="secondary" loading={createGroup.isPending}>
+                                <Plus className="h-4 w-4" /> Add
+                            </Button>
+                        </form>
+
+                        {labels.data?.groups.length ? (
+                            <div className="space-y-4">
+                                {labels.data.groups.map((group) => (
+                                    <div key={group.id}>
+                                        <div className="mb-2 flex items-center gap-2">
+                                            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: group.color }} />
+                                            <span className="text-[13px] font-medium">{group.name}</span>
+                                            <span className="num text-[12px] text-ink-faint">{group.labels.length}</span>
+                                            {!group.readOnly && <button
+                                                type="button"
+                                                onClick={() => {
+                                                    if (confirm(`Delete "${group.name}" and all its labels?`)) removeGroup.mutate(group.id);
+                                                }}
+                                                className="ml-auto rounded p-1 text-ink-faint hover:bg-bad/10 hover:text-bad"
+                                                aria-label="Delete group"
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </button>}
+                                        </div>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {group.labels.map((label) => (
+                                                <span
+                                                    key={label.id}
+                                                    className="group inline-flex items-center gap-1.5 rounded-full border border-line-soft px-2.5 py-1 text-[12px] text-ink-muted"
+                                                >
+                                                    {label.name}
+                                                    <span className="num text-[12px] text-ink-faint">{label.questionCount}</span>
+                                                    {!group.readOnly && <button
+                                                        type="button"
+                                                        onClick={() => removeLabel.mutate(label.id)}
+                                                        className="-my-1 -mr-1 rounded p-1 text-ink-faint transition-colors hover:bg-bad/10 hover:text-bad"
+                                                        aria-label={`Delete ${label.name}`}
+                                                    >
+                                                        <Trash2 className="h-3 w-3" />
+                                                    </button>}
+                                                </span>
+                                            ))}
+                                            {!group.labels.length && (
+                                                <span className="text-[12px] text-ink-faint">No labels in this group yet.</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="text-[13px] text-ink-faint">
+                                No label groups yet. Promote a CSV column during import, or add one above.
+                            </p>
+                        )}
+                    </CardBody>
+                </Card>
+            )}
 
             <Card>
                 <CardBody className="flex items-center justify-between gap-4">
                     <div>
                         <p className="text-[13px] font-medium">Plan</p>
-                        <p className="text-[12px] text-ink-faint">Everything is free while Mantra is in early access.</p>
+                        <p className="text-[12px] text-ink-faint">Everything is free during early access.</p>
                     </div>
                     <Badge tone="brand">{me.data?.user.plan ?? 'free'}</Badge>
                 </CardBody>

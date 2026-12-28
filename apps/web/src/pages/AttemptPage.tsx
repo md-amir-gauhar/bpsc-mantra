@@ -216,7 +216,7 @@ export function AttemptPage() {
     if (isLoading) {
         return (
             <div className="grid min-h-dvh place-items-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand border-t-transparent" />
             </div>
         );
     }
@@ -246,7 +246,7 @@ export function AttemptPage() {
 
     return (
         <div className="flex min-h-dvh flex-col">
-            <header className="sticky top-0 z-30 border-b border-line-soft bg-canvas/90 backdrop-blur-xl">
+            <header className="sticky top-0 z-30 border-b border-line-soft bg-surface">
                 <div className="mx-auto flex w-full max-w-5xl items-center gap-3 px-4 py-3">
                     <Button variant="ghost" size="icon" onClick={() => setConfirmOpen(true)} aria-label="Exit">
                         <LogOut className="h-4 w-4" />
@@ -254,7 +254,7 @@ export function AttemptPage() {
 
                     <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px] font-semibold">{attempt.testTitle}</p>
-                        <p className="num text-[11px] text-ink-faint">
+                        <p className="num text-[12px] text-ink-faint">
                             {answered}/{questions.length} answered
                             {marked > 0 && ` · ${marked} marked`}
                         </p>
@@ -267,7 +267,7 @@ export function AttemptPage() {
                                 remaining < 60_000
                                     ? 'animate-pulse border-bad/40 bg-bad/10 text-bad'
                                     : remaining < 300_000
-                                        ? 'border-warn/30 bg-warn/10 text-warn'
+                                        ? 'border-accent/30 bg-accent/10 text-warn'
                                         : 'border-line-soft bg-elevated text-ink-muted',
                             )}
                         >
@@ -288,7 +288,7 @@ export function AttemptPage() {
             </header>
 
             <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-8">
-                <AnimatePresence mode="wait">
+                <AnimatePresence mode="wait" initial={false}>
                     <motion.div
                         key={current.id}
                         initial={{ opacity: 0, x: 16 }}
@@ -300,7 +300,7 @@ export function AttemptPage() {
                         <div className="mb-4 flex items-center justify-between">
                             <span className="num text-[13px] font-semibold text-ink-faint">
                                 Question {index + 1}
-                                <span className="text-ink-faint/60"> / {questions.length}</span>
+                                <span className="text-ink-faint"> / {questions.length}</span>
                             </span>
                             <button
                                 type="button"
@@ -308,8 +308,8 @@ export function AttemptPage() {
                                 className={cn(
                                     'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors',
                                     answer.markedForReview
-                                        ? 'border-warn/40 bg-warn/10 text-warn'
-                                        : 'border-line-soft text-ink-muted hover:text-ink',
+                                        ? 'border-accent/40 bg-accent/10 text-warn'
+                                        : 'border-line bg-surface text-ink-muted hover:border-ink-faint/50 hover:bg-raised hover:text-ink',
                                 )}
                             >
                                 <Flag className="h-3.5 w-3.5" />
@@ -375,7 +375,7 @@ export function AttemptPage() {
                         <ArrowLeft className="h-4 w-4" /> Previous
                     </Button>
 
-                    <span className="hidden text-[11px] text-ink-faint sm:block">
+                    <span className="hidden text-[12px] text-ink-faint sm:block">
                         Keys <Kbd>1-4</Kbd> answer · <Kbd>N</Kbd>/<Kbd>P</Kbd> move · <Kbd>M</Kbd> mark · <Kbd>G</Kbd>{' '}
                         palette
                     </span>
@@ -395,8 +395,8 @@ export function AttemptPage() {
             <Modal open={paletteOpen} onClose={() => setPaletteOpen(false)} title="Question palette" size="lg">
                 <div className="mb-4 flex flex-wrap gap-3 text-[12px] text-ink-muted">
                     <LegendDot className="bg-good/25 border-good/50" label="Answered" />
-                    <LegendDot className="bg-warn/25 border-warn/50" label="Marked" />
-                    <LegendDot className="bg-white/5 border-line" label="Not answered" />
+                    <LegendDot className="bg-accent/25 border-accent/50" label="Marked" />
+                    <LegendDot className="bg-ink/5 border-line" label="Not answered" />
                 </div>
                 <div className="grid grid-cols-8 gap-2 sm:grid-cols-10">
                     {questions.map((question, questionIndex) => {
@@ -407,13 +407,13 @@ export function AttemptPage() {
                                 type="button"
                                 onClick={() => goTo(questionIndex)}
                                 className={cn(
-                                    'num grid h-10 place-items-center rounded-lg border text-[13px] font-semibold transition-all hover:scale-105',
-                                    questionIndex === index && 'ring-2 ring-brand-400 ring-offset-2 ring-offset-surface',
+                                    'num grid h-10 place-items-center rounded-lg border text-[13px] font-semibold transition-colors hover:border-brand',
+                                    questionIndex === index && 'ring-2 ring-brand ring-offset-2 ring-offset-surface',
                                     state?.markedForReview
-                                        ? 'border-warn/50 bg-warn/20 text-warn'
+                                        ? 'border-accent/50 bg-accent/20 text-warn'
                                         : state?.selectedKey
                                             ? 'border-good/50 bg-good/20 text-good'
-                                            : 'border-line bg-white/4 text-ink-muted',
+                                            : 'border-line bg-ink/5 text-ink-muted',
                                 )}
                             >
                                 {questionIndex + 1}
@@ -472,30 +472,30 @@ function OptionRow({
                 'group flex w-full items-start gap-3 rounded-xl border p-3.5 text-left transition-all',
                 state === 'correct' && 'border-good/45 bg-good/8',
                 state === 'wrong' && 'border-bad/45 bg-bad/8',
-                state === 'idle' && selected && 'border-brand-500/60 bg-brand-500/10',
-                state === 'idle' && !selected && 'border-line-soft hover:border-brand-500/35 hover:bg-white/3',
+                state === 'idle' && selected && 'border-brand/60 bg-brand/10',
+                state === 'idle' && !selected && 'border-line bg-surface hover:border-brand hover:bg-brand/5',
             )}
         >
             <span
                 className={cn(
                     'num grid h-6 w-6 shrink-0 place-items-center rounded-md text-[12px] font-bold transition-colors',
-                    state === 'correct' && 'bg-good text-canvas',
-                    state === 'wrong' && 'bg-bad text-canvas',
-                    state === 'idle' && selected && 'bg-brand-500 text-white',
-                    state === 'idle' && !selected && 'bg-white/6 text-ink-muted group-hover:bg-white/10',
+                    state === 'correct' && 'bg-good text-white',
+                    state === 'wrong' && 'bg-bad text-white',
+                    state === 'idle' && selected && 'bg-brand text-white',
+                    state === 'idle' && !selected && 'bg-ink/5 text-ink-muted group-hover:bg-brand/12 group-hover:text-brand-strong',
                 )}
             >
                 {option.key}
             </span>
             <span className="min-w-0 flex-1 text-[14px] leading-relaxed">{option.text}</span>
-            <span className="mt-0.5 hidden shrink-0 text-[10px] text-ink-faint sm:block">{index + 1}</span>
+            <span className="mt-0.5 hidden shrink-0 text-[12px] text-ink-faint sm:block">{index + 1}</span>
         </button>
     );
 }
 
 function Kbd({ children }: { children: React.ReactNode }) {
     return (
-        <kbd className="rounded border border-line-soft bg-elevated px-1 py-0.5 font-mono text-[10px] text-ink-muted">
+        <kbd className="rounded border border-line-soft bg-elevated px-1 py-0.5 font-mono text-[12px] text-ink-muted">
             {children}
         </kbd>
     );

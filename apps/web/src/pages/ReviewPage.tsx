@@ -15,10 +15,10 @@ interface Feedback {
 }
 
 const STATE_TONE = {
-    new: { tone: 'aqua', label: 'New' },
+    new: { tone: 'brand', label: 'New' },
     learning: { tone: 'warn', label: 'Learning' },
     review: { tone: 'good', label: 'Review' },
-    leech: { tone: 'bad', label: 'Leech' },
+    leech: { tone: 'bad', label: 'Stubborn' },
 } as const;
 
 export function ReviewPage() {
@@ -108,7 +108,7 @@ export function ReviewPage() {
             <EmptyState
                 icon={<PartyPopper className="h-5 w-5" />}
                 title="Nothing due right now"
-                description="Your schedule is clear. Try a practice test while you wait for more reviews."
+                description="Your schedule is clear. Practise new questions or take a mock test in the meantime."
                 action={
                     <div className="flex gap-2">
                         <Button onClick={() => navigate('/tests')}>Browse tests</Button>
@@ -123,8 +123,8 @@ export function ReviewPage() {
         return (
             <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}>
                 <Card className="mx-auto max-w-md overflow-hidden text-center">
-                    <div className="bg-gradient-to-br from-brand-600/20 to-transparent px-6 py-9">
-                        <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-500/15 text-brand-300">
+                    <div className="px-6 py-9">
+                        <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand/15 text-brand">
                             <Sparkles className="h-6 w-6" />
                         </div>
                         <h2 className="mt-4 text-xl font-bold tracking-tight">Session complete</h2>
@@ -147,7 +147,7 @@ export function ReviewPage() {
                                 Load more
                             </Button>
                             <Button className="flex-1" onClick={() => navigate('/')}>
-                                Dashboard
+                                Home
                             </Button>
                         </div>
                     </CardBody>
@@ -164,11 +164,11 @@ export function ReviewPage() {
         <div className="mx-auto max-w-2xl space-y-5">
             <header className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                    <div className="grid h-9 w-9 place-items-center rounded-xl bg-brand-500/12 text-brand-300">
+                    <div className="grid h-9 w-9 place-items-center rounded-xl bg-brand/12 text-brand">
                         <BrainCircuit className="h-4 w-4" />
                     </div>
                     <div>
-                        <p className="text-[15px] font-semibold">Review session</p>
+                        <p className="text-[15px] font-semibold">Revision session</p>
                         <p className="num text-[12px] text-ink-faint">
                             {index + 1} of {queue.length}
                         </p>
@@ -182,7 +182,7 @@ export function ReviewPage() {
 
             <Progress value={index / queue.length} />
 
-            <AnimatePresence mode="wait">
+            <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                     key={current.id}
                     initial={{ opacity: 0, y: 16 }}
@@ -217,26 +217,26 @@ export function ReviewPage() {
                                                 'group flex w-full items-start gap-3 rounded-xl border p-3.5 text-left transition-all',
                                                 isCorrect && 'border-good/45 bg-good/8',
                                                 isWrongPick && 'border-bad/45 bg-bad/8',
-                                                !feedback && selected === option.key && 'border-brand-500/60 bg-brand-500/10',
+                                                !feedback && selected === option.key && 'border-brand/60 bg-brand/10',
                                                 !feedback &&
                                                 selected !== option.key &&
-                                                'border-line-soft hover:border-brand-500/35 hover:bg-white/3',
+                                                'border-line hover:border-brand hover:bg-brand/5',
                                                 feedback && !isCorrect && !isWrongPick && 'border-line-soft opacity-55',
                                             )}
                                         >
                                             <span
                                                 className={cn(
                                                     'num grid h-6 w-6 shrink-0 place-items-center rounded-md text-[12px] font-bold',
-                                                    isCorrect && 'bg-good text-canvas',
-                                                    isWrongPick && 'bg-bad text-canvas',
-                                                    !feedback && 'bg-white/6 text-ink-muted group-hover:bg-white/10',
-                                                    feedback && !isCorrect && !isWrongPick && 'bg-white/6 text-ink-muted',
+                                                    isCorrect && 'bg-good text-white',
+                                                    isWrongPick && 'bg-bad text-white',
+                                                    !feedback && 'bg-ink/5 text-ink-muted group-hover:bg-brand/12 group-hover:text-brand-strong',
+                                                    feedback && !isCorrect && !isWrongPick && 'bg-ink/5 text-ink-muted',
                                                 )}
                                             >
                                                 {option.key}
                                             </span>
                                             <span className="min-w-0 flex-1 text-[14px] leading-relaxed">{option.text}</span>
-                                            <span className="mt-0.5 hidden text-[10px] text-ink-faint sm:block">
+                                            <span className="mt-0.5 hidden text-[12px] text-ink-faint sm:block">
                                                 {optionIndex + 1}
                                             </span>
                                         </button>
@@ -262,7 +262,7 @@ export function ReviewPage() {
                                             {feedback.isCorrect ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
                                             {feedback.isCorrect ? 'Correct' : `Answer is ${feedback.correctKey}`}
                                             {feedback.intervalLabel && (
-                                                <span className="ml-auto flex items-center gap-1 text-[12px] font-normal opacity-80">
+                                                <span className="ml-auto flex items-center gap-1 text-[12px] font-normal">
                                                     <Zap className="h-3 w-3" /> next in {feedback.intervalLabel}
                                                 </span>
                                             )}
@@ -285,7 +285,7 @@ export function ReviewPage() {
                 </motion.div>
             </AnimatePresence>
 
-            <p className="text-center text-[11px] text-ink-faint">
+            <p className="hidden text-center text-[12px] text-ink-faint lg:block">
                 Press 1-4 to answer, Space for the next question.
             </p>
         </div>

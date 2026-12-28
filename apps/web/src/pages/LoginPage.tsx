@@ -1,16 +1,14 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { BrainCircuit, LineChart, Sparkles, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/auth/AuthProvider';
+import { Logo } from '@/components/AppShell';
 import { Button, Input } from '@/components/ui';
 
-const HIGHLIGHTS = [
-    { icon: Upload, title: 'Any CSV becomes a test', body: 'Drop a file, map the columns, name your paper. Done in seconds.' },
-    { icon: BrainCircuit, title: 'It remembers for you', body: 'Every question comes back on the day you were about to forget it.' },
-    { icon: Sparkles, title: 'Smart filters', body: 'Build tests from labels, mistakes, bookmarks or leeches — live, every time.' },
-    { icon: LineChart, title: 'See the weak spots', body: 'Accuracy per subject, speed traps, and your real retention curve.' },
+const POINTS = [
+    { title: 'Practise', body: 'Work through MCQs and see the answer as you go.' },
+    { title: 'Remember', body: 'Each question comes back after a gap that grows as you get it right.' },
+    { title: 'Improve', body: 'See which topics you get wrong most and practise those.' },
 ];
 
 export function LoginPage() {
@@ -33,73 +31,33 @@ export function LoginPage() {
 
     return (
         <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-            <div className="relative hidden flex-col justify-between overflow-hidden border-r border-line-soft p-12 lg:flex">
-                <div className="flex items-center gap-3">
-                    <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-aqua text-lg font-black text-canvas">
-                        म
-                    </div>
-                    <span className="text-lg font-bold tracking-tight">Mantra</span>
-                </div>
+            <div className="hidden flex-col justify-between bg-navy p-12 text-white lg:flex">
+                <Logo className="text-lg text-white [&>span]:bg-white [&>span]:text-navy" />
 
-                <div className="max-w-lg">
-                    <motion.h1
-                        initial={{ opacity: 0, y: 16 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-                        className="text-[42px] font-extrabold leading-[1.08] tracking-tight"
-                    >
-                        Stop re-reading.
-                        <br />
-                        <span className="text-gradient">Start recalling.</span>
-                    </motion.h1>
-                    <motion.p
-                        initial={{ opacity: 0, y: 16 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.6, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-                        className="mt-4 text-[15px] leading-relaxed text-ink-muted"
-                    >
-                        Turn your own current-affairs notes into mock tests, then let the forgetting curve decide what
-                        you practise each morning.
-                    </motion.p>
-
-                    <div className="mt-10 grid gap-5 sm:grid-cols-2">
-                        {HIGHLIGHTS.map(({ icon: Icon, title, body }, i) => (
-                            <motion.div
-                                key={title}
-                                initial={{ opacity: 0, y: 14 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ duration: 0.5, delay: 0.15 + i * 0.07 }}
-                            >
-                                <div className="mb-2 grid h-9 w-9 place-items-center rounded-lg bg-brand-500/12 text-brand-300">
-                                    <Icon className="h-[18px] w-[18px]" />
-                                </div>
-                                <p className="text-[13px] font-semibold">{title}</p>
-                                <p className="mt-1 text-[13px] leading-relaxed text-ink-faint">{body}</p>
-                            </motion.div>
+                <div className="max-w-md">
+                    <h1 className="text-[40px] font-bold leading-[1.12] tracking-tight">
+                        Prepare for BPSC. Remember what you study.
+                    </h1>
+                    <dl className="mt-10 space-y-5">
+                        {POINTS.map(({ title, body }) => (
+                            <div key={title}>
+                                <dt className="font-semibold">{title}</dt>
+                                <dd className="mt-0.5 text-white/75">{body}</dd>
+                            </div>
                         ))}
-                    </div>
+                    </dl>
                 </div>
 
-                <p className="text-[12px] text-ink-faint">Built for BPSC, UPSC, SSC and every state PSC.</p>
+                <p className="text-[13px] text-white/75">For BPSC and other Bihar government recruitment exams.</p>
             </div>
 
             <div className="grid place-items-center px-6 py-16">
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5 }}
-                    className="plate w-full max-w-sm rounded-2xl p-8"
-                >
-                    <div className="mb-7 text-center lg:hidden">
-                        <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-aqua text-xl font-black text-canvas">
-                            म
-                        </div>
-                        <h1 className="text-xl font-bold tracking-tight">Mantra</h1>
-                    </div>
+                <div className="plate w-full max-w-sm rounded-2xl p-8">
+                    <Logo className="mb-7 lg:hidden" />
 
-                    <h2 className="text-xl font-semibold tracking-tight">Welcome back</h2>
+                    <h2 className="text-xl font-semibold tracking-tight text-navy">Sign in</h2>
                     <p className="mt-1.5 text-sm text-ink-muted">
-                        Sign in to pick up your streak where you left it.
+                        Your plan and progress are saved to your account.
                     </p>
 
                     {!devMode ? (
@@ -135,9 +93,9 @@ export function LoginPage() {
                     )}
 
                     <p className="mt-6 text-center text-[12px] leading-relaxed text-ink-faint">
-                        Your question banks stay private to your account.
+                        Your answers and progress are visible only to you.
                     </p>
-                </motion.div>
+                </div>
             </div>
         </div>
     );

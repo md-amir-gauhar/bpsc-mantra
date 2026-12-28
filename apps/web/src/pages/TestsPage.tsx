@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
 import {
     Clock,
     Filter,
@@ -52,9 +51,9 @@ export function TestsPage() {
         <div className="space-y-6">
             <header className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                    <h1 className="text-[26px] font-bold tracking-tight">Tests</h1>
+                    <h1 className="text-[26px] font-bold tracking-tight text-navy">Mock Tests</h1>
                     <p className="mt-1 text-sm text-ink-muted">
-                        Fixed papers from the catalog and private smart tests that rebuild themselves every attempt.
+                        Timed papers, and custom tests that draw a fresh set of questions each time.
                     </p>
                 </div>
                 <div className="flex gap-2">
@@ -62,7 +61,7 @@ export function TestsPage() {
                         <Upload className="h-4 w-4" /> Import
                     </Button>}
                     <Button onClick={() => setBuilderOpen(true)}>
-                        <Plus className="h-4 w-4" /> Smart test
+                        <Plus className="h-4 w-4" /> Custom test
                     </Button>
                 </div>
             </header>
@@ -75,89 +74,82 @@ export function TestsPage() {
                 </div>
             ) : data?.tests.length ? (
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    {data.tests.map((test, index) => (
-                        <motion.div
-                            key={test.id}
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: Math.min(index * 0.03, 0.3) }}
-                        >
-                            <Card className="group flex h-full flex-col p-4 transition-colors hover:border-brand-500/30">
-                                <div className="flex items-start justify-between gap-2">
-                                    <Badge tone={test.kind === 'smart' ? 'brand' : 'neutral'}>
-                                        {test.kind === 'smart' ? (
-                                            <>
-                                                <Sparkles className="h-3 w-3" /> Smart
-                                            </>
-                                        ) : (
-                                            <>
-                                                <Layers className="h-3 w-3" /> Fixed
-                                            </>
-                                        )}
-                                    </Badge>
-                                    {(!test.shared || isAdmin) && <button
-                                        type="button"
-                                        onClick={() => {
-                                            if (confirm(`Delete "${test.title}"? Your questions stay in the library.`)) {
-                                                remove.mutate(test.id);
-                                            }
-                                        }}
-                                        className="rounded-lg p-1.5 text-ink-faint opacity-0 transition-opacity hover:bg-bad/10 hover:text-bad group-hover:opacity-100"
-                                        aria-label="Delete test"
-                                    >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                    </button>}
-                                </div>
-
-                                <Link to={`/tests/${test.id}`} className="mt-3 flex-1">
-                                    <p className="line-clamp-2 text-[15px] font-semibold leading-snug">{test.title}</p>
-                                    {test.description && (
-                                        <p className="mt-1 line-clamp-2 text-[12px] text-ink-faint">{test.description}</p>
+                    {data.tests.map((test) => (
+                        <Card key={test.id} className="flex h-full flex-col p-4">
+                            <div className="flex items-start justify-between gap-2">
+                                <Badge tone={test.kind === 'smart' ? 'brand' : 'neutral'}>
+                                    {test.kind === 'smart' ? (
+                                        <>
+                                            <Sparkles className="h-3 w-3" /> Custom
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Layers className="h-3 w-3" /> Paper
+                                        </>
                                     )}
-                                </Link>
+                                </Badge>
+                                {(!test.shared || isAdmin) && <button
+                                    type="button"
+                                    onClick={() => {
+                                        if (confirm(`Delete "${test.title}"? Your questions stay in the library.`)) {
+                                            remove.mutate(test.id);
+                                        }
+                                    }}
+                                    className="-mr-1.5 -mt-1.5 grid h-9 w-9 place-items-center rounded-lg text-ink-faint transition-colors hover:bg-bad/10 hover:text-bad"
+                                    aria-label="Delete test"
+                                >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                </button>}
+                            </div>
 
-                                <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-ink-faint">
-                                    <span className="num">{test.questionCount} questions</span>
-                                    {test.config.durationMinutes && (
-                                        <span className="num flex items-center gap-1">
-                                            <Clock className="h-3 w-3" /> {test.config.durationMinutes}m
-                                        </span>
-                                    )}
-                                    {test.bestPercentage !== null && (
-                                        <span
-                                            className={cn(
-                                                'num flex items-center gap-1',
-                                                test.bestPercentage >= 75 ? 'text-good' : 'text-warn',
-                                            )}
-                                        >
-                                            <Trophy className="h-3 w-3" /> {Math.round(test.bestPercentage)}%
-                                        </span>
-                                    )}
-                                </div>
+                            <Link to={`/tests/${test.id}`} className="mt-3 flex-1">
+                                <p className="line-clamp-2 text-[15px] font-semibold leading-snug">{test.title}</p>
+                                {test.description && (
+                                    <p className="mt-1 line-clamp-2 text-[12px] text-ink-faint">{test.description}</p>
+                                )}
+                            </Link>
 
-                                <div className="mt-3 flex items-center justify-between border-t border-line-soft pt-3">
-                                    <span className="text-[11px] text-ink-faint">
-                                        {test.lastAttemptedAt ? relativeDay(test.lastAttemptedAt) : 'Never attempted'}
+                            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-ink-faint">
+                                <span className="num">{test.questionCount} questions</span>
+                                {test.config.durationMinutes && (
+                                    <span className="num flex items-center gap-1">
+                                        <Clock className="h-3 w-3" /> {test.config.durationMinutes}m
                                     </span>
-                                    <Button size="sm" variant="secondary" onClick={() => navigate(`/tests/${test.id}`)}>
-                                        Open
-                                    </Button>
-                                </div>
-                            </Card>
-                        </motion.div>
+                                )}
+                                {test.bestPercentage !== null && (
+                                    <span
+                                        className={cn(
+                                            'num flex items-center gap-1',
+                                            test.bestPercentage >= 75 ? 'text-good' : 'text-warn',
+                                        )}
+                                    >
+                                        <Trophy className="h-3 w-3" /> {Math.round(test.bestPercentage)}%
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="mt-3 flex items-center justify-between border-t border-line-soft pt-3">
+                                <span className="text-[12px] text-ink-faint">
+                                    {test.lastAttemptedAt ? relativeDay(test.lastAttemptedAt) : 'Never attempted'}
+                                </span>
+                                <Button size="sm" variant="secondary" onClick={() => navigate(`/tests/${test.id}`)}>
+                                    Open
+                                </Button>
+                            </div>
+                        </Card>
                     ))}
                 </div>
             ) : (
                 <EmptyState
                     icon={<Sparkles className="h-5 w-5" />}
                     title="No tests yet"
-                    description="Published papers appear here. You can also build a private smart test from matching questions."
+                    description="Papers appear here as they are added. You can also build a custom test."
                     action={
                         <div className="flex gap-2">
                             {isAdmin && <Button variant="secondary" onClick={() => navigate('/import')}>
                                 Import CSV
                             </Button>}
-                            <Button onClick={() => setBuilderOpen(true)}>Build smart test</Button>
+                            <Button onClick={() => setBuilderOpen(true)}>Build a custom test</Button>
                         </div>
                     }
                 />
@@ -186,7 +178,7 @@ function SmartTestBuilder({ open, onClose }: { open: boolean; onClose: () => voi
     const create = useMutation({
         mutationFn: () =>
             api.tests.create({
-                title: title.trim() || 'Untitled smart test',
+                title: title.trim() || 'Custom test',
                 kind: 'smart',
                 filter,
                 config: {
@@ -210,8 +202,8 @@ function SmartTestBuilder({ open, onClose }: { open: boolean; onClose: () => voi
         <Modal
             open={open}
             onClose={onClose}
-            title="Build a smart test"
-            description="Saved as a filter, not a fixed list — every attempt pulls a fresh set."
+            title="Build a custom test"
+            description="Choose what to include. Every attempt draws a fresh set."
             size="lg"
         >
             <div className="space-y-5">
@@ -220,7 +212,7 @@ function SmartTestBuilder({ open, onClose }: { open: boolean; onClose: () => voi
                     <Input
                         value={title}
                         onChange={(event) => setTitle(event.target.value)}
-                        placeholder="Polity — weak areas"
+                        placeholder="Polity weak areas"
                         autoFocus
                     />
                 </div>

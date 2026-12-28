@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
 import { AlertTriangle, BookOpen, Plus, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { MAGAZINE_BOX_DAYS, MONTH_NAMES } from '@mantra/shared';
@@ -36,22 +35,22 @@ export function MagazinesPage() {
         onSuccess: () => {
             void queryClient.invalidateQueries({ queryKey: ['magazines'] });
             void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-            toast.success('Magazine deleted');
+            toast.success('Month deleted');
         },
         onError: (error) => toast.error(error instanceof Error ? error.message : 'Could not delete'),
     });
 
     const startDrill = (magazine: MagazineSummary, status: 'all' | 'wrong') => {
         if (status === 'wrong' && magazine.wrongCount === 0) {
-            toast.error('No missed questions in this magazine yet');
+            toast.error('No missed questions in this month yet');
             return;
         }
         if (magazine.questionCount === 0) {
-            toast.error('Import questions into this magazine first');
+            toast.error('Import questions into this month first');
             return;
         }
         quickTest.mutate({
-            title: `${magazine.title} · ${status === 'wrong' ? 'Wrongs' : 'Full'}`,
+            title: `${magazine.title} · ${status === 'wrong' ? 'Missed' : 'Full'}`,
             filter: {
                 magazineIds: [magazine.id],
                 status,
@@ -64,9 +63,9 @@ export function MagazinesPage() {
         <div className="space-y-6">
             <header className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                    <h1 className="text-[26px] font-bold tracking-tight">Magazines</h1>
+                    <h1 className="text-[26px] font-bold tracking-tight text-navy">Current affairs by month</h1>
                     <p className="mt-1 text-sm text-ink-muted">
-                        Month folders for current affairs. Full and Wrongs drills bump the magazine schedule.
+                        Practise a whole month, or only the questions you missed. Each month comes back on its own schedule.
                     </p>
                 </div>
                 {isAdmin && <div className="flex gap-2">
@@ -74,7 +73,7 @@ export function MagazinesPage() {
                         <Upload className="h-4 w-4" /> Import
                     </Button>
                     <Button onClick={() => setCreateOpen(true)}>
-                        <Plus className="h-4 w-4" /> New magazine
+                        <Plus className="h-4 w-4" /> New month
                     </Button>
                 </div>}
             </header>
@@ -87,97 +86,90 @@ export function MagazinesPage() {
                 </div>
             ) : data?.magazines.length ? (
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    {data.magazines.map((magazine, index) => (
-                        <motion.div
-                            key={magazine.id}
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: Math.min(index * 0.03, 0.3) }}
-                        >
-                            <Card className="group flex h-full flex-col p-4 transition-colors hover:border-brand-500/30">
-                                <div className="flex items-start justify-between gap-2">
-                                    <Badge tone={magazine.due ? 'warn' : 'neutral'}>
-                                        {magazine.due ? 'Due' : `Box ${magazine.box + 1}`}
-                                    </Badge>
-                                    {(!magazine.shared || isAdmin) && <button
-                                        type="button"
-                                        onClick={() => {
-                                            if (
-                                                confirm(
-                                                    `Delete "${magazine.title}"? Questions stay in the library, unlinked from this month.`,
-                                                )
-                                            ) {
-                                                remove.mutate(magazine.id);
-                                            }
-                                        }}
-                                        className="rounded-lg p-1.5 text-ink-faint opacity-0 transition-opacity hover:bg-bad/10 hover:text-bad group-hover:opacity-100"
-                                        aria-label="Delete magazine"
+                    {data.magazines.map((magazine) => (
+                        <Card key={magazine.id} className="flex h-full flex-col p-4">
+                            <div className="flex items-start justify-between gap-2">
+                                <Badge tone={magazine.due ? 'warn' : 'neutral'}>
+                                    {magazine.due ? 'Due' : 'On schedule'}
+                                </Badge>
+                                {(!magazine.shared || isAdmin) && <button
+                                    type="button"
+                                    onClick={() => {
+                                        if (
+                                            confirm(
+                                                `Delete "${magazine.title}"? Questions stay in the library, unlinked from this month.`,
+                                            )
+                                        ) {
+                                            remove.mutate(magazine.id);
+                                        }
+                                    }}
+                                    className="-mr-1.5 -mt-1.5 grid h-9 w-9 place-items-center rounded-lg text-ink-faint transition-colors hover:bg-bad/10 hover:text-bad"
+                                    aria-label="Delete magazine"
+                                >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                </button>}
+                            </div>
+
+                            <div className="mt-3 flex-1">
+                                <p className="line-clamp-2 text-[15px] font-semibold leading-snug">{magazine.title}</p>
+                                <p className="mt-1 text-[12px] text-ink-faint">
+                                    {MONTH_NAMES[magazine.month - 1]} {magazine.year}
+                                </p>
+                            </div>
+
+                            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-ink-faint">
+                                <span className="num">{magazine.questionCount} questions</span>
+                                {magazine.wrongCount > 0 && (
+                                    <span className="num flex items-center gap-1 text-warn">
+                                        <AlertTriangle className="h-3 w-3" /> {magazine.wrongCount} missed
+                                    </span>
+                                )}
+                                <span className="num">
+                                    every {MAGAZINE_BOX_DAYS[Math.min(magazine.box, MAGAZINE_BOX_DAYS.length - 1)]} days
+                                </span>
+                            </div>
+
+                            <div className="mt-3 flex items-center justify-between gap-2 border-t border-line-soft pt-3">
+                                <span className="text-[12px] text-ink-faint">
+                                    {magazine.due
+                                        ? 'Due now'
+                                        : magazine.nextDueAt
+                                            ? `Next ${relativeDay(magazine.nextDueAt)}`
+                                            : 'Never reviewed'}
+                                </span>
+                                <div className="flex gap-1.5">
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={magazine.wrongCount === 0 || quickTest.isPending}
+                                        onClick={() => startDrill(magazine, 'wrong')}
                                     >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                    </button>}
+                                        Missed
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        disabled={magazine.questionCount === 0 || quickTest.isPending}
+                                        onClick={() => startDrill(magazine, 'all')}
+                                    >
+                                        Full
+                                    </Button>
                                 </div>
-
-                                <div className="mt-3 flex-1">
-                                    <p className="line-clamp-2 text-[15px] font-semibold leading-snug">{magazine.title}</p>
-                                    <p className="mt-1 text-[12px] text-ink-faint">
-                                        {MONTH_NAMES[magazine.month - 1]} {magazine.year}
-                                    </p>
-                                </div>
-
-                                <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-ink-faint">
-                                    <span className="num">{magazine.questionCount} questions</span>
-                                    {magazine.wrongCount > 0 && (
-                                        <span className="num flex items-center gap-1 text-warn">
-                                            <AlertTriangle className="h-3 w-3" /> {magazine.wrongCount} missed
-                                        </span>
-                                    )}
-                                    <span className="num">
-                                        {MAGAZINE_BOX_DAYS[Math.min(magazine.box, MAGAZINE_BOX_DAYS.length - 1)]}d box
-                                    </span>
-                                </div>
-
-                                <div className="mt-3 flex items-center justify-between gap-2 border-t border-line-soft pt-3">
-                                    <span className="text-[11px] text-ink-faint">
-                                        {magazine.due
-                                            ? 'Due now'
-                                            : magazine.nextDueAt
-                                                ? `Next ${relativeDay(magazine.nextDueAt)}`
-                                                : 'Never reviewed'}
-                                    </span>
-                                    <div className="flex gap-1.5">
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            disabled={magazine.wrongCount === 0 || quickTest.isPending}
-                                            onClick={() => startDrill(magazine, 'wrong')}
-                                        >
-                                            Wrongs
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            variant="secondary"
-                                            disabled={magazine.questionCount === 0 || quickTest.isPending}
-                                            onClick={() => startDrill(magazine, 'all')}
-                                        >
-                                            Full
-                                        </Button>
-                                    </div>
-                                </div>
-                            </Card>
-                        </motion.div>
+                            </div>
+                        </Card>
                     ))}
                 </div>
             ) : (
                 <EmptyState
                     icon={<BookOpen className="h-5 w-5" />}
-                    title="No magazines yet"
-                    description={isAdmin ? 'Create a month folder, then import a CSV into it.' : 'Shared magazines appear here when an admin adds them.'}
+                    title="No months yet"
+                    description={isAdmin ? 'Create a month folder, then import a CSV into it.' : 'Months appear here as they are added.'}
                     action={
                         isAdmin && <div className="flex gap-2">
                             <Button variant="secondary" onClick={() => navigate('/import')}>
                                 Import CSV
                             </Button>
-                            <Button onClick={() => setCreateOpen(true)}>New magazine</Button>
+                            <Button onClick={() => setCreateOpen(true)}>New month</Button>
                         </div>
                     }
                 />
@@ -207,16 +199,16 @@ function CreateMagazineModal({ open, onClose }: { open: boolean; onClose: () => 
             void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
             setTitle('');
             onClose();
-            toast.success('Magazine created');
+            toast.success('Month created');
         },
-        onError: (error) => toast.error(error instanceof Error ? error.message : 'Could not create magazine'),
+        onError: (error) => toast.error(error instanceof Error ? error.message : 'Could not create month'),
     });
 
     return (
         <Modal
             open={open}
             onClose={onClose}
-            title="New magazine"
+            title="New month"
             description="A month folder. Attach questions on import — no PDF required."
         >
             <div className="space-y-4">
