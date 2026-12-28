@@ -133,5 +133,22 @@ assert.equal((await summary(other)).practised, 0);
 // Older installed apps answer without a rating and still work.
 await call(learner, 'POST', '/reviews/grade', 200, { questionId: id('No labels'), selectedKey: 'A', timeSpentMs: 5000, guessed: false });
 
-console.log('Revision queue, summary and ratings passed.');
+// Home: the target exam is one of a known list, and only a submitted timed test counts as a mock.
+interface Home { user: { targetExam: string | null; createdAt: string; reviewDailyCap: number }; lastTimedTestAt: string | null }
+const home = () => call<Home>(learner, 'GET', '/stats/dashboard');
+assert.deepEqual([(await home()).user.targetExam, (await home()).lastTimedTestAt], [null, null]);
+await call(learner, 'PATCH', '/me', 400, { targetExam: 'upsc' });
+await call(learner, 'PATCH', '/me', 200, { targetExam: 'bpsc_cce', examDate: null, dailyGoal: 20 });
+assert.equal((await home()).user.targetExam, 'bpsc_cce');
+assert.equal((await call<{ user: { targetExam: string } }>(learner, 'GET', '/me')).user.targetExam, 'bpsc_cce');
+
+const { test: timed } = await call<{ test: { id: string } }>(learner, 'POST', '/tests', 201, { title: 'Timed', kind: 'smart', filter: { limit: 2 } });
+for (const mode of ['practice', 'exam']) {
+    const { attempt } = await call<{ attempt: { id: string } }>(learner, 'POST', '/attempts', 201, { testId: timed.id, mode });
+    assert.equal((await home()).lastTimedTestAt, null, 'an unfinished test does not count');
+    await call(learner, 'POST', `/attempts/${attempt.id}/submit`, 200, { answers: [], durationMs: 0 });
+    assert.equal((await home()).lastTimedTestAt !== null, mode === 'exam');
+}
+
+console.log('Revision, ratings and Home data passed.');
 process.exit(0);

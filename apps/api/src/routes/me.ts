@@ -21,6 +21,7 @@ export const meRoute = router()
                 timezone: user.timezone,
                 dailyGoal: user.dailyGoal,
                 reviewDailyCap: user.reviewDailyCap,
+                targetExam: user.targetExam,
                 examDate: user.examDate,
                 streakCount: user.streakCount,
                 longestStreak: user.longestStreak,

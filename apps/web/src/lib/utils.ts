@@ -42,3 +42,8 @@ export function initials(name: string | null | undefined): string {
 export function plural(count: number, noun: string): string {
     return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
+
+/** About how long a number of revision questions takes, at the learner's own pace. */
+export function revisionMinutes({ msPerQuestion }: { msPerQuestion: number }, questions: number): number {
+    return Math.max(1, Math.round((msPerQuestion * questions) / 60_000));
+}

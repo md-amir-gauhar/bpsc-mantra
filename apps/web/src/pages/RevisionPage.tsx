@@ -7,7 +7,7 @@ import { WEAK_TOPIC } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { RevisionSummary, RevisionTopic } from '@/lib/types';
 import { useQuickTest } from '@/lib/useQuickTest';
-import { pct, plural } from '@/lib/utils';
+import { pct, plural, revisionMinutes } from '@/lib/utils';
 import { DueMonths } from '@/components/DueMonths';
 import { RevisionTrack } from '@/components/RevisionTrack';
 import { Badge, Button, Card, EmptyState, Progress, Segmented, Skeleton } from '@/components/ui';
@@ -38,7 +38,7 @@ export function RevisionPage() {
                     <h1 className="text-[26px] font-bold tracking-tight text-navy">Smart Revision</h1>
                     <p className="mt-1 text-ink-muted">
                         {data.due > 0
-                            ? `${data.due} due now, about ${plural(minutes(data, data.due), 'minute')}${data.overdue > 0 ? `. ${data.overdue} overdue.` : ''}`
+                            ? `${data.due} due now, about ${plural(revisionMinutes(data, data.due), 'minute')}${data.overdue > 0 ? `. ${data.overdue} overdue.` : ''}`
                             : 'Questions you have practised come back here when it is time to see them again.'}
                     </p>
                 </div>
@@ -113,7 +113,7 @@ function Due({ data, next }: { data: RevisionSummary; next?: UpcomingDay }) {
                         <h2 className="text-[15px] font-semibold text-navy">Short on time?</h2>
                         <p className="mt-0.5 text-[13px] text-ink-muted">
                             Start with the {plural(data.priority, 'question')} you missed or guessed last time, or keep missing.
-                            About {plural(minutes(data, data.priority), 'minute')}.
+                            About {plural(revisionMinutes(data, data.priority), 'minute')}.
                         </p>
                     </div>
                     <Button variant="secondary" onClick={() => navigate('/review/session?priority=1')}>
@@ -240,10 +240,6 @@ function upcomingDays(forecast: { day: string; count: number }[], due: number): 
         const label = away <= 0 ? 'Later today' : away === 1 ? 'Tomorrow' : format(date, 'EEE d MMM');
         return [{ label, count: left }];
     });
-}
-
-function minutes(data: RevisionSummary, questions: number): number {
-    return Math.max(1, Math.round((data.msPerQuestion * questions) / 60_000));
 }
 
 function RevisionSkeleton(): ReactNode {

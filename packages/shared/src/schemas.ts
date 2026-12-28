@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
     ATTEMPT_MODES,
     CONFIDENCES,
+    EXAM_IDS,
     DIFFICULTIES,
     LIMITS,
     OPTION_KEYS,
@@ -206,6 +207,7 @@ export const profileUpdateSchema = z.object({
     displayName: z.string().trim().min(1).max(80).optional(),
     timezone: z.string().trim().max(64).refine(isValidTimezone, 'Unknown timezone').optional(),
     dailyGoal: z.number().int().min(5).max(500).optional(),
+    targetExam: z.enum(EXAM_IDS).optional(),
     examDate: z.string().date().nullable().optional(),
     reviewDailyCap: z.number().int().min(10).max(1000).optional(),
     remindersEnabled: z.boolean().optional(),

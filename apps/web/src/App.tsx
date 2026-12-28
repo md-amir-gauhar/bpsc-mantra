@@ -15,6 +15,7 @@ import { RevisionSessionPage } from '@/pages/RevisionSessionPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { TestDetailPage } from '@/pages/TestDetailPage';
 import { TestsPage } from '@/pages/TestsPage';
+import { WelcomePage } from '@/pages/WelcomePage';
 import { useMe } from '@/lib/useMe';
 import { EmptyState, Skeleton } from '@/components/ui';
 
@@ -50,6 +51,15 @@ export function App() {
     return (
         <Routes>
             <Route path="/login" element={<LoginPage />} />
+
+            <Route
+                path="/welcome"
+                element={
+                    <Protected>
+                        <WelcomePage />
+                    </Protected>
+                }
+            />
 
             {/* The exam player runs full-bleed — no sidebar, no distractions. */}
             <Route

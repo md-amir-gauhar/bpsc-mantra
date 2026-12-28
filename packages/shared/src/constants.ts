@@ -22,6 +22,17 @@ export type ReviewCardState = (typeof REVIEW_STATES)[number];
 export const REVIEW_GRADES = ['again', 'hard', 'good', 'easy'] as const;
 export type ReviewGrade = (typeof REVIEW_GRADES)[number];
 
+/** Exams a learner can prepare for. `short` is how Home refers to it. */
+export const EXAMS = {
+    bpsc_cce: { name: 'BPSC Combined Competitive Exam (CCE)', short: 'BPSC CCE' },
+    bpsc_tre: { name: 'BPSC Teacher Recruitment Exam (TRE)', short: 'BPSC TRE' },
+    bssc: { name: 'BSSC Graduate or Inter Level', short: 'Your BSSC exam' },
+    bihar_police: { name: 'Bihar Police', short: 'Your Bihar Police exam' },
+    other: { name: 'Another exam, or not sure yet', short: 'Your exam' },
+} as const;
+export type ExamId = keyof typeof EXAMS;
+export const EXAM_IDS = Object.keys(EXAMS) as [ExamId, ...ExamId[]];
+
 /** How sure the learner was of a right answer. */
 export const CONFIDENCES = ['guessed', 'unsure', 'sure'] as const;
 export type Confidence = (typeof CONFIDENCES)[number];

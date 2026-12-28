@@ -51,6 +51,8 @@ export const users = pgTable(
         timezone: text('timezone').notNull().default('Asia/Kolkata'),
         dailyGoal: integer('daily_goal').notNull().default(30),
         reviewDailyCap: integer('review_daily_cap').notNull().default(200),
+        /** One of `EXAMS` in the shared package; null until the learner picks one. */
+        targetExam: text('target_exam'),
         examDate: date('exam_date'),
         streakCount: integer('streak_count').notNull().default(0),
         longestStreak: integer('longest_streak').notNull().default(0),

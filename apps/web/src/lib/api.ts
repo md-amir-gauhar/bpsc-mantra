@@ -90,6 +90,7 @@ export const api = {
                     | 'timezone'
                     | 'dailyGoal'
                     | 'examDate'
+                    | 'targetExam'
                     | 'reviewDailyCap'
                     | 'remindersEnabled'
                     | 'reminderHour'

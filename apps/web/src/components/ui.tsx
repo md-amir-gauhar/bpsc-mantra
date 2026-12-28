@@ -7,6 +7,7 @@ import {
     type ButtonHTMLAttributes,
     type HTMLAttributes,
     type InputHTMLAttributes,
+    type LabelHTMLAttributes,
     type ReactNode,
     type SelectHTMLAttributes,
     type TextareaHTMLAttributes,
@@ -163,7 +164,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
     },
 );
 
-export function Label({ className, ...props }: HTMLAttributes<HTMLLabelElement>) {
+export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElement>) {
     return (
         <label
             className={cn('mb-1.5 block text-[13px] font-medium text-ink-muted', className)}

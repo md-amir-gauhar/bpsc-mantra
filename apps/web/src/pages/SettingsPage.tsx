@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LogOut, Plus, Tags, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { EXAM_IDS, EXAMS, type ExamId } from '@mantra/shared';
 import { useAuth } from '@/auth/AuthProvider';
 import { api } from '@/lib/api';
 import { NotificationSettings } from '@/components/NotificationSettings';
 import { useMe } from '@/lib/useMe';
-import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Input, Label, Skeleton } from '@/components/ui';
+import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Input, Label, Select, Skeleton } from '@/components/ui';
 
 export function SettingsPage() {
     const { signOut } = useAuth();
@@ -18,6 +19,7 @@ export function SettingsPage() {
     const [displayName, setDisplayName] = useState('');
     const [dailyGoal, setDailyGoal] = useState(30);
     const [reviewDailyCap, setReviewDailyCap] = useState(200);
+    const [targetExam, setTargetExam] = useState<ExamId | ''>('');
     const [examDate, setExamDate] = useState('');
     const [newGroup, setNewGroup] = useState('');
 
@@ -27,6 +29,7 @@ export function SettingsPage() {
         setDisplayName(user.displayName ?? '');
         setDailyGoal(user.dailyGoal);
         setReviewDailyCap(user.reviewDailyCap);
+        setTargetExam(user.targetExam ?? '');
         setExamDate(user.examDate ?? '');
     }, [me.data]);
 
@@ -36,6 +39,7 @@ export function SettingsPage() {
                 displayName: displayName.trim() || undefined,
                 dailyGoal,
                 reviewDailyCap,
+                targetExam: targetExam || undefined,
                 examDate: examDate || null,
             }),
         onSuccess: () => {
@@ -85,7 +89,7 @@ export function SettingsPage() {
 
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div>
-                            <Label>Daily goal (questions)</Label>
+                            <Label>Daily target (questions)</Label>
                             <Input
                                 type="number"
                                 min={5}
@@ -107,8 +111,29 @@ export function SettingsPage() {
                     </div>
 
                     <div>
-                        <Label>Exam date</Label>
-                        <Input type="date" value={examDate} onChange={(event) => setExamDate(event.target.value)} />
+                        <Label htmlFor="target-exam">Exam</Label>
+                        <Select
+                            id="target-exam"
+                            value={targetExam}
+                            onChange={(event) => setTargetExam(event.target.value as ExamId)}
+                        >
+                            {!targetExam && <option value="">Choose an exam</option>}
+                            {EXAM_IDS.map((id) => (
+                                <option key={id} value={id}>
+                                    {EXAMS[id].name}
+                                </option>
+                            ))}
+                        </Select>
+                    </div>
+
+                    <div>
+                        <Label htmlFor="exam-date">Exam date</Label>
+                        <Input
+                            id="exam-date"
+                            type="date"
+                            value={examDate}
+                            onChange={(event) => setExamDate(event.target.value)}
+                        />
                         <p className="mt-1.5 text-[12px] text-ink-faint">
                             With a date set, new revision dates fall before your exam.
                         </p>

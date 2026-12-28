@@ -2,6 +2,7 @@ import type {
     AttemptMode,
     Confidence,
     Difficulty,
+    ExamId,
     OptionKey,
     QuestionStatus,
     SmartFilter,
@@ -19,6 +20,7 @@ export interface Me {
     timezone: string;
     dailyGoal: number;
     reviewDailyCap: number;
+    targetExam: ExamId | null;
     examDate: string | null;
     streakCount: number;
     longestStreak: number;
@@ -187,7 +189,10 @@ export interface Dashboard {
         streak: number;
         longestStreak: number;
         dailyGoal: number;
+        reviewDailyCap: number;
+        targetExam: ExamId | null;
         examDate: string | null;
+        createdAt: string;
         timezone: string;
     };
     bank: { totalQuestions: number; attempted: number; mastered: number };
@@ -216,6 +221,7 @@ export interface Dashboard {
     }[];
     trend: { day: string; percentage: number; attempts: number }[];
     resumable: { id: string; testTitle: string; startedAt: string; questionCount: number } | null;
+    lastTimedTestAt: string | null;
     magazines: MagazineSummary[];
 }
 

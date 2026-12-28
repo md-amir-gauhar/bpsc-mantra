@@ -35,6 +35,7 @@ export const statsRoute = router()
             trend,
             [inProgress],
             magazineRows,
+            [lastTimed],
         ] = await Promise.all([
             db
                 .select({
@@ -160,6 +161,13 @@ export const statsRoute = router()
                     desc(magazines.month),
                 )
                 .limit(24),
+
+            db
+                .select({ submittedAt: attempts.submittedAt })
+                .from(attempts)
+                .where(and(eq(attempts.ownerId, ownerId), eq(attempts.state, 'submitted'), eq(attempts.mode, 'exam')))
+                .orderBy(desc(attempts.submittedAt))
+                .limit(1),
         ]);
 
         const bankTotals = bank ?? { totalQuestions: 0, attempted: 0, mastered: 0 };
@@ -172,7 +180,10 @@ export const statsRoute = router()
                 streak: user.streakCount,
                 longestStreak: user.longestStreak,
                 dailyGoal: user.dailyGoal,
+                reviewDailyCap: user.reviewDailyCap,
+                targetExam: user.targetExam,
                 examDate: user.examDate,
+                createdAt: user.createdAt,
                 timezone: user.timezone,
             },
             bank: bankTotals,
@@ -192,6 +203,7 @@ export const statsRoute = router()
             labelMastery,
             trend,
             resumable: inProgress ?? null,
+            lastTimedTestAt: lastTimed?.submittedAt ?? null,
             magazines: magazineRows.map((row) => ({
                 ...row,
                 box: row.box ?? 0,
