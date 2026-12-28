@@ -35,27 +35,35 @@ const buttonSizes = {
     icon: 'h-10 w-10 rounded-lg justify-center',
 } as const;
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+interface ButtonLook {
     variant?: keyof typeof buttonVariants;
     size?: keyof typeof buttonSizes;
+}
+
+/** For links that should look like buttons. */
+export function buttonClass({ variant = 'primary', size = 'md' }: ButtonLook, className?: string) {
+    return cn(
+        'inline-flex items-center justify-center font-semibold transition-colors duration-150',
+        'disabled:pointer-events-none disabled:opacity-45',
+        buttonVariants[variant],
+        buttonSizes[size],
+        className,
+    );
+}
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, ButtonLook {
     loading?: boolean;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-    { className, variant = 'primary', size = 'md', loading, disabled, children, ...props },
+    { className, variant, size, loading, disabled, children, ...props },
     ref,
 ) {
     return (
         <button
             ref={ref}
             disabled={disabled || loading}
-            className={cn(
-                'inline-flex items-center justify-center font-semibold transition-colors duration-150',
-                'disabled:pointer-events-none disabled:opacity-45',
-                buttonVariants[variant],
-                buttonSizes[size],
-                className,
-            )}
+            className={buttonClass({ variant, size }, className)}
             {...props}
         >
             {loading && (
@@ -222,6 +230,7 @@ export function Segmented<T extends string>({
                 <button
                     key={option.value}
                     type="button"
+                    aria-pressed={value === option.value}
                     onClick={() => onChange(option.value)}
                     className={cn(
                         'relative rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors',

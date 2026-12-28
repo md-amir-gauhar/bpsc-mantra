@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '@/auth/AuthProvider';
 import { Logo } from '@/components/AppShell';
@@ -32,7 +32,9 @@ export function LoginPage() {
     return (
         <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
             <div className="hidden flex-col justify-between bg-navy p-12 text-white lg:flex">
-                <Logo className="text-lg text-white [&>span]:bg-white [&>span]:text-navy" />
+                <Link to="/" className="self-start">
+                    <Logo className="text-lg text-white [&>span]:bg-white [&>span]:text-navy" />
+                </Link>
 
                 <div className="max-w-md">
                     <h1 className="text-[40px] font-bold leading-[1.12] tracking-tight">
@@ -53,11 +55,13 @@ export function LoginPage() {
 
             <div className="grid place-items-center px-6 py-16">
                 <div className="plate w-full max-w-sm rounded-2xl p-8">
-                    <Logo className="mb-7 lg:hidden" />
+                    <Link to="/" className="mb-7 inline-block lg:hidden">
+                        <Logo />
+                    </Link>
 
                     <h2 className="text-xl font-semibold tracking-tight text-navy">Sign in</h2>
                     <p className="mt-1.5 text-sm text-ink-muted">
-                        Your plan and progress are saved to your account.
+                        New here? This also creates your account, where your plan and progress are saved.
                     </p>
 
                     {!devMode ? (

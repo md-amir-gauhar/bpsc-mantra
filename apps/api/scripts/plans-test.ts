@@ -60,6 +60,11 @@ const PRO_ONLY = async (status: number) => {
     await call(learner, 'GET', '/reviews/retention', status);
 };
 
+// The landing page asks before anyone signs in. Nothing else is open.
+const visitor = (path: string) => app.request(`/api${path}`);
+assert.deepEqual(await (await visitor('/plans')).json(), { earlyAccess: true });
+assert.equal((await visitor('/me')).status, 401);
+
 // Switch off: a free account has everything.
 assert.equal((await me(learner)).limits, null);
 const open = await start(learner);
@@ -68,6 +73,7 @@ await PRO_ONLY(200);
 
 // Switch on. An opened set costs nothing until it is answered.
 env.PLAN_LIMITS = true;
+assert.deepEqual(await (await visitor('/plans')).json(), { earlyAccess: false });
 assert.deepEqual((await me(learner)).limits, FREE_LIMITS);
 assert.equal((await me(admin)).limits, null, 'admins need to see everything');
 await PRO_ONLY(402);
@@ -77,7 +83,8 @@ assert.deepEqual([month.questions.length, month.shortened], [PRACTICE, true], 'a
 await submit(learner, month, PRACTICE - 1);
 assert.equal((await db.select().from(magazineSrs)).length, 0, 'part of a month is not the month');
 
-const last = await start(learner);
+// Untried, so that exactly PRACTICE different questions are due for revision below.
+const last = await start(learner, 201, { filter: { limit: 50, status: 'unattempted' } });
 assert.equal(last.questions.length, 1);
 await submit(learner, last);
 await start(learner, 402);

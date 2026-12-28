@@ -42,6 +42,8 @@ const api = app
         c.header('Cache-Control', 'no-store');
         await next();
     })
+    // Before sign-in: the landing page must not describe limits that are switched off.
+    .get('/plans', (c) => c.json({ earlyAccess: !env.PLAN_LIMITS }))
     .use('*', requireAuth)
     .route('/admin', adminRoute)
     .route('/me', meRoute)

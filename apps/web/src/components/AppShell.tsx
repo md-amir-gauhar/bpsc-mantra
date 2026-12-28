@@ -17,6 +17,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useMe } from '@/lib/useMe';
+import { InstallBanner } from '@/components/PwaBanners';
 import { Button } from '@/components/ui';
 
 interface NavItem {
@@ -100,6 +101,7 @@ export function AppShell() {
                 </main>
             </div>
 
+            <InstallBanner />
             <TabBar dueNow={dueNow} more={more} />
         </div>
     );

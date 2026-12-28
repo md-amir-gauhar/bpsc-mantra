@@ -79,6 +79,8 @@ const del = <T>(path: string) => request<T>(path, { method: 'DELETE' });
 export const api = {
     health: () => get<{ ok: boolean; devAuthBypass: boolean }>('/health'),
 
+    /** Public: whether limits are off for everybody. */
+    plans: () => get<{ earlyAccess: boolean }>('/api/plans'),
     admin: {
         list: () => get<{ admins: { email: string }[] }>('/api/admin'),
         update: (email: string, isAdmin: boolean) => patch<{ ok: true }>('/api/admin', { email, isAdmin }),

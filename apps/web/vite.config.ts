@@ -58,10 +58,9 @@ export default defineConfig({
     build: {
         rollupOptions: {
             output: {
-                // Firebase and Recharts are big and rarely change — keep them cacheable.
+                // Firebase is big and rarely changes — keep it cacheable.
                 manualChunks: {
                     firebase: ['firebase/app', 'firebase/auth'],
-                    charts: ['recharts'],
                     vendor: ['react', 'react-dom', 'react-router-dom', '@tanstack/react-query'],
                 },
             },

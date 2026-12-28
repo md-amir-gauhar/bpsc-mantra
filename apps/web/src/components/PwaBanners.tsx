@@ -4,15 +4,10 @@ import { useState } from 'react';
 import { isStandalone, useOnline, usePwa } from '@/lib/pwa';
 import { Button } from '@/components/ui';
 
-/** Offline state, update prompts and the install nudge — all edge-anchored. */
+/** Offline state and update prompts, on every screen. */
 export function PwaBanners() {
     const online = useOnline();
-    const { needsRefresh, installable, install, refresh } = usePwa();
-    const [installDismissed, setInstallDismissed] = useState(
-        () => sessionStorage.getItem('mantra.installDismissed') === '1',
-    );
-
-    const showInstall = installable && !installDismissed && !isStandalone();
+    const { needsRefresh, refresh } = usePwa();
 
     return (
         <>
@@ -46,39 +41,48 @@ export function PwaBanners() {
                     </motion.div>
                 )}
             </AnimatePresence>
-
-            <AnimatePresence>
-                {showInstall && (
-                    <motion.div
-                        initial={{ y: 60, opacity: 0 }}
-                        animate={{ y: 0, opacity: 1 }}
-                        exit={{ y: 60, opacity: 0 }}
-                        className="plate fixed bottom-20 left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl px-4 py-3 lg:bottom-4 lg:left-auto lg:right-4 lg:translate-x-0"
-                    >
-                        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand/15 text-brand">
-                            <Download className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0">
-                            <p className="text-[13px] font-medium">Install BPSC Mantra</p>
-                            <p className="text-[12px] text-ink-faint">Open it full screen from your home screen.</p>
-                        </div>
-                        <Button size="sm" onClick={install}>
-                            Install
-                        </Button>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                sessionStorage.setItem('mantra.installDismissed', '1');
-                                setInstallDismissed(true);
-                            }}
-                            className="rounded p-1 text-ink-faint hover:text-ink"
-                            aria-label="Dismiss"
-                        >
-                            <X className="h-3.5 w-3.5" />
-                        </button>
-                    </motion.div>
-                )}
-            </AnimatePresence>
         </>
+    );
+}
+
+/** Offered on the main screens only, so it never covers a session or greets a first visit. */
+export function InstallBanner() {
+    const { installable, install } = usePwa();
+    const [dismissed, setDismissed] = useState(() => sessionStorage.getItem('mantra.installDismissed') === '1');
+    const showInstall = installable && !dismissed && !isStandalone();
+
+    return (
+        <AnimatePresence>
+            {showInstall && (
+                <motion.div
+                    initial={{ y: 60, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    exit={{ y: 60, opacity: 0 }}
+                    className="plate fixed inset-x-4 bottom-20 z-20 mx-auto flex max-w-md items-center gap-3 rounded-xl px-4 py-3 lg:bottom-4 lg:left-auto"
+                >
+                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand/15 text-brand">
+                        <Download className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                        <p className="text-[13px] font-medium">Install BPSC Mantra</p>
+                        <p className="text-[12px] text-ink-faint">Open it full screen from your home screen.</p>
+                    </div>
+                    <Button size="sm" onClick={install}>
+                        Install
+                    </Button>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            sessionStorage.setItem('mantra.installDismissed', '1');
+                            setDismissed(true);
+                        }}
+                        className="rounded p-1 text-ink-faint hover:text-ink"
+                        aria-label="Dismiss"
+                    >
+                        <X className="h-3.5 w-3.5" />
+                    </button>
+                </motion.div>
+            )}
+        </AnimatePresence>
     );
 }

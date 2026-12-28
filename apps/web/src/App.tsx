@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { AppShell } from '@/components/AppShell';
@@ -6,12 +7,12 @@ import { ImportPage } from '@/pages/ImportPage';
 import { ProOnly } from '@/components/Pro';
 import { PracticeLayout } from '@/components/PracticeLayout';
 import { LibraryPage } from '@/pages/LibraryPage';
+import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { MagazinesPage } from '@/pages/MagazinesPage';
 import { AttemptPage } from '@/pages/AttemptPage';
 import { PlansPage } from '@/pages/PlansPage';
 import { PracticePage } from '@/pages/PracticePage';
-import { ProgressPage } from '@/pages/ProgressPage';
 import { ResultPage } from '@/pages/ResultPage';
 import { RevisionPage } from '@/pages/RevisionPage';
 import { RevisionSessionPage } from '@/pages/RevisionSessionPage';
@@ -21,6 +22,9 @@ import { TestsPage } from '@/pages/TestsPage';
 import { WelcomePage } from '@/pages/WelcomePage';
 import { useMe } from '@/lib/useMe';
 import { EmptyState, Skeleton } from '@/components/ui';
+
+// Brings the chart library with it, which nothing else needs.
+const ProgressPage = lazy(() => import('@/pages/ProgressPage').then((page) => ({ default: page.ProgressPage })));
 
 function CatalogImport() {
     const me = useMe();
@@ -44,6 +48,7 @@ function Protected({ children }: { children: React.ReactNode }) {
     }
 
     if (status === 'anonymous') {
+        if (location.pathname === '/') return <LandingPage />;
         return <Navigate to="/login" replace state={{ from: location.pathname }} />;
     }
 
@@ -101,7 +106,7 @@ export function App() {
                 <Route path="/tests/:id" element={<TestDetailPage />} />
                 <Route path="/attempt/:id/result" element={<ResultPage />} />
                 <Route path="/review" element={<RevisionPage />} />
-                <Route path="/progress" element={<ProgressPage />} />
+                <Route path="/progress" element={<Suspense fallback={<Skeleton className="h-96" />}><ProgressPage /></Suspense>} />
                 <Route path="/profile" element={<SettingsPage />} />
                 <Route path="/plans" element={<PlansPage />} />
             </Route>
