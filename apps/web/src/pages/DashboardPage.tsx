@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Library, Upload } from 'lucide-react';
-import { MONTH_NAMES } from '@mantra/shared';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 import { api } from '@/lib/api';
 import { useQuickTest } from '@/lib/useQuickTest';
 import { useMe } from '@/lib/useMe';
+import { plural } from '@/lib/utils';
+import { DueMonths } from '@/components/DueMonths';
 import { relativeDay } from '@/components/Heatmap';
-import { Badge, Button, Card, EmptyState, Skeleton } from '@/components/ui';
+import { Button, Card, EmptyState, Skeleton } from '@/components/ui';
 
 const NEW_SET_SIZE = 20;
 
@@ -34,7 +35,6 @@ export function DashboardPage() {
     const newCount = Math.min(newCards, NEW_SET_SIZE);
     const answered = data.today.questionsAnswered;
     const goal = Math.max(data.user.dailyGoal, 1);
-    const dueMagazines = data.magazines.filter((magazine) => magazine.due && magazine.questionCount > 0).slice(0, 6);
 
     return (
         <div className="space-y-8">
@@ -84,7 +84,7 @@ export function DashboardPage() {
                                     title={`Revise ${plural(dueNow, 'due question')}`}
                                     detail="These come first. New questions follow once they are done."
                                 >
-                                    <Button variant="accent" onClick={() => navigate('/review')}>
+                                    <Button variant="accent" onClick={() => navigate('/review/session')}>
                                         Start revision
                                     </Button>
                                 </PlanStep>
@@ -176,65 +176,7 @@ export function DashboardPage() {
                         </Card>
                     </section>
 
-                    {dueMagazines.length > 0 && (
-                        <section>
-                            <div className="mb-3 flex items-center justify-between">
-                                <h2 className="text-[15px] font-semibold text-navy">Current affairs to revisit</h2>
-                                <Link
-                                    to="/practice/current-affairs"
-                                    className="text-[13px] font-semibold text-brand underline-offset-4 hover:text-brand-strong hover:underline"
-                                >
-                                    All months
-                                </Link>
-                            </div>
-                            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                                {dueMagazines.map((magazine) => (
-                                    <Card key={magazine.id} className="flex flex-col p-4">
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div className="min-w-0">
-                                                <p className="truncate text-[14px] font-semibold">{magazine.title}</p>
-                                                <p className="mt-0.5 text-[12px] text-ink-faint">
-                                                    {MONTH_NAMES[magazine.month - 1]} {magazine.year},{' '}
-                                                    {plural(magazine.questionCount, 'question')}
-                                                </p>
-                                            </div>
-                                            <Badge tone="warn">Due</Badge>
-                                        </div>
-                                        <div className="mt-3 flex justify-end gap-2">
-                                            {magazine.wrongCount > 0 && (
-                                                <Button
-                                                    size="sm"
-                                                    variant="secondary"
-                                                    disabled={quickTest.isPending}
-                                                    onClick={() =>
-                                                        quickTest.mutate({
-                                                            title: `${magazine.title} · Missed`,
-                                                            filter: { magazineIds: [magazine.id], status: 'wrong', limit: 300 },
-                                                        })
-                                                    }
-                                                >
-                                                    Missed only
-                                                </Button>
-                                            )}
-                                            <Button
-                                                size="sm"
-                                                variant="secondary"
-                                                disabled={quickTest.isPending}
-                                                onClick={() =>
-                                                    quickTest.mutate({
-                                                        title: `${magazine.title} · Full`,
-                                                        filter: { magazineIds: [magazine.id], status: 'all', limit: 300 },
-                                                    })
-                                                }
-                                            >
-                                                Full month
-                                            </Button>
-                                        </div>
-                                    </Card>
-                                ))}
-                            </div>
-                        </section>
-                    )}
+                    <DueMonths months={data.magazines} />
                 </>
             )}
         </div>
@@ -246,10 +188,6 @@ function greeting(): string {
     if (hour < 12) return 'Good morning';
     if (hour < 17) return 'Good afternoon';
     return 'Good evening';
-}
-
-function plural(count: number, noun: string): string {
-    return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 function PlanStep({ title, detail, children }: { title: string; detail: string; children: ReactNode }) {

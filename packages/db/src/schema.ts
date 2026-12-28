@@ -28,6 +28,7 @@ export const attemptStateEnum = pgEnum('attempt_state', ['in_progress', 'submitt
 export const reviewStateEnum = pgEnum('review_state', ['new', 'learning', 'review', 'leech']);
 export const reviewGradeEnum = pgEnum('review_grade', ['again', 'hard', 'good', 'easy']);
 export const reviewSourceEnum = pgEnum('review_source', ['attempt', 'review', 'flash']);
+export const confidenceEnum = pgEnum('confidence', ['guessed', 'unsure', 'sure']);
 export const importStatusEnum = pgEnum('import_status', ['pending', 'completed', 'failed']);
 
 export type QuestionOption = { key: string; text: string };
@@ -389,6 +390,8 @@ export const reviewLogs = pgTable(
         grade: reviewGradeEnum('grade').notNull(),
         isCorrect: boolean('is_correct').notNull(),
         source: reviewSourceEnum('source').notNull().default('attempt'),
+        /** The learner's own rating of a right answer; null when they were not asked. */
+        confidence: confidenceEnum('confidence'),
         /** Gap since the previous review — the x-axis of the retention curve. */
         elapsedDays: real('elapsed_days').notNull().default(0),
         intervalBefore: integer('interval_before').notNull().default(0),

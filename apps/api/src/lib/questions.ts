@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
 import type { SmartFilter } from '@mantra/shared';
 import { bookmarks, questionLabels, questions, reviewStates } from '@mantra/db';
 import { db } from '../db.ts';
@@ -169,25 +169,4 @@ export async function countQuestions(ownerId: string, filter: SmartFilter): Prom
         .where(and(...conditions.filter(Boolean)));
 
     return row?.count ?? 0;
-}
-
-/** Cards the user owes today, capped so a big backlog stays approachable. */
-export async function selectDueQuestions(ownerId: string, limit: number): Promise<QuestionRow[]> {
-    const rows = await db
-        .select(baseColumns)
-        .from(questions)
-        .leftJoin(
-            reviewStates,
-            learnerReviewJoin(ownerId),
-        )
-        .where(
-            and(
-                visibleContent(questions.ownerId, ownerId),
-                or(isNull(reviewStates.dueAt), sql`${reviewStates.dueAt} <= now()`),
-            ),
-        )
-        .orderBy(sql`${reviewStates.dueAt} ASC NULLS LAST`, sql`random()`)
-        .limit(limit);
-
-    return rows as QuestionRow[];
 }

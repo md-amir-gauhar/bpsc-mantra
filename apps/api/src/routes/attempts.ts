@@ -326,10 +326,10 @@ export const attemptsRoute = router()
                     questionId: g.questionId,
                     isCorrect: g.selectedKey === g.correctKey,
                     timeSpentMs: g.timeSpentMs,
-                    guessed: g.guessed,
+                    confidence: g.guessed ? 'guessed' : undefined,
                 })),
                 'attempt',
-                { now, examDate: user.examDate ? new Date(user.examDate) : null },
+                { now, examDate: user.examDate, timeZone: user.timezone },
             );
 
             const [updated] = await tx
@@ -361,7 +361,7 @@ export const attemptsRoute = router()
             }
 
             if (attempt.magazineId && graded.length) {
-                await bumpMagazineSrs(tx, user.id, attempt.magazineId, score.wrong === 0, now);
+                await bumpMagazineSrs(tx, user.id, attempt.magazineId, score.wrong === 0, now, user.timezone);
             }
 
             return { attempt: updated, score, reviews };

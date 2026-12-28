@@ -62,8 +62,10 @@ async function sendDailyDigests(): Promise<number> {
             title: row.dueCount > 0 ? `${row.dueCount} questions due today` : `${row.newCount} new questions waiting`,
             body: row.dueCount > 0 && row.newCount > 0
                 ? `Plus ${row.newCount} you haven't seen yet. ${name ? `Ready, ${name}?` : 'Ready?'}`
-                : "You're about to forget these — a few minutes is enough.",
-            url: '/review',
+                : row.dueCount > 0
+                    ? 'Revise them before starting anything new.'
+                    : 'Try a few today.',
+            url: row.dueCount > 0 ? '/review' : '/',
             tag: 'daily-digest',
             renotify: true,
         });
@@ -100,8 +102,8 @@ async function sendStreakNudges(): Promise<number> {
     for (const row of rows) {
         const result = await sendToUser(row.id, {
             title: `Your ${row.streakCount}-day streak ends at midnight`,
-            body: 'Ten questions is all it takes to keep it alive.',
-            url: '/review',
+            body: 'Answer a question today to keep it going.',
+            url: '/',
             tag: 'streak-nudge',
             renotify: true,
         });

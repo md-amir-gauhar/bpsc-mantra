@@ -1,6 +1,7 @@
 import type {
     AttemptRecord,
     BankQuestion,
+    Confidence,
     Dashboard,
     ImportRecord,
     LabelGroupNode,
@@ -8,7 +9,8 @@ import type {
     Me,
     PlayableQuestion,
     ResultQuestion,
-    ReviewQueueQuestion,
+    RevisionQuestion,
+    RevisionSummary,
     SavedAnswer,
     SmartFilter,
     TestSummary,
@@ -190,9 +192,10 @@ export const api = {
     },
 
     reviews: {
-        queue: (limit?: number) =>
-            get<{ questions: ReviewQueueQuestion[] }>(`/api/reviews/queue${limit ? `?limit=${limit}` : ''}`),
-        grade: (body: { questionId: string; selectedKey: string | null; timeSpentMs: number; guessed?: boolean }) =>
+        /** `scope` is the query string of the session page: `topic`, `priority`, or nothing for all. */
+        queue: (scope: string) => get<{ questions: RevisionQuestion[] }>(`/api/reviews/queue${scope}`),
+        summary: () => get<RevisionSummary>('/api/reviews/summary'),
+        grade: (body: { questionId: string; selectedKey: string; timeSpentMs: number; confidence?: Confidence }) =>
             post<{
                 isCorrect: boolean;
                 correctKey: string;

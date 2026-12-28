@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
     ATTEMPT_MODES,
+    CONFIDENCES,
     DIFFICULTIES,
     LIMITS,
     OPTION_KEYS,
@@ -174,7 +175,8 @@ export const reviewAnswerSchema = z.object({
     questionId: uuid,
     selectedKey: optionKeySchema.nullable(),
     timeSpentMs: z.number().int().min(0).max(30 * 60 * 1000),
-    guessed: z.boolean().default(false),
+    /** Asked after a right answer. Older installed apps do not send it. */
+    confidence: z.enum(CONFIDENCES).optional(),
 });
 
 export const questionUpdateSchema = z.object({

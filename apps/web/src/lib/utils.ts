@@ -38,3 +38,7 @@ export function initials(name: string | null | undefined): string {
         .map((part) => part[0]?.toUpperCase() ?? '')
         .join('');
 }
+
+export function plural(count: number, noun: string): string {
+    return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}

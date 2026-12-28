@@ -11,8 +11,8 @@ import {
     questions,
     reviewStates,
 } from '@mantra/db';
+import { formatDay } from '@mantra/shared';
 import { db } from '../db.ts';
-import { formatDay } from '../lib/review.ts';
 import { router } from '../router.ts';
 import { visibleContent } from '../lib/catalog.ts';
 import { learnerReviewJoin, timesAnswered, timesCorrect, totalTimeMs } from '../lib/questions.ts';
@@ -116,7 +116,7 @@ export const statsRoute = router()
 
             db
                 .select({
-                    day: sql<string>`to_char(${attempts.submittedAt}, 'YYYY-MM-DD')`,
+                    day: sql<string>`to_char(${attempts.submittedAt} AT TIME ZONE ${user.timezone}, 'YYYY-MM-DD')`,
                     percentage: sql<number>`avg(${attempts.percentage})::float`,
                     attempts: sql<number>`count(*)::int`,
                 })
@@ -178,8 +178,7 @@ export const statsRoute = router()
             bank: bankTotals,
             review: {
                 ...reviewTotals,
-                // The queue serves unseen questions too, so count them here or the
-                // badge disagrees with what the review page actually shows.
+                // Never answered, so not in the revision queue; Home offers them separately.
                 newCards: bankTotals.totalQuestions - bankTotals.attempted,
             },
             today: {

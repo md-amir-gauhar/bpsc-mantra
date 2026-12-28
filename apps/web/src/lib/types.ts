@@ -1,5 +1,6 @@
 import type {
     AttemptMode,
+    Confidence,
     Difficulty,
     OptionKey,
     QuestionStatus,
@@ -134,16 +135,49 @@ export interface ResultQuestion extends PlayableQuestion {
     markedForReview: boolean;
 }
 
-export interface ReviewQueueQuestion {
+export interface RevisionQuestion {
     id: string;
     stem: string;
     options: QuestionOption[];
     correctKey: string;
     explanation: string | null;
-    difficulty: Difficulty | null;
-    reviewState: 'new' | 'learning' | 'review' | 'leech';
-    intervalDays: number;
-    dueAt: string | null;
+    note: string | null;
+    subject: string | null;
+    topic: string | null;
+    /** Why it is in the queue, from recorded answers. */
+    reason: string;
+    /** Days until it returns, for each rating. */
+    nextDays: Record<Confidence, number>;
+}
+
+export interface RevisionTopic {
+    /** Null for questions with no Topic or Subject label. */
+    id: string | null;
+    name: string;
+    subject: string | null;
+    practised: number;
+    due: number;
+    overdue: number;
+    priority: number;
+    missed: number;
+    answers: number;
+    correct: number;
+    weak: boolean;
+    lastReviewedAt: string | null;
+    oldestDueAt: string;
+    oldestReviewedAt: string | null;
+}
+
+export interface RevisionSummary {
+    practised: number;
+    due: number;
+    overdue: number;
+    priority: number;
+    nextSession: number;
+    doneToday: number;
+    dailyLimit: number;
+    msPerQuestion: number;
+    topics: RevisionTopic[];
 }
 
 export interface Dashboard {
@@ -212,4 +246,4 @@ export interface ImportRecord {
     createdAt: string;
 }
 
-export type { AttemptMode, Difficulty, OptionKey, QuestionStatus, SmartFilter, TestConfig, Visibility };
+export type { AttemptMode, Confidence, Difficulty, OptionKey, QuestionStatus, SmartFilter, TestConfig, Visibility };

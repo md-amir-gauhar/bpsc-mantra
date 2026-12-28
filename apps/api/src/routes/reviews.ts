@@ -3,34 +3,27 @@ import { and, eq, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { questions, reviewLogs, reviewStates } from '@mantra/db';
-import { formatInterval, retentionCurve, reviewAnswerSchema } from '@mantra/shared';
+import { formatDay, formatInterval, retentionCurve, reviewAnswerSchema, uuid } from '@mantra/shared';
 import { db } from '../db.ts';
-import { selectDueQuestions } from '../lib/questions.ts';
 import { recordOutcomes } from '../lib/review.ts';
+import { revisionSummary, selectRevisionQueue } from '../lib/revision.ts';
 import { router } from '../router.ts';
 import { visibleContent } from '../lib/catalog.ts';
 
-export const reviewsRoute = router()
-    /** The forgetting-curve queue: overdue cards first, then unseen ones. */
-    .get('/queue', zValidator('query', z.object({ limit: z.coerce.number().int().min(1).max(200).optional() })), async (c) => {
-        const user = c.get('user');
-        const limit = c.req.valid('query').limit ?? Math.min(user.reviewDailyCap, 50);
-        const rows = await selectDueQuestions(user.id, limit);
+const queueQuery = z.object({
+    limit: z.coerce.number().int().min(1).max(200).optional(),
+    topic: z.union([z.literal('none'), uuid]).optional(),
+    priority: z.literal('1').optional(),
+});
 
-        return c.json({
-            questions: rows.map((row) => ({
-                id: row.id,
-                stem: row.stem,
-                options: row.options,
-                correctKey: row.correctKey,
-                explanation: row.explanation,
-                difficulty: row.difficulty,
-                reviewState: row.reviewState ?? 'new',
-                intervalDays: row.intervalDays ?? 0,
-                dueAt: row.dueAt,
-            })),
-        });
+export const reviewsRoute = router()
+    .get('/queue', zValidator('query', queueQuery), async (c) => {
+        const { limit, topic, priority } = c.req.valid('query');
+        const questions = await selectRevisionQueue(c.get('user'), { limit, topic, priority: priority === '1' });
+        return c.json({ questions });
     })
+
+    .get('/summary', async (c) => c.json(await revisionSummary(c.get('user'))))
 
     .post('/grade', zValidator('json', reviewAnswerSchema), async (c) => {
         const user = c.get('user');
@@ -55,11 +48,11 @@ export const reviewsRoute = router()
                         questionId: body.questionId,
                         isCorrect,
                         timeSpentMs: body.timeSpentMs,
-                        guessed: body.guessed,
+                        confidence: body.confidence,
                     },
                 ],
                 'review',
-                { examDate: user.examDate ? new Date(user.examDate) : null },
+                { examDate: user.examDate, timeZone: user.timezone },
             ),
         );
 
@@ -74,11 +67,13 @@ export const reviewsRoute = router()
 
     /** Upcoming review load, so a backlog never ambushes the learner. */
     .get('/forecast', async (c) => {
-        const ownerId = c.get('user').id;
+        const { id: ownerId, timezone } = c.get('user');
+        const today = formatDay(new Date(), timezone);
 
         const rows = await db
             .select({
-                day: sql<string>`to_char(${reviewStates.dueAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`,
+                // Anything overdue is work for today.
+                day: sql<string>`greatest(to_char(${reviewStates.dueAt} AT TIME ZONE ${timezone}, 'YYYY-MM-DD'), ${today})`,
                 count: sql<number>`count(*)::int`,
             })
             .from(reviewStates)

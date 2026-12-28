@@ -22,6 +22,13 @@ export type ReviewCardState = (typeof REVIEW_STATES)[number];
 export const REVIEW_GRADES = ['again', 'hard', 'good', 'easy'] as const;
 export type ReviewGrade = (typeof REVIEW_GRADES)[number];
 
+/** How sure the learner was of a right answer. */
+export const CONFIDENCES = ['guessed', 'unsure', 'sure'] as const;
+export type Confidence = (typeof CONFIDENCES)[number];
+
+/** A topic is called weak only with enough answers to support it. */
+export const WEAK_TOPIC = { minAnswers: 10, maxAccuracy: 0.6 } as const;
+
 /** Question status axis used by smart-test filters. */
 export const QUESTION_STATUSES = [
     'all',

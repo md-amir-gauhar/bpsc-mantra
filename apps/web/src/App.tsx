@@ -10,7 +10,8 @@ import { MagazinesPage } from '@/pages/MagazinesPage';
 import { AttemptPage } from '@/pages/AttemptPage';
 import { ProgressPage } from '@/pages/ProgressPage';
 import { ResultPage } from '@/pages/ResultPage';
-import { ReviewPage } from '@/pages/ReviewPage';
+import { RevisionPage } from '@/pages/RevisionPage';
+import { RevisionSessionPage } from '@/pages/RevisionSessionPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { TestDetailPage } from '@/pages/TestDetailPage';
 import { TestsPage } from '@/pages/TestsPage';
@@ -61,6 +62,15 @@ export function App() {
             />
 
             <Route
+                path="/review/session"
+                element={
+                    <Protected>
+                        <RevisionSessionPage />
+                    </Protected>
+                }
+            />
+
+            <Route
                 element={
                     <Protected>
                         <AppShell />
@@ -76,7 +86,7 @@ export function App() {
                 <Route path="/tests" element={<TestsPage />} />
                 <Route path="/tests/:id" element={<TestDetailPage />} />
                 <Route path="/attempt/:id/result" element={<ResultPage />} />
-                <Route path="/review" element={<ReviewPage />} />
+                <Route path="/review" element={<RevisionPage />} />
                 <Route path="/progress" element={<ProgressPage />} />
                 <Route path="/profile" element={<SettingsPage />} />
             </Route>
