@@ -38,3 +38,19 @@ export function initials(name: string | null | undefined): string {
         .map((part) => part[0]?.toUpperCase() ?? '')
         .join('');
 }
+
+/** Marks as the papers print them: a third is "1/3", not 0.333. */
+export function formatMarks(marks: number): string {
+    const size = Math.abs(marks);
+    const text = Math.abs(size - 1 / 3) < 0.001 ? '1/3' : String(Math.round(size * 100) / 100);
+    return marks < 0 ? `−${text}` : text;
+}
+
+export function plural(count: number, noun: string): string {
+    return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+/** About how long a number of revision questions takes, at the learner's own pace. */
+export function revisionMinutes({ msPerQuestion }: { msPerQuestion: number }, questions: number): number {
+    return Math.max(1, Math.round((msPerQuestion * questions) / 60_000));
+}

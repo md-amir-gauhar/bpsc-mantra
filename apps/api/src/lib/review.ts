@@ -3,9 +3,11 @@ import type { Transaction } from '@mantra/db';
 import { dailyActivity, questions, reviewLogs, reviewStates, users } from '@mantra/db';
 import {
     DAY_MS,
-    gradeFromOutcome,
+    formatDay,
     newCard,
+    recallFromOutcome,
     schedule,
+    type Confidence,
     type ReviewCard,
     type ReviewGrade,
 } from '@mantra/shared';
@@ -15,7 +17,8 @@ export interface Outcome {
     questionId: string;
     isCorrect: boolean;
     timeSpentMs: number;
-    guessed?: boolean;
+    /** The learner's own rating, when they were asked for one. */
+    confidence?: Confidence;
 }
 
 export interface RecordedReview {
@@ -36,7 +39,7 @@ export async function recordOutcomes(
     ownerId: string,
     outcomes: Outcome[],
     source: 'attempt' | 'review' | 'flash',
-    options: { now?: Date; examDate?: Date | null } = {},
+    options: { now?: Date; examDate: string | null; timeZone: string },
 ): Promise<RecordedReview[]> {
     if (!outcomes.length) return [];
 
@@ -83,14 +86,18 @@ export async function recordOutcomes(
             }
             : newCard(now);
 
-        const grade = gradeFromOutcome({
+        const recall = recallFromOutcome({
             isCorrect: outcome.isCorrect,
             timeSpentMs: outcome.timeSpentMs,
             medianTimeMs: medianByQuestion.get(outcome.questionId) ?? null,
-            guessed: outcome.guessed ?? false,
+            confidence: outcome.confidence,
         });
 
-        const { card: next } = schedule(card, grade, { now, examDate: options.examDate ?? null });
+        const { card: next, grade } = schedule(card, recall, {
+            now,
+            examDate: options.examDate,
+            timeZone: options.timeZone,
+        });
 
         const elapsedDays = card.lastReviewedAt
             ? (now.getTime() - card.lastReviewedAt.getTime()) / DAY_MS
@@ -118,6 +125,7 @@ export async function recordOutcomes(
             grade,
             isCorrect: outcome.isCorrect,
             source,
+            confidence: outcome.isCorrect ? outcome.confidence : null,
             elapsedDays: Math.round(elapsedDays * 100) / 100,
             intervalBefore: card.intervalDays,
             intervalAfter: next.intervalDays,
@@ -221,18 +229,4 @@ export async function recordActivity(tx: Transaction, ownerId: string, delta: Ac
             updatedAt: delta.now,
         })
         .where(eq(users.id, ownerId));
-}
-
-/** `YYYY-MM-DD` in the learner's own timezone, so streaks break at their midnight. */
-export function formatDay(date: Date, timeZone: string): string {
-    try {
-        return new Intl.DateTimeFormat('en-CA', {
-            timeZone,
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-        }).format(date);
-    } catch {
-        return date.toISOString().slice(0, 10);
-    }
 }

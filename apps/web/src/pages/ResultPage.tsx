@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
-import { ArrowLeft, CheckCircle2, CircleSlash, Clock, RotateCcw, Target, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, XCircle } from 'lucide-react';
+import { NOT_ATTEMPTED } from '@mantra/shared';
 import { api } from '@/lib/api';
 import { useQuickTest } from '@/lib/useQuickTest';
-import { cn, formatMs, pct } from '@/lib/utils';
-import { Badge, Button, Card, CardBody, Segmented, Skeleton } from '@/components/ui';
+import type { ResultQuestion } from '@/lib/types';
+import { cn, formatMarks, formatMs, pct } from '@/lib/utils';
+import { Breakdown, Comparison, MarksLost, TimeReport } from '@/components/MockReport';
+import { BookmarkButton } from '@/components/BookmarkButton';
+import { Button, Card, CardBody, Segmented, Skeleton } from '@/components/ui';
 
 type Filter = 'all' | 'wrong' | 'skipped' | 'marked';
 
@@ -24,7 +27,7 @@ export function ResultPage() {
     const visible = useMemo(() => {
         const questions = data?.questions ?? [];
         if (filter === 'wrong') return questions.filter((q) => q.isCorrect === false);
-        if (filter === 'skipped') return questions.filter((q) => q.selectedKey === null);
+        if (filter === 'skipped') return questions.filter((q) => q.isCorrect === null);
         if (filter === 'marked') return questions.filter((q) => q.markedForReview);
         return questions;
     }, [data, filter]);
@@ -32,97 +35,115 @@ export function ResultPage() {
     if (isLoading) return <Skeleton className="h-96" />;
     if (!data) return null;
 
-    const { attempt, questions } = data;
-    const wrongIds = questions.filter((q) => q.isCorrect === false).map((q) => q.id);
-    const grade =
-        attempt.percentage >= 75 ? 'good' : attempt.percentage >= 45 ? 'warn' : ('bad' as const);
+    const { attempt, questions, previous } = data;
+    const practice = attempt.mode !== 'exam';
+    const attempted = attempt.correctCount + attempt.wrongCount;
+    const topics = topicsToRevise(questions);
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between gap-3">
-                <Button variant="ghost" size="sm" onClick={() => navigate('/tests')}>
-                    <ArrowLeft className="h-4 w-4" /> Tests
-                </Button>
-                {attempt.testId && (
-                    <Button variant="secondary" size="sm" onClick={() => navigate(`/tests/${attempt.testId}`)}>
-                        <RotateCcw className="h-4 w-4" /> Retake
+            <Button variant="ghost" size="sm" onClick={() => navigate(practice ? '/practice' : '/tests')}>
+                <ArrowLeft className="h-4 w-4" /> {practice ? 'Practice' : 'Mock Tests'}
+            </Button>
+
+            <Card className="px-5 py-6 sm:px-7">
+                <p className="text-[13px] text-ink-muted">{attempt.testTitle}</p>
+                <h1 className="mt-1 text-[26px] font-bold tracking-tight text-navy">
+                    {attempted === 0 && attempt.score === 0
+                        ? 'You did not answer any questions'
+                        : practice
+                            ? `You got ${attempt.correctCount} of ${attempted} right`
+                            : `You scored ${formatMarks(attempt.score)} out of ${formatMarks(attempt.maxScore)}`}
+                </h1>
+                <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-5">
+                    <Stat label="Attempted" value={`${attempted} of ${questions.length}`} />
+                    <Stat label="Correct" value={attempt.correctCount} />
+                    <Stat label="Incorrect" value={attempt.wrongCount} />
+                    <Stat label="Accuracy" value={attempted ? pct(attempt.accuracy) : 'None yet'} />
+                    <Stat label="Time" value={formatMs(attempt.durationMs)} />
+                </dl>
+                <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+                    {attempt.wrongCount > 0 && (
+                        <Button
+                            variant="accent"
+                            loading={quickTest.isPending}
+                            onClick={() =>
+                                quickTest.mutate({
+                                    title: 'Your mistakes',
+                                    filter: { status: 'wrong', order: 'accuracy', limit: 20 },
+                                })
+                            }
+                        >
+                            Practise your mistakes
+                        </Button>
+                    )}
+                    {attempt.testId ? (
+                        <Button variant="secondary" onClick={() => navigate(`/tests/${attempt.testId}`)}>
+                            Retake
+                        </Button>
+                    ) : (
+                        <Button
+                            variant={attempt.wrongCount > 0 ? 'secondary' : 'accent'}
+                            onClick={() => navigate(practice ? '/practice' : '/tests')}
+                        >
+                            {practice ? 'Choose another set' : 'Back to Mock Tests'}
+                        </Button>
+                    )}
+                    <Button variant="ghost" onClick={() => navigate('/')}>
+                        Home
                     </Button>
-                )}
-            </div>
+                </div>
+            </Card>
 
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-                <Card className="overflow-hidden">
-                    <div
-                        className={cn(
-                            'px-6 py-7',
-                            grade === 'good' && 'bg-gradient-to-br from-good/12 to-transparent',
-                            grade === 'warn' && 'bg-gradient-to-br from-warn/12 to-transparent',
-                            grade === 'bad' && 'bg-gradient-to-br from-bad/12 to-transparent',
-                        )}
-                    >
-                        <p className="text-[13px] text-ink-muted">{attempt.testTitle}</p>
-                        <div className="mt-2 flex flex-wrap items-end gap-x-6 gap-y-3">
-                            <div>
-                                <p
-                                    className={cn(
-                                        'num text-[52px] font-extrabold leading-none tracking-tight',
-                                        grade === 'good' && 'text-good',
-                                        grade === 'warn' && 'text-warn',
-                                        grade === 'bad' && 'text-bad',
-                                    )}
-                                >
-                                    {attempt.score}
-                                    <span className="text-[24px] font-semibold text-ink-faint">/{attempt.maxScore}</span>
-                                </p>
-                                <p className="mt-1.5 text-[13px] text-ink-muted">
-                                    {Math.round(attempt.percentage)}% score · {pct(attempt.accuracy)} accuracy
-                                </p>
-                            </div>
+            {!practice && (
+                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+                    <MarksLost attempt={attempt} questions={questions} />
+                    <Comparison attempt={attempt} previous={previous} />
+                    <Breakdown questions={questions} />
+                    <TimeReport attempt={attempt} questions={questions} />
+                </div>
+            )}
 
-                            <div className="flex flex-wrap gap-2">
-                                <Badge tone="good">
-                                    <CheckCircle2 className="h-3 w-3" /> {attempt.correctCount} correct
-                                </Badge>
-                                <Badge tone="bad">
-                                    <XCircle className="h-3 w-3" /> {attempt.wrongCount} wrong
-                                </Badge>
-                                <Badge>
-                                    <CircleSlash className="h-3 w-3" /> {attempt.skippedCount} skipped
-                                </Badge>
-                                <Badge tone="aqua">
-                                    <Clock className="h-3 w-3" /> {formatMs(attempt.durationMs)}
-                                </Badge>
-                            </div>
-                        </div>
-                    </div>
-                </Card>
-            </motion.div>
-
-            {wrongIds.length > 0 && (
-                <Card className="flex flex-wrap items-center justify-between gap-4 border-brand-500/25 bg-brand-500/[0.05] p-4">
-                    <div className="flex items-center gap-3">
-                        <div className="grid h-10 w-10 place-items-center rounded-xl bg-brand-500/15 text-brand-300">
-                            <Target className="h-4 w-4" />
-                        </div>
-                        <div>
-                            <p className="text-sm font-semibold">Turn these {wrongIds.length} mistakes into a drill</p>
-                            <p className="text-[13px] text-ink-muted">
-                                They're already scheduled for review — this just brings them forward.
-                            </p>
-                        </div>
-                    </div>
-                    <Button
-                        size="sm"
-                        loading={quickTest.isPending}
-                        onClick={() =>
-                            quickTest.mutate({
-                                title: `Mistakes · ${attempt.testTitle}`,
-                                filter: { status: 'wrong', order: 'accuracy', limit: Math.min(wrongIds.length, 50) },
-                            })
-                        }
-                    >
-                        Drill mistakes
-                    </Button>
+            {attempt.wrongCount > 0 && (
+                <Card className="p-5">
+                    <h2 className="text-[15px] font-semibold text-navy">
+                        {topics.length ? 'Topics to revise' : 'What comes back'}
+                    </h2>
+                    <p className="mt-0.5 text-[13px] text-ink-muted">
+                        {attempt.wrongCount === 1 ? 'The question' : `The ${attempt.wrongCount} questions`} you got wrong{' '}
+                        {attempt.wrongCount === 1 ? 'returns' : 'return'} in{' '}
+                        <Link to="/review" className="font-semibold text-brand underline-offset-4 hover:text-brand-strong hover:underline">
+                            Smart Revision
+                        </Link>{' '}
+                        the day after this session.
+                    </p>
+                    {topics.length > 0 && (
+                        <ul className="mt-3 divide-y divide-line-soft text-sm">
+                            {topics.map((topic) => (
+                                <li key={topic.name} className="flex items-center justify-between gap-4 py-2.5 last:pb-0">
+                                    <span>
+                                        <span className="block font-medium">{topic.name}</span>
+                                        <span className="num block text-[13px] text-ink-muted">
+                                            {topic.wrong} of {topic.answered} wrong
+                                        </span>
+                                    </span>
+                                    <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        disabled={quickTest.isPending}
+                                        onClick={() =>
+                                            quickTest.mutate({
+                                                title: topic.name,
+                                                filter: { labelIds: [topic.labelId], order: 'accuracy', limit: 20 },
+                                            })
+                                        }
+                                    >
+                                        Practise
+                                    </Button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                 </Card>
             )}
 
@@ -135,7 +156,7 @@ export function ResultPage() {
                         { value: 'all', label: `All ${questions.length}` },
                         { value: 'wrong', label: `Wrong ${attempt.wrongCount}` },
                         { value: 'skipped', label: `Skipped ${attempt.skippedCount}` },
-                        { value: 'marked', label: 'Marked' },
+                        ...(practice ? [] : [{ value: 'marked' as const, label: 'Marked' }]),
                     ]}
                 />
             </div>
@@ -147,18 +168,19 @@ export function ResultPage() {
                             <div className="flex items-start gap-3">
                                 <span
                                     className={cn(
-                                        'num mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md text-[11px] font-bold',
+                                        'num mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md text-[12px] font-bold',
                                         question.isCorrect === true && 'bg-good/15 text-good',
                                         question.isCorrect === false && 'bg-bad/15 text-bad',
-                                        question.isCorrect === null && 'bg-white/6 text-ink-faint',
+                                        question.isCorrect === null && 'bg-ink/5 text-ink-faint',
                                     )}
                                 >
                                     {index + 1}
                                 </span>
                                 <p className="flex-1 text-[15px] font-medium leading-relaxed">{question.stem}</p>
-                                <span className="num shrink-0 text-[11px] text-ink-faint">
+                                <span className="num shrink-0 text-[12px] text-ink-faint">
                                     {formatMs(question.timeSpentMs)}
                                 </span>
+                                <BookmarkButton question={question} />
                             </div>
 
                             <div className="grid gap-2 sm:grid-cols-2">
@@ -184,9 +206,15 @@ export function ResultPage() {
                                 })}
                             </div>
 
+                            {question.isCorrect === null && (
+                                <p className="text-[13px] text-ink-muted">
+                                    {question.selectedKey === NOT_ATTEMPTED ? 'You chose "Not attempted".' : 'You left this blank.'}
+                                </p>
+                            )}
+
                             {question.explanation && (
                                 <div className="rounded-lg border border-line-soft bg-elevated/50 px-3.5 py-3">
-                                    <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+                                    <p className="text-[12px] font-semibold text-ink-faint">
                                         Explanation
                                     </p>
                                     <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">{question.explanation}</p>
@@ -202,11 +230,35 @@ export function ResultPage() {
             </div>
 
             <p className="pb-4 text-center text-[12px] text-ink-faint">
-                Every question here is now on your review schedule.{' '}
-                <Link to="/review" className="text-brand-300 hover:text-brand-200">
-                    Go to review
+                The questions you answered are on your revision schedule.{' '}
+                <Link to="/review" className="text-brand underline-offset-4 hover:text-brand-strong hover:underline">
+                    Go to Smart Revision
                 </Link>
             </p>
+        </div>
+    );
+}
+
+/** Topics with at least one wrong answer in this session, most wrong first. */
+function topicsToRevise(questions: ResultQuestion[]) {
+    const byName = new Map<string, { name: string; labelId: string; wrong: number; answered: number }>();
+    for (const question of questions) {
+        const name = question.topic ?? question.subject;
+        const labelId = question.topicId ?? question.subjectId;
+        if (!name || !labelId || question.isCorrect === null) continue;
+        const topic = byName.get(name) ?? { name, labelId, wrong: 0, answered: 0 };
+        topic.answered += 1;
+        if (question.isCorrect === false) topic.wrong += 1;
+        byName.set(name, topic);
+    }
+    return [...byName.values()].filter((topic) => topic.wrong > 0).sort((a, b) => b.wrong - a.wrong);
+}
+
+function Stat({ label, value }: { label: string; value: string | number }) {
+    return (
+        <div>
+            <dt className="text-[13px] text-ink-muted">{label}</dt>
+            <dd className="num mt-0.5 text-lg font-semibold text-navy">{value}</dd>
         </div>
     );
 }

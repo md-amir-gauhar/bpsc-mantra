@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Clock, GraduationCap, Play, Sparkles, Target, Timer } from 'lucide-react';
-import { toast } from 'sonner';
 import type { AttemptMode } from '@mantra/shared';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { useLimits } from '@/lib/useMe';
+import { useStartAttempt } from '@/lib/useStartAttempt';
+import { cn, formatMarks } from '@/lib/utils';
 import { Badge, Button, Card, CardBody, Skeleton } from '@/components/ui';
 
 const MODES: { value: AttemptMode; title: string; body: string; icon: typeof Play }[] = [
@@ -27,15 +27,13 @@ const MODES: { value: AttemptMode; title: string; body: string; icon: typeof Pla
 export function TestDetailPage() {
     const { id = '' } = useParams();
     const navigate = useNavigate();
-    const [mode, setMode] = useState<AttemptMode>('exam');
+    const limits = useLimits();
+    const [chosen, setMode] = useState<AttemptMode | null>(null);
+    const mode = chosen ?? (limits ? 'practice' : 'exam');
 
     const { data, isLoading } = useQuery({ queryKey: ['test', id], queryFn: () => api.tests.get(id) });
 
-    const start = useMutation({
-        mutationFn: () => api.attempts.start({ testId: id, mode }),
-        onSuccess: ({ attempt }) => navigate(`/attempt/${attempt.id}`),
-        onError: (error) => toast.error(error instanceof Error ? error.message : 'Could not start'),
-    });
+    const start = useStartAttempt();
 
     if (isLoading) return <Skeleton className="h-96" />;
     if (!data) return null;
@@ -52,46 +50,48 @@ export function TestDetailPage() {
                 <ArrowLeft className="h-4 w-4" /> All tests
             </Button>
 
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-                <Card className="overflow-hidden">
-                    <div className="bg-gradient-to-br from-brand-600/15 to-transparent px-6 py-7">
-                        <Badge tone={test.kind === 'smart' ? 'brand' : 'neutral'}>
-                            {test.kind === 'smart' ? (
-                                <>
-                                    <Sparkles className="h-3 w-3" /> Smart test
-                                </>
-                            ) : (
-                                'Fixed paper'
-                            )}
-                        </Badge>
-                        <h1 className="mt-3 text-[28px] font-bold leading-tight tracking-tight">{test.title}</h1>
-                        {test.description && <p className="mt-2 text-sm text-ink-muted">{test.description}</p>}
+            <Card className="overflow-hidden">
+                <div className="px-6 py-7">
+                    <Badge tone={test.kind === 'smart' ? 'brand' : 'neutral'}>
+                        {test.kind === 'smart' ? (
+                            <>
+                                <Sparkles className="h-3 w-3" /> Custom test
+                            </>
+                        ) : (
+                            'Fixed paper'
+                        )}
+                    </Badge>
+                    <h1 className="mt-3 text-[28px] font-bold leading-tight tracking-tight text-navy">{test.title}</h1>
+                    {test.description && <p className="mt-2 text-sm text-ink-muted [overflow-wrap:anywhere]">{test.description}</p>}
 
-                        <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3">
-                            <Stat label="Questions" value={usable} />
-                            <Stat
-                                label="Duration"
-                                value={test.config.durationMinutes ? `${test.config.durationMinutes} min` : 'Untimed'}
-                            />
-                            <Stat label="Marks each" value={test.config.marksPerCorrect} />
-                            <Stat
-                                label="Negative"
-                                value={test.config.negativeMarks ? `−${test.config.negativeMarks}` : 'None'}
-                            />
-                            {test.bestPercentage !== null && (
-                                <Stat label="Best" value={`${Math.round(test.bestPercentage)}%`} tone="text-good" />
-                            )}
-                            <Stat label="Attempts" value={test.attemptCount} />
-                        </div>
+                    <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3">
+                        <Stat label="Questions" value={usable} />
+                        <Stat
+                            label="Duration"
+                            value={test.config.durationMinutes ? `${test.config.durationMinutes} min` : 'Untimed'}
+                        />
+                        <Stat label="Marks each" value={test.config.marksPerCorrect} />
+                        <Stat
+                            label="Wrong answer"
+                            value={test.config.negativeMarks ? `−${formatMarks(test.config.negativeMarks)}` : 'No loss'}
+                        />
+                        <Stat
+                            label="Left blank"
+                            value={test.config.blankMarks ? `−${formatMarks(test.config.blankMarks)}` : 'No loss'}
+                        />
+                        {test.bestPercentage !== null && (
+                            <Stat label="Best" value={`${Math.round(test.bestPercentage)}%`} tone="text-good" />
+                        )}
+                        <Stat label="Attempts" value={test.attemptCount} />
                     </div>
-                </Card>
-            </motion.div>
+                </div>
+            </Card>
 
             {test.kind === 'smart' && (
-                <Card className="flex items-center gap-3 border-aqua/25 bg-aqua/[0.05] p-4">
-                    <Target className="h-4 w-4 shrink-0 text-aqua" />
+                <Card className="flex items-center gap-3 border-brand/25 bg-brand/5 p-4">
+                    <Target className="h-4 w-4 shrink-0 text-brand" />
                     <p className="text-[13px] text-ink-muted">
-                        This test rebuilds itself each attempt.{' '}
+                        Each attempt draws a fresh set.{' '}
                         <span className="font-medium text-ink">{test.availableQuestions}</span> questions currently
                         match its filter, and {usable} will be drawn.
                     </p>
@@ -99,7 +99,7 @@ export function TestDetailPage() {
             )}
 
             <div>
-                <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-wide text-ink-faint">
+                <h2 className="mb-3 text-[13px] font-semibold text-ink-faint">
                     How do you want to practise?
                 </h2>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -111,20 +111,21 @@ export function TestDetailPage() {
                             className={cn(
                                 'rounded-card border p-4 text-left transition-all',
                                 mode === value
-                                    ? 'border-brand-500/50 bg-brand-500/8'
-                                    : 'border-line-soft hover:border-line hover:bg-white/2',
+                                    ? 'border-brand bg-brand/8'
+                                    : 'border-line bg-surface hover:border-brand hover:bg-brand/5',
                             )}
                         >
                             <div className="flex items-center gap-2.5">
                                 <span
                                     className={cn(
                                         'grid h-8 w-8 place-items-center rounded-lg',
-                                        mode === value ? 'bg-brand-500/20 text-brand-300' : 'bg-white/5 text-ink-muted',
+                                        mode === value ? 'bg-brand/20 text-brand' : 'bg-ink/5 text-ink-muted',
                                     )}
                                 >
                                     <Icon className="h-4 w-4" />
                                 </span>
                                 <span className="text-[14px] font-semibold">{title}</span>
+                                {limits && value === 'exam' && <Badge tone="brand">Pro</Badge>}
                             </div>
                             <p className="mt-2 text-[12px] leading-relaxed text-ink-faint">{body}</p>
                         </button>
@@ -137,10 +138,10 @@ export function TestDetailPage() {
                     <div className="flex items-center gap-2 text-[13px] text-ink-muted">
                         <Clock className="h-4 w-4" />
                         {mode === 'exam' && test.config.durationMinutes
-                            ? `You'll have ${test.config.durationMinutes} minutes. The paper auto-submits when time runs out.`
-                            : 'Take as long as you need — every answer still updates your review schedule.'}
+                            ? `You'll have ${test.config.durationMinutes} minutes. The paper is submitted when time is up.${test.config.blankMarks ? ' To skip a question without losing marks, choose "Not attempted".' : ''}`
+                            : 'Take as long as you need — every answer still updates your revision schedule.'}
                     </div>
-                    <Button size="lg" loading={start.isPending} disabled={usable === 0} onClick={() => start.mutate()}>
+                    <Button size="lg" loading={start.isPending} disabled={usable === 0} onClick={() => start.mutate({ testId: id, mode })}>
                         <Play className="h-4 w-4" /> Start {mode === 'exam' ? 'exam' : 'practice'}
                     </Button>
                 </CardBody>
@@ -153,7 +154,7 @@ function Stat({ label, value, tone }: { label: string; value: string | number; t
     return (
         <div>
             <p className={cn('num text-[20px] font-bold leading-none', tone)}>{value}</p>
-            <p className="mt-1 text-[11px] uppercase tracking-wide text-ink-faint">{label}</p>
+            <p className="mt-1 text-[12px] text-ink-faint">{label}</p>
         </div>
     );
 }

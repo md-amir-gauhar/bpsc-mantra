@@ -49,7 +49,9 @@ rejected outright when `NODE_ENV=production`.
 
 ### Shared catalog
 
-Anyone who signs in can practise shared questions, magazine drills and published papers for free.
+Anyone who signs in can practise shared questions, magazine drills and published papers.
+By default everyone has everything. With `PLAN_LIMITS=true` in the API environment, free accounts are
+held to the daily limits in `packages/shared/src/limits.ts`; admins can give Pro in **Profile → Pro members**.
 Only admins can upload CSVs and create catalog magazines. Imports can publish a fixed test.
 Existing personal content stays private, and new smart tests, attempts, bookmarks and review
 progress are private to each learner.
@@ -81,6 +83,9 @@ NODE_ENV=test AUTH_DEV_BYPASS=true pnpm --filter @mantra/api exec tsx scripts/ca
 | `pnpm db:generate` | Creates a migration from schema changes |
 | `pnpm db:push` | Pushes the schema straight to the database |
 | `pnpm db:studio` | Opens Drizzle Studio |
+
+The landing page shows real app screens. To retake them, run the app with dev sign-in and a sample learner
+who has some history, then `node apps/web/scripts/landing-screens.mjs http://localhost:5173 <their email>`.
 
 ## How the pieces fit
 

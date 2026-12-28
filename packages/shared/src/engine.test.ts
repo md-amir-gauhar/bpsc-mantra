@@ -1,57 +1,130 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { autoMapColumns, parseRows } from './csv.ts';
-import { gradeFromOutcome, newCard, newMagazineSrs, schedule, scheduleMagazine } from './srs.ts';
+import { formatDay, startOfDay } from './days.ts';
+import {
+    EASE_DEFAULT,
+    newCard,
+    newMagazineSrs,
+    previewIntervals,
+    recallFromOutcome,
+    revisionReason,
+    schedule,
+    scheduleMagazine,
+    type Recall,
+    type ReviewCard,
+    type ScheduleOptions,
+} from './srs.ts';
 import { scoreAttempt } from './scoring.ts';
 
 const noFuzz = { fuzz: false, now: new Date('2026-01-01T00:00:00Z') } as const;
 
-test('grades derive from correctness and speed', () => {
-    assert.equal(gradeFromOutcome({ isCorrect: false, timeSpentMs: 1000 }), 'again');
-    assert.equal(gradeFromOutcome({ isCorrect: true, timeSpentMs: 5_000, medianTimeMs: 20_000 }), 'easy');
-    assert.equal(gradeFromOutcome({ isCorrect: true, timeSpentMs: 20_000, medianTimeMs: 20_000 }), 'good');
-    assert.equal(gradeFromOutcome({ isCorrect: true, timeSpentMs: 60_000, medianTimeMs: 20_000 }), 'hard');
-    assert.equal(gradeFromOutcome({ isCorrect: true, timeSpentMs: 1_000, guessed: true }), 'hard');
+/** Answers a card the same way each time it falls due. */
+function repeat(recalls: Recall[], options: ScheduleOptions = {}) {
+    let card = newCard(noFuzz.now);
+    return recalls.map((recall) => {
+        card = schedule(card, recall, { ...options, fuzz: false, now: card.dueAt }).card;
+        return card;
+    });
+}
+
+const days = (cards: ReviewCard[]) => cards.map((card) => card.intervalDays);
+
+test('recall comes from the rating, and from speed only when there is no rating', () => {
+    assert.equal(recallFromOutcome({ isCorrect: false, timeSpentMs: 1000, confidence: 'sure' }), 'wrong');
+    assert.equal(recallFromOutcome({ isCorrect: true, timeSpentMs: 90_000, confidence: 'sure' }), 'sure');
+    assert.equal(recallFromOutcome({ isCorrect: true, timeSpentMs: 1000, confidence: 'guessed' }), 'guessed');
+    assert.equal(recallFromOutcome({ isCorrect: true, timeSpentMs: 1000, medianTimeMs: 20_000 }), 'sure');
+    assert.equal(recallFromOutcome({ isCorrect: true, timeSpentMs: 60_000, medianTimeMs: 20_000 }), 'unsure');
 });
 
-test('a new card climbs the ladder on repeated success', () => {
-    let card = newCard(noFuzz.now);
-    const intervals: number[] = [];
-    for (let i = 0; i < 5; i++) {
-        card = schedule(card, 'good', { ...noFuzz, now: card.dueAt }).card;
-        intervals.push(card.intervalDays);
-    }
-    assert.deepEqual(intervals, [1, 3, 7, 14, 30]);
-    assert.equal(card.state, 'review');
+test('sure answers climb the ladder and then hold at the top', () => {
+    const cards = repeat(Array(9).fill('sure'));
+    assert.deepEqual(days(cards), [1, 3, 7, 14, 30, 60, 120, 240, 240]);
+    assert.equal(cards.at(-1)!.state, 'review');
 });
 
-test('a wrong answer resets the interval and costs ease', () => {
-    let card = newCard(noFuzz.now);
-    for (let i = 0; i < 4; i++) card = schedule(card, 'good', { ...noFuzz, now: card.dueAt }).card;
-    const before = card.ease;
+test('unsure answers always move at least a day further out', () => {
+    assert.deepEqual(days(repeat(Array(7).fill('unsure'))), [1, 2, 3, 4, 5, 6, 7]);
+});
 
-    card = schedule(card, 'again', { ...noFuzz, now: card.dueAt }).card;
-    assert.equal(card.intervalDays, 1);
-    assert.equal(card.lapses, 1);
-    assert.equal(card.state, 'learning');
-    assert.ok(card.ease < before);
+test('sure never shortens the gap', () => {
+    const long: ReviewCard = { ...newCard(noFuzz.now), rung: 0, ease: 1.3, intervalDays: 8, reps: 6 };
+    assert.ok(schedule(long, 'sure', noFuzz).card.intervalDays > 8);
+    // Left over from the old speed bonus, beyond the last step.
+    const old: ReviewCard = { ...newCard(noFuzz.now), rung: 7, ease: 2.8, intervalDays: 349, reps: 6 };
+    assert.equal(schedule(old, 'sure', noFuzz).card.intervalDays, 349);
+});
+
+test('a guess comes back tomorrow without counting as a miss', () => {
+    const cards = repeat(['sure', 'sure', 'sure', 'sure', 'guessed', 'sure']);
+    assert.deepEqual(days(cards), [1, 3, 7, 14, 1, 3]);
+    assert.equal(cards[4]!.lapses, 0);
+    assert.equal(cards[4]!.state, 'learning');
+});
+
+test('a wrong answer resets the interval and costs ease, which sure answers win back', () => {
+    const cards = repeat(['sure', 'sure', 'sure', 'sure', 'wrong', 'sure', 'sure', 'sure']);
+    const missed = cards[4]!;
+    assert.equal(missed.intervalDays, 1);
+    assert.equal(missed.lapses, 1);
+    assert.equal(missed.state, 'learning');
+    assert.ok(missed.ease < EASE_DEFAULT);
+    assert.equal(cards.at(-1)!.ease, EASE_DEFAULT);
 });
 
 test('repeated lapses flag a leech', () => {
-    let card = newCard(noFuzz.now);
-    for (let i = 0; i < 4; i++) card = schedule(card, 'again', { ...noFuzz, now: card.dueAt }).card;
+    const card = repeat(Array(4).fill('wrong')).at(-1)!;
     assert.equal(card.state, 'leech');
     assert.equal(card.ease, 1.7);
 });
 
+test('the rating buttons preview what the scheduler will do', () => {
+    const card = repeat(['sure', 'sure']).at(-1)!;
+    assert.deepEqual(previewIntervals(card, { now: card.dueAt }), { guessed: 1, unsure: 4, sure: 7 });
+});
+
+test('questions fall due at the start of the learner\'s own day', () => {
+    // 9 pm on 1 January in Kolkata, and 11 pm on 31 December in New York.
+    const kolkata = schedule(newCard(), 'sure', { fuzz: false, now: new Date('2026-01-01T15:30:00Z'), timeZone: 'Asia/Kolkata' });
+    assert.equal(kolkata.card.dueAt.toISOString(), '2026-01-01T18:30:00.000Z');
+    const newYork = schedule(newCard(), 'sure', { fuzz: false, now: new Date('2026-01-01T04:00:00Z'), timeZone: 'America/New_York' });
+    assert.equal(newYork.card.dueAt.toISOString(), '2026-01-01T05:00:00.000Z');
+});
+
+test('the start of a day follows daylight saving', () => {
+    assert.equal(startOfDay('2026-03-08', 'America/New_York').toISOString(), '2026-03-08T05:00:00.000Z');
+    assert.equal(startOfDay('2026-03-09', 'America/New_York').toISOString(), '2026-03-09T04:00:00.000Z');
+});
+
 test('intervals never overshoot the exam date', () => {
-    const now = new Date('2026-01-01T00:00:00Z');
-    const examDate = new Date('2026-01-10T00:00:00Z');
+    const now = new Date('2026-01-01T15:30:00Z');
+    const options = { fuzz: false, now, examDate: '2026-01-10', timeZone: 'Asia/Kolkata' };
     let card = newCard(now);
     for (let i = 0; i < 6; i++) {
-        card = schedule(card, 'easy', { fuzz: false, now, examDate }).card;
-        assert.ok(card.dueAt < examDate, `due ${card.dueAt.toISOString()} must precede the exam`);
+        card = schedule(card, 'sure', options).card;
+        assert.ok(formatDay(card.dueAt, 'Asia/Kolkata') < '2026-01-10', `due ${card.dueAt.toISOString()} must precede the exam`);
     }
+    assert.equal(card.intervalDays, 8);
+    // With the exam tomorrow there is no earlier day left to use.
+    assert.equal(schedule(newCard(now), 'sure', { ...options, examDate: '2026-01-02' }).card.intervalDays, 1);
+});
+
+test('the reason a question is queued uses only what was recorded', () => {
+    const today = '2026-01-10';
+    assert.equal(
+        revisionReason({ last: { isCorrect: true, confidence: 'sure' }, lastDay: '2026-01-03', dueDay: '2026-01-10', today, lapses: 0 }),
+        'You got this right 7 days ago. It is due today.',
+    );
+    assert.equal(
+        revisionReason({ last: { isCorrect: true, confidence: 'guessed' }, lastDay: '2026-01-08', dueDay: '2026-01-09', today, lapses: 0 }),
+        'You guessed this right 2 days ago. It was due yesterday.',
+    );
+    assert.equal(
+        revisionReason({ last: { isCorrect: false, confidence: null }, lastDay: '2026-01-05', dueDay: '2026-01-06', today, lapses: 4 }),
+        'You missed this 5 days ago. It was due 4 days ago. You have missed it 4 times in all.',
+    );
+    assert.equal(revisionReason({ last: null, lastDay: null, dueDay: today, today, lapses: 0 }), 'It is due today.');
 });
 
 test('the BPSC CSV header shape maps automatically', () => {

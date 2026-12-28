@@ -1,41 +1,19 @@
-import { useMutation } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
-import { api } from '@/lib/api';
-import type { SmartFilter } from '@/lib/types';
+import type { SmartFilter, TestConfig } from '@/lib/types';
+import { useStartAttempt } from '@/lib/useStartAttempt';
 
 export interface QuickTestSpec {
     title: string;
     filter: Partial<SmartFilter>;
-    durationMinutes?: number | null;
-    negativeMarks?: number;
+    /** Clock and marking. Without it the session is untimed, one mark a question. */
+    config?: Partial<TestConfig>;
     mode?: 'exam' | 'practice';
 }
 
-/**
- * Creates an ephemeral smart test and drops the user straight into it — the
- * one-tap path behind every dashboard preset.
- */
+/** Draws a one-off set of questions and drops the learner straight into it. Nothing is added to Mock Tests. */
 export function useQuickTest() {
-    const navigate = useNavigate();
-
-    return useMutation({
-        mutationFn: async (spec: QuickTestSpec) => {
-            const { test } = await api.tests.create({
-                title: spec.title,
-                kind: 'smart',
-                filter: spec.filter,
-                config: {
-                    durationMinutes: spec.durationMinutes ?? null,
-                    negativeMarks: spec.negativeMarks ?? 0,
-                    shuffleQuestions: true,
-                },
-            });
-
-            return api.attempts.start({ testId: test.id, mode: spec.mode ?? 'practice' });
-        },
-        onSuccess: ({ attempt }) => navigate(`/attempt/${attempt.id}`),
-        onError: (error) =>
-            toast.error(error instanceof Error ? error.message : 'Could not start that session'),
-    });
+    const { mutate, isPending } = useStartAttempt();
+    return {
+        isPending,
+        mutate: ({ title, filter, config = {}, mode = 'practice' }: QuickTestSpec) => mutate({ title, filter, mode, config }),
+    };
 }

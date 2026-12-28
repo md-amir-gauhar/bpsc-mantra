@@ -374,6 +374,12 @@ export function ImportPage() {
                                     <p className="mt-1.5 text-[12px] text-ink-faint">
                                         Leave blank to add the questions to your library without creating a test.
                                     </p>
+                                    {testTitle.trim() && summary.valid.length > LIMITS.maxQuestionsPerTest && (
+                                        <p className="mt-1.5 text-[12px] text-warn">
+                                            A test holds up to {LIMITS.maxQuestionsPerTest} questions, so this one gets the first{' '}
+                                            {LIMITS.maxQuestionsPerTest}. All {summary.valid.length} are added to the library.
+                                        </p>
+                                    )}
                                 </div>
 
                                 <div>

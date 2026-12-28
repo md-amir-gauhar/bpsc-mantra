@@ -1,16 +1,21 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, LogOut, Plus, Tags, Target, Trash2 } from 'lucide-react';
+import { LogOut, Plus, Tags, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { EXAM_IDS, EXAMS, type ExamId } from '@mantra/shared';
 import { useAuth } from '@/auth/AuthProvider';
 import { api } from '@/lib/api';
 import { NotificationSettings } from '@/components/NotificationSettings';
 import { useMe } from '@/lib/useMe';
-import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Input, Label, Skeleton } from '@/components/ui';
+import { FreeTargetNote } from '@/components/Pro';
+import { planStatus } from '@/pages/PlansPage';
+import { Button, Card, CardBody, CardHeader, CardTitle, Input, Label, Select, Skeleton } from '@/components/ui';
 
 export function SettingsPage() {
     const { signOut } = useAuth();
     const queryClient = useQueryClient();
+    const navigate = useNavigate();
 
     const me = useMe();
     const labels = useQuery({ queryKey: ['labels'], queryFn: api.labels.tree });
@@ -18,6 +23,7 @@ export function SettingsPage() {
     const [displayName, setDisplayName] = useState('');
     const [dailyGoal, setDailyGoal] = useState(30);
     const [reviewDailyCap, setReviewDailyCap] = useState(200);
+    const [targetExam, setTargetExam] = useState<ExamId | ''>('');
     const [examDate, setExamDate] = useState('');
     const [newGroup, setNewGroup] = useState('');
 
@@ -27,6 +33,7 @@ export function SettingsPage() {
         setDisplayName(user.displayName ?? '');
         setDailyGoal(user.dailyGoal);
         setReviewDailyCap(user.reviewDailyCap);
+        setTargetExam(user.targetExam ?? '');
         setExamDate(user.examDate ?? '');
     }, [me.data]);
 
@@ -36,11 +43,12 @@ export function SettingsPage() {
                 displayName: displayName.trim() || undefined,
                 dailyGoal,
                 reviewDailyCap,
+                targetExam: targetExam || undefined,
                 examDate: examDate || null,
             }),
         onSuccess: () => {
             void queryClient.invalidateQueries();
-            toast.success('Settings saved');
+            toast.success('Changes saved');
         },
         onError: (error) => toast.error(error instanceof Error ? error.message : 'Could not save'),
     });
@@ -69,13 +77,13 @@ export function SettingsPage() {
     return (
         <div className="mx-auto max-w-2xl space-y-6">
             <header>
-                <h1 className="text-[26px] font-bold tracking-tight">Settings</h1>
+                <h1 className="text-[26px] font-bold tracking-tight text-navy">Profile</h1>
                 <p className="mt-1 text-sm text-ink-muted">{me.data?.user.email}</p>
             </header>
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Profile</CardTitle>
+                    <CardTitle>Preparation</CardTitle>
                 </CardHeader>
                 <CardBody className="space-y-4 pt-4">
                     <div>
@@ -85,9 +93,7 @@ export function SettingsPage() {
 
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div>
-                            <Label>
-                                <Target className="mr-1 inline h-3 w-3" /> Daily goal (questions)
-                            </Label>
+                            <Label>Daily target (questions)</Label>
                             <Input
                                 type="number"
                                 min={5}
@@ -95,9 +101,10 @@ export function SettingsPage() {
                                 value={dailyGoal}
                                 onChange={(event) => setDailyGoal(Number(event.target.value))}
                             />
+                            <FreeTargetNote limits={me.data?.user.limits} target={dailyGoal} />
                         </div>
                         <div>
-                            <Label>Max reviews per day</Label>
+                            <Label>Most revision questions per day</Label>
                             <Input
                                 type="number"
                                 min={10}
@@ -109,13 +116,31 @@ export function SettingsPage() {
                     </div>
 
                     <div>
-                        <Label>
-                            <CalendarClock className="mr-1 inline h-3 w-3" /> Exam date
-                        </Label>
-                        <Input type="date" value={examDate} onChange={(event) => setExamDate(event.target.value)} />
+                        <Label htmlFor="target-exam">Exam</Label>
+                        <Select
+                            id="target-exam"
+                            value={targetExam}
+                            onChange={(event) => setTargetExam(event.target.value as ExamId)}
+                        >
+                            {!targetExam && <option value="">Choose an exam</option>}
+                            {EXAM_IDS.map((id) => (
+                                <option key={id} value={id}>
+                                    {EXAMS[id].name}
+                                </option>
+                            ))}
+                        </Select>
+                    </div>
+
+                    <div>
+                        <Label htmlFor="exam-date">Exam date</Label>
+                        <Input
+                            id="exam-date"
+                            type="date"
+                            value={examDate}
+                            onChange={(event) => setExamDate(event.target.value)}
+                        />
                         <p className="mt-1.5 text-[12px] text-ink-faint">
-                            Set this and the scheduler compresses intervals so every question gets one last pass before
-                            the exam.
+                            With a date set, new revision dates fall before your exam.
                         </p>
                     </div>
 
@@ -128,96 +153,118 @@ export function SettingsPage() {
             </Card>
 
             {me.data && <NotificationSettings user={me.data.user} />}
-            {me.data?.user.isAdmin && <CatalogAdmins email={me.data.user.email} />}
+            {me.data?.user.isAdmin && (
+                <>
+                    <MemberList
+                        title="Catalog admins"
+                        help="Grant access by Google email after the user signs in."
+                        queryKey="catalog-admins"
+                        list={async () => (await api.admin.list()).admins}
+                        change={api.admin.update}
+                        keep={me.data.user.email}
+                    />
+                    <MemberList
+                        title="Pro members"
+                        help="Give Pro by Google email after the learner signs in. No payment is taken."
+                        queryKey="pro-members"
+                        list={async () => (await api.admin.pro()).members}
+                        change={api.admin.setPro}
+                    />
+                </>
+            )}
 
-            <Card>
-                <CardHeader>
-                    <div>
-                        <CardTitle>
-                            <Tags className="mr-1.5 inline h-4 w-4" /> Labels
-                        </CardTitle>
-                        <p className="mt-0.5 text-[13px] text-ink-muted">
-                            Groups become filter facets when you build smart tests.
-                        </p>
-                    </div>
-                </CardHeader>
-                <CardBody className="space-y-4 pt-4">
-                    <form
-                        className="flex gap-2"
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            if (newGroup.trim()) createGroup.mutate();
-                        }}
-                    >
-                        <Input
-                            value={newGroup}
-                            onChange={(event) => setNewGroup(event.target.value)}
-                            placeholder="New group, e.g. Subject"
-                        />
-                        <Button type="submit" variant="secondary" loading={createGroup.isPending}>
-                            <Plus className="h-4 w-4" /> Add
-                        </Button>
-                    </form>
-
-                    {labels.data?.groups.length ? (
-                        <div className="space-y-4">
-                            {labels.data.groups.map((group) => (
-                                <div key={group.id}>
-                                    <div className="mb-2 flex items-center gap-2">
-                                        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: group.color }} />
-                                        <span className="text-[13px] font-medium">{group.name}</span>
-                                        <span className="num text-[11px] text-ink-faint">{group.labels.length}</span>
-                                        {!group.readOnly && <button
-                                            type="button"
-                                            onClick={() => {
-                                                if (confirm(`Delete "${group.name}" and all its labels?`)) removeGroup.mutate(group.id);
-                                            }}
-                                            className="ml-auto rounded p-1 text-ink-faint hover:bg-bad/10 hover:text-bad"
-                                            aria-label="Delete group"
-                                        >
-                                            <Trash2 className="h-3.5 w-3.5" />
-                                        </button>}
-                                    </div>
-                                    <div className="flex flex-wrap gap-1.5">
-                                        {group.labels.map((label) => (
-                                            <span
-                                                key={label.id}
-                                                className="group inline-flex items-center gap-1.5 rounded-full border border-line-soft px-2.5 py-1 text-[12px] text-ink-muted"
-                                            >
-                                                {label.name}
-                                                <span className="num text-[10px] text-ink-faint">{label.questionCount}</span>
-                                                {!group.readOnly && <button
-                                                    type="button"
-                                                    onClick={() => removeLabel.mutate(label.id)}
-                                                    className="opacity-0 transition-opacity hover:text-bad group-hover:opacity-100"
-                                                    aria-label={`Delete ${label.name}`}
-                                                >
-                                                    <Trash2 className="h-3 w-3" />
-                                                </button>}
-                                            </span>
-                                        ))}
-                                        {!group.labels.length && (
-                                            <span className="text-[12px] text-ink-faint">No labels in this group yet.</span>
-                                        )}
-                                    </div>
-                                </div>
-                            ))}
+            {me.data?.user.isAdmin && (
+                <Card>
+                    <CardHeader>
+                        <div>
+                            <CardTitle>
+                                <Tags className="mr-1.5 inline h-4 w-4" /> Labels
+                            </CardTitle>
+                            <p className="mt-0.5 text-[13px] text-ink-muted">
+                                Subject and Topic drive practice filters and the weakest-topics list.
+                            </p>
                         </div>
-                    ) : (
-                        <p className="text-[13px] text-ink-faint">
-                            No label groups yet. Promote a CSV column during import, or add one above.
-                        </p>
-                    )}
-                </CardBody>
-            </Card>
+                    </CardHeader>
+                    <CardBody className="space-y-4 pt-4">
+                        <form
+                            className="flex gap-2"
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                if (newGroup.trim()) createGroup.mutate();
+                            }}
+                        >
+                            <Input
+                                value={newGroup}
+                                onChange={(event) => setNewGroup(event.target.value)}
+                                placeholder="New group, e.g. Subject"
+                            />
+                            <Button type="submit" variant="secondary" loading={createGroup.isPending}>
+                                <Plus className="h-4 w-4" /> Add
+                            </Button>
+                        </form>
+
+                        {labels.data?.groups.length ? (
+                            <div className="space-y-4">
+                                {labels.data.groups.map((group) => (
+                                    <div key={group.id}>
+                                        <div className="mb-2 flex items-center gap-2">
+                                            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: group.color }} />
+                                            <span className="text-[13px] font-medium">{group.name}</span>
+                                            <span className="num text-[12px] text-ink-faint">{group.labels.length}</span>
+                                            {!group.readOnly && <button
+                                                type="button"
+                                                onClick={() => {
+                                                    if (confirm(`Delete "${group.name}" and all its labels?`)) removeGroup.mutate(group.id);
+                                                }}
+                                                className="ml-auto rounded p-1 text-ink-faint hover:bg-bad/10 hover:text-bad"
+                                                aria-label="Delete group"
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </button>}
+                                        </div>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {group.labels.map((label) => (
+                                                <span
+                                                    key={label.id}
+                                                    className="group inline-flex items-center gap-1.5 rounded-full border border-line-soft px-2.5 py-1 text-[12px] text-ink-muted"
+                                                >
+                                                    {label.name}
+                                                    <span className="num text-[12px] text-ink-faint">{label.questionCount}</span>
+                                                    {!group.readOnly && <button
+                                                        type="button"
+                                                        onClick={() => removeLabel.mutate(label.id)}
+                                                        className="-my-1 -mr-1 rounded p-1 text-ink-faint transition-colors hover:bg-bad/10 hover:text-bad"
+                                                        aria-label={`Delete ${label.name}`}
+                                                    >
+                                                        <Trash2 className="h-3 w-3" />
+                                                    </button>}
+                                                </span>
+                                            ))}
+                                            {!group.labels.length && (
+                                                <span className="text-[12px] text-ink-faint">No labels in this group yet.</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="text-[13px] text-ink-faint">
+                                No label groups yet. Promote a CSV column during import, or add one above.
+                            </p>
+                        )}
+                    </CardBody>
+                </Card>
+            )}
 
             <Card>
                 <CardBody className="flex items-center justify-between gap-4">
                     <div>
                         <p className="text-[13px] font-medium">Plan</p>
-                        <p className="text-[12px] text-ink-faint">Everything is free while Mantra is in early access.</p>
+                        {me.data && <p className="mt-0.5 text-[13px] text-ink-muted">{planStatus(me.data.user)}</p>}
                     </div>
-                    <Badge tone="brand">{me.data?.user.plan ?? 'free'}</Badge>
+                    <Button variant="outline" size="sm" className="shrink-0" onClick={() => navigate('/plans')}>
+                        Free and Pro
+                    </Button>
                 </CardBody>
             </Card>
 
@@ -228,40 +275,56 @@ export function SettingsPage() {
     );
 }
 
-function CatalogAdmins({ email }: { email: string }) {
-    const [newAdmin, setNewAdmin] = useState('');
+/** Accounts with some access, granted and removed by email. */
+function MemberList({
+    title,
+    help,
+    queryKey,
+    list,
+    change,
+    keep,
+}: {
+    title: string;
+    help: string;
+    queryKey: string;
+    list: () => Promise<{ email: string }[]>;
+    change: (email: string, grant: boolean) => Promise<unknown>;
+    /** This account cannot be removed here. */
+    keep?: string;
+}) {
+    const [email, setEmail] = useState('');
     const queryClient = useQueryClient();
-    const admins = useQuery({ queryKey: ['catalog-admins'], queryFn: api.admin.list });
-    const changeRole = useMutation({
-        mutationFn: ({ account, grant }: { account: string; grant: boolean }) => api.admin.update(account, grant),
+    const members = useQuery({ queryKey: [queryKey], queryFn: list });
+    const update = useMutation({
+        mutationFn: ({ account, grant }: { account: string; grant: boolean }) => change(account, grant),
         onSuccess: (_, { grant }) => {
-            if (grant) setNewAdmin('');
-            void queryClient.invalidateQueries({ queryKey: ['catalog-admins'] });
-            toast.success(grant ? 'Admin access granted' : 'Admin access removed');
+            if (grant) setEmail('');
+            void queryClient.invalidateQueries({ queryKey: [queryKey] });
+            toast.success(grant ? 'Access granted' : 'Access removed');
         },
         onError: (error) => toast.error(error.message),
     });
 
     return (
         <Card>
-            <CardHeader><CardTitle>Catalog admins</CardTitle></CardHeader>
+            <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
             <CardBody className="space-y-4 pt-4">
-                <p className="text-[13px] text-ink-muted">Grant access by Google email after the user signs in.</p>
+                <p className="text-[13px] text-ink-muted">{help}</p>
                 <form className="flex gap-2" onSubmit={(event) => {
                     event.preventDefault();
-                    if (newAdmin.trim()) changeRole.mutate({ account: newAdmin.trim(), grant: true });
+                    if (email.trim()) update.mutate({ account: email.trim(), grant: true });
                 }}>
-                    <Input type="email" aria-label="Google email" value={newAdmin}
-                        onChange={(event) => setNewAdmin(event.target.value)} required />
-                    <Button type="submit" loading={changeRole.isPending}>Grant access</Button>
+                    <Input type="email" aria-label={`${title}: Google email`} value={email}
+                        onChange={(event) => setEmail(event.target.value)} required />
+                    <Button type="submit" className="shrink-0" loading={update.isPending}>Grant access</Button>
                 </form>
-                {admins.isError && <p role="alert" className="text-sm text-bad">{admins.error.message}</p>}
-                {admins.isPending && <Skeleton className="h-8" />}
-                {admins.data?.admins.map((admin) => (
-                    <div className="flex items-center justify-between gap-2 text-sm" key={admin.email}>
-                        <span className="min-w-0 break-all">{admin.email}</span>
-                        {admin.email !== email && <Button variant="ghost" size="sm" disabled={changeRole.isPending}
-                            onClick={() => changeRole.mutate({ account: admin.email, grant: false })}>
+                {members.isError && <p role="alert" className="text-sm text-bad">{members.error.message}</p>}
+                {members.isPending && <Skeleton className="h-8" />}
+                {members.data?.map((member) => (
+                    <div className="flex items-center justify-between gap-2 text-sm" key={member.email}>
+                        <span className="min-w-0 break-all">{member.email}</span>
+                        {member.email !== keep && <Button variant="ghost" size="sm" disabled={update.isPending}
+                            onClick={() => update.mutate({ account: member.email, grant: false })}>
                             Remove
                         </Button>}
                     </div>

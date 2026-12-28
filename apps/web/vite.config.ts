@@ -20,12 +20,12 @@ export default defineConfig({
                 globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
             },
             manifest: {
-                name: 'Mantra — exam practice that remembers',
-                short_name: 'Mantra',
+                name: 'BPSC Mantra',
+                short_name: 'BPSC Mantra',
                 description:
-                    'Turn any CSV of MCQs into mock tests and let spaced repetition decide what you drill each day.',
-                theme_color: '#08080f',
-                background_color: '#08080f',
+                    'Daily MCQ practice and spaced revision for BPSC and other Bihar government exams.',
+                theme_color: '#142b49',
+                background_color: '#f7f8fa',
                 display: 'standalone',
                 orientation: 'portrait',
                 scope: '/',
@@ -42,7 +42,7 @@ export default defineConfig({
                     },
                 ],
                 shortcuts: [
-                    { name: 'Review due questions', short_name: 'Review', url: '/review' },
+                    { name: 'Revise due questions', short_name: 'Revise', url: '/review' },
                 ],
             },
         }),
@@ -58,10 +58,9 @@ export default defineConfig({
     build: {
         rollupOptions: {
             output: {
-                // Firebase and Recharts are big and rarely change — keep them cacheable.
+                // Firebase is big and rarely changes — keep it cacheable.
                 manualChunks: {
                     firebase: ['firebase/app', 'firebase/auth'],
-                    charts: ['recharts'],
                     vendor: ['react', 'react-dom', 'react-router-dom', '@tanstack/react-query'],
                 },
             },

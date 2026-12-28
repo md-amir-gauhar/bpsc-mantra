@@ -40,7 +40,7 @@ interface PushPayload {
 }
 
 self.addEventListener('push', (event) => {
-    let payload: PushPayload = { title: 'Mantra', body: 'You have questions waiting.' };
+    let payload: PushPayload = { title: 'BPSC Mantra', body: 'You have questions waiting.' };
     try {
         if (event.data) payload = { ...payload, ...(event.data.json() as PushPayload) };
     } catch {

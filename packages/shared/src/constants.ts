@@ -22,6 +22,45 @@ export type ReviewCardState = (typeof REVIEW_STATES)[number];
 export const REVIEW_GRADES = ['again', 'hard', 'good', 'easy'] as const;
 export type ReviewGrade = (typeof REVIEW_GRADES)[number];
 
+/** Exams a learner can prepare for. `short` is how Home refers to it. */
+export const EXAMS = {
+    bpsc_cce: { name: 'BPSC Combined Competitive Exam (CCE)', short: 'BPSC CCE' },
+    bpsc_tre: { name: 'BPSC Teacher Recruitment Exam (TRE)', short: 'BPSC TRE' },
+    bssc: { name: 'BSSC Graduate or Inter Level', short: 'Your BSSC exam' },
+    bihar_police: { name: 'Bihar Police', short: 'Your Bihar Police exam' },
+    other: { name: 'Another exam, or not sure yet', short: 'Your exam' },
+} as const;
+export type ExamId = keyof typeof EXAMS;
+export const EXAM_IDS = Object.keys(EXAMS) as [ExamId, ...ExamId[]];
+
+/** How sure the learner was of a right answer. */
+export const CONFIDENCES = ['guessed', 'unsure', 'sure'] as const;
+export type Confidence = (typeof CONFIDENCES)[number];
+
+/** Label groups (lower case) whose labels name a previous-year paper. */
+export const PAPER_GROUPS = ['previous year', 'pyq'];
+
+/**
+ * BPSC CCE prelims. Length, time and the one-third penalty are printed on the Commission's
+ * General Studies booklet 19-C/FI/CC/PT-2023; the penalty for a blank is in its notice of 1 May 2026.
+ */
+export const CCE_PATTERN = {
+    questions: 150,
+    durationMinutes: 120,
+    marksPerCorrect: 1,
+    negativeMarks: 1 / 3,
+    blankMarks: 1 / 3,
+} as const;
+
+/** Stored when the learner picks "Not attempted". Not `E`, because some papers have a real option E. */
+export const NOT_ATTEMPTED = '-';
+
+/** Fewer answers than this say too little about accuracy over a period to put a number on it. */
+export const MIN_ACCURACY_ANSWERS = 20;
+
+/** A topic is called weak only with enough answers to support it. */
+export const WEAK_TOPIC = { minAnswers: 10, maxAccuracy: 0.6 } as const;
+
 /** Question status axis used by smart-test filters. */
 export const QUESTION_STATUSES = [
     'all',
@@ -52,6 +91,7 @@ export const DEFAULT_TEST_CONFIG = {
     durationMinutes: 30,
     marksPerCorrect: 1,
     negativeMarks: 0,
+    blankMarks: 0,
     shuffleQuestions: true,
     shuffleOptions: false,
     showExplanationDuringTest: false,

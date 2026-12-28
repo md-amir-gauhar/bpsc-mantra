@@ -72,7 +72,7 @@ export function NotificationSettings({ user }: { user: Me }) {
                         <Bell className="mr-1.5 inline h-4 w-4" /> Reminders
                     </CardTitle>
                     <p className="mt-0.5 text-[13px] text-ink-muted">
-                        A nudge on the day a question is about to slip out of memory.
+                        A reminder on days when questions are due for revision.
                     </p>
                 </div>
             </CardHeader>
@@ -80,23 +80,23 @@ export function NotificationSettings({ user }: { user: Me }) {
             <CardBody className="space-y-5 pt-4">
                 {unsupported ? (
                     <p className="rounded-xl border border-line-soft bg-elevated/60 px-3.5 py-3 text-[13px] text-ink-muted">
-                        This browser can't do push notifications. On iPhone, add Mantra to your home screen
+                        This browser can't do push notifications. On iPhone, add BPSC Mantra to your home screen
                         first — Safari only allows push for installed apps.
                     </p>
                 ) : !serverReady ? (
-                    <p className="rounded-xl border border-warn/25 bg-warn/8 px-3.5 py-3 text-[13px] text-warn">
+                    <p className="rounded-xl border border-accent/25 bg-accent/8 px-3.5 py-3 text-[13px] text-warn">
                         Push isn't configured on the server. Add <span className="font-mono">VAPID_PUBLIC_KEY</span>{' '}
                         and <span className="font-mono">VAPID_PRIVATE_KEY</span> to the API environment.
                     </p>
                 ) : (
                     <div className="flex items-center justify-between gap-4 rounded-xl border border-line-soft bg-elevated/60 px-4 py-3">
                         <div className="flex items-center gap-3">
-                            <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand-500/12 text-brand-300">
+                            <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand/12 text-brand">
                                 {subscribed ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
                             </span>
                             <div>
                                 <p className="text-[13px] font-medium">This device</p>
-                                <p className="text-[11px] text-ink-faint">
+                                <p className="text-[12px] text-ink-faint">
                                     {permission === 'denied'
                                         ? 'Blocked in browser settings'
                                         : subscribed
@@ -108,7 +108,7 @@ export function NotificationSettings({ user }: { user: Me }) {
                         <Button
                             size="sm"
                             variant={subscribed ? 'secondary' : 'primary'}
-                            loading={toggleDevice.isPending || checking}
+                            loading={toggleDevice.isPending || (checking && permission === 'granted')}
                             disabled={permission === 'denied'}
                             onClick={() => toggleDevice.mutate(!subscribed)}
                         >

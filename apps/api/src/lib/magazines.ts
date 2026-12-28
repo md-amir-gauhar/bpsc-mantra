@@ -94,7 +94,8 @@ export async function bumpMagazineSrs(
     ownerId: string,
     magazineId: string,
     passed: boolean,
-    now: Date = new Date(),
+    now: Date,
+    timeZone: string,
 ) {
     const [accessible] = await tx.select({ id: magazines.id }).from(magazines)
         .where(and(eq(magazines.id, magazineId), visibleContent(magazines.ownerId, ownerId)));
@@ -116,6 +117,7 @@ export async function bumpMagazineSrs(
         },
         passed,
         now,
+        timeZone,
     );
 
     const [updated] = await tx

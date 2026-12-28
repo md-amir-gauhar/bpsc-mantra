@@ -1,14 +1,15 @@
-import type { MagazineBox, ReviewCardState, ReviewGrade } from './constants.ts';
+import type { Confidence, MagazineBox, ReviewCardState, ReviewGrade } from './constants.ts';
 import { MAGAZINE_BOX_DAYS } from './constants.ts';
+import { daysBetween, formatDay, shiftDay, startOfDay } from './days.ts';
 
 /**
  * Adaptive-ladder scheduler.
  *
  * A fixed interval ladder keeps scheduling explainable to the user ("you'll see
- * this again in 7 days"), while a per-question ease factor stretches or
- * compresses each rung based on how the user actually performs. Grades are
- * derived from correctness + response time, because MCQ practice gives us no
- * Anki-style self rating.
+ * this again in 7 days"), while a per-question ease factor compresses each rung
+ * for questions the learner keeps missing. After a right answer the learner says
+ * how sure they were; tests have no rating, so a slow answer counts as unsure.
+ * The steps are starting points, not a prediction of when something is forgotten.
  */
 
 export const LADDER_DAYS = [1, 3, 7, 14, 30, 60, 120, 240] as const;
@@ -17,22 +18,30 @@ export const EASE_DEFAULT = 2.5;
 export const EASE_MIN = 1.3;
 export const EASE_MAX = 2.8;
 
-const EASE_DELTA: Record<ReviewGrade, number> = {
-    again: -0.2,
-    hard: -0.15,
-    good: 0,
-    easy: 0.15,
+/** What an answer says about memory: a miss, or a right answer and how sure it was. */
+export type Recall = 'wrong' | Confidence;
+
+const EASE_DELTA: Record<Recall, number> = {
+    wrong: -0.2,
+    guessed: -0.15,
+    unsure: -0.15,
+    sure: 0.1,
+};
+
+const GRADE: Record<Recall, ReviewGrade> = {
+    wrong: 'again',
+    guessed: 'hard',
+    unsure: 'hard',
+    sure: 'good',
 };
 
 export const LEECH_THRESHOLD = 4;
-export const EASY_BONUS = 1.3;
-export const HARD_MULTIPLIER = 1.2;
+export const UNSURE_MULTIPLIER = 1.2;
 export const MAX_INTERVAL_DAYS = 365 * 2;
 export const DAY_MS = 86_400_000;
 
 /** Fallback when a question has no aggregated timing data yet. */
 export const DEFAULT_MEDIAN_MS = 30_000;
-const FAST_RATIO = 0.6;
 const SLOW_RATIO = 1.5;
 
 export interface ReviewCard {
@@ -51,10 +60,10 @@ export interface ScheduleOptions {
     /** Spread due dates by ±5% so a big import doesn't all come back on one day. */
     fuzz?: boolean;
     rng?: () => number;
-    /**
-     * Exam date. Intervals are clamped so every card gets one last pass before it.
-     */
-    examDate?: Date | null;
+    /** Exam day (`YYYY-MM-DD`). Intervals are clamped so every card gets one last pass before it. */
+    examDate?: string | null;
+    /** Due dates land at the start of a day here, so a question never waits for the hour it was last seen. */
+    timeZone?: string;
     maxIntervalDays?: number;
 }
 
@@ -71,30 +80,21 @@ export function newCard(now: Date = new Date()): ReviewCard {
     };
 }
 
-export interface GradeInput {
+export interface Outcome {
     isCorrect: boolean;
     timeSpentMs: number;
-    /** Median response time across all users for this question, if known. */
+    /** The learner's average time on this question, if known. */
     medianTimeMs?: number | null;
-    /** User explicitly tapped "I guessed" — never reward a lucky hit. */
-    guessed?: boolean;
+    /** The learner's own rating. Absent for tests. */
+    confidence?: Confidence | null;
 }
 
-export function gradeFromOutcome({
-    isCorrect,
-    timeSpentMs,
-    medianTimeMs,
-    guessed = false,
-}: GradeInput): ReviewGrade {
-    if (!isCorrect) return 'again';
-    if (guessed) return 'hard';
+export function recallFromOutcome({ isCorrect, timeSpentMs, medianTimeMs, confidence }: Outcome): Recall {
+    if (!isCorrect) return 'wrong';
+    if (confidence) return confidence;
 
-    const median =
-        medianTimeMs && medianTimeMs > 0 ? medianTimeMs : DEFAULT_MEDIAN_MS;
-
-    if (timeSpentMs <= median * FAST_RATIO) return 'easy';
-    if (timeSpentMs <= median * SLOW_RATIO) return 'good';
-    return 'hard';
+    const median = medianTimeMs && medianTimeMs > 0 ? medianTimeMs : DEFAULT_MEDIAN_MS;
+    return timeSpentMs > median * SLOW_RATIO ? 'unsure' : 'sure';
 }
 
 function clampEase(ease: number): number {
@@ -106,54 +106,54 @@ function ladderAt(rung: number): number {
     return LADDER_DAYS[index] ?? 1;
 }
 
-export function addDays(from: Date, days: number): Date {
-    return new Date(from.getTime() + days * DAY_MS);
-}
-
 export interface ScheduleResult {
     card: ReviewCard;
     grade: ReviewGrade;
     previousIntervalDays: number;
 }
 
-export function schedule(
-    card: ReviewCard,
-    grade: ReviewGrade,
-    options: ScheduleOptions = {},
-): ScheduleResult {
+export function schedule(card: ReviewCard, recall: Recall, options: ScheduleOptions = {}): ScheduleResult {
     const {
         now = new Date(),
         fuzz = true,
         rng = Math.random,
         examDate = null,
+        timeZone = 'UTC',
         maxIntervalDays = MAX_INTERVAL_DAYS,
     } = options;
 
-    const previousIntervalDays = card.intervalDays;
-    const ease = clampEase(card.ease + EASE_DELTA[grade]);
+    const previous = card.intervalDays;
+    const topRung = LADDER_DAYS.length - 1;
+    let ease = clampEase(card.ease + EASE_DELTA[recall]);
+    // Sure answers win back lost ease, but never push it past the default.
+    if (recall === 'sure') ease = Math.max(card.ease, Math.min(ease, EASE_DEFAULT));
 
     let rung = card.rung;
     let lapses = card.lapses;
     let intervalDays: number;
 
-    switch (grade) {
-        case 'again':
+    switch (recall) {
+        case 'wrong':
             rung = 0;
             lapses += 1;
             intervalDays = 1;
             break;
-        case 'hard':
+        case 'guessed':
+            rung = 0;
+            intervalDays = 1;
+            break;
+        case 'unsure':
             rung = Math.max(rung, 0);
-            intervalDays = Math.max(1, Math.round(Math.max(card.intervalDays, 1) * HARD_MULTIPLIER));
+            intervalDays = Math.max(previous + 1, Math.round(previous * UNSURE_MULTIPLIER));
             break;
-        case 'good':
-            rung = rung + 1;
-            intervalDays = Math.round(ladderAt(rung) * (ease / EASE_DEFAULT));
+        case 'sure': {
+            const daysAt = (step: number) => Math.round(ladderAt(step) * (ease / EASE_DEFAULT));
+            rung = Math.min(rung + 1, topRung);
+            // Unsure answers can carry the gap past the next step; skip the ones already behind.
+            while (rung < topRung && daysAt(rung) <= previous) rung += 1;
+            intervalDays = Math.max(daysAt(rung), previous);
             break;
-        case 'easy':
-            rung = rung + 2;
-            intervalDays = Math.round(ladderAt(rung) * (ease / EASE_DEFAULT) * EASY_BONUS);
-            break;
+        }
     }
 
     intervalDays = Math.min(Math.max(1, intervalDays), maxIntervalDays);
@@ -161,49 +161,71 @@ export function schedule(
     if (fuzz && intervalDays >= 7) {
         const spread = Math.round(intervalDays * 0.05);
         intervalDays += Math.round((rng() * 2 - 1) * spread);
-        intervalDays = Math.max(1, intervalDays);
     }
 
-    let dueAt = addDays(now, intervalDays);
+    const today = formatDay(now, timeZone);
 
-    // Never let a card fall due after the exam — pull it back to the day before.
-    if (examDate && dueAt > examDate) {
-        const lastChance = addDays(examDate, -1);
-        if (lastChance > now) {
-            dueAt = lastChance;
-            intervalDays = Math.max(1, Math.round((dueAt.getTime() - now.getTime()) / DAY_MS));
-        }
+    // Never let a card fall due on or after the exam; use the day before while there is one.
+    if (examDate) {
+        const daysLeft = daysBetween(today, examDate);
+        if (daysLeft >= 2) intervalDays = Math.min(intervalDays, daysLeft - 1);
     }
 
-    const reps = card.reps + 1;
     let state: ReviewCardState;
     if (lapses >= LEECH_THRESHOLD) state = 'leech';
-    else if (grade === 'again' || rung < 2) state = 'learning';
+    else if (rung < 2) state = 'learning';
     else state = 'review';
 
     return {
         card: {
-            rung: Math.min(rung, LADDER_DAYS.length - 1),
+            rung,
             ease,
             intervalDays,
-            reps,
+            reps: card.reps + 1,
             lapses,
             state,
-            dueAt,
+            dueAt: startOfDay(shiftDay(today, intervalDays), timeZone),
             lastReviewedAt: now,
         },
-        grade,
-        previousIntervalDays,
+        grade: GRADE[recall],
+        previousIntervalDays: previous,
     };
 }
 
-/** Convenience wrapper: outcome in, next card out. */
-export function review(
-    card: ReviewCard,
-    outcome: GradeInput,
-    options: ScheduleOptions = {},
-): ScheduleResult {
-    return schedule(card, gradeFromOutcome(outcome), options);
+/** Days until the next revision for each rating, before the small random spread. */
+export function previewIntervals(card: ReviewCard, options: ScheduleOptions = {}): Record<Confidence, number> {
+    const days = (recall: Confidence) => schedule(card, recall, { ...options, fuzz: false }).card.intervalDays;
+    return { guessed: days('guessed'), unsure: days('unsure'), sure: days('sure') };
+}
+
+export interface RevisionHistory {
+    /** The most recent answer, if one was logged. */
+    last: { isCorrect: boolean; confidence: Confidence | null } | null;
+    lastDay: string | null;
+    dueDay: string;
+    today: string;
+    lapses: number;
+}
+
+/** Why a question is in the queue, told from recorded answers only. */
+export function revisionReason({ last, lastDay, dueDay, today, lapses }: RevisionHistory): string {
+    const ago = (day: string) => {
+        const days = daysBetween(day, today);
+        if (days <= 0) return 'today';
+        return days === 1 ? 'yesterday' : `${days} days ago`;
+    };
+
+    const sentences: string[] = [];
+    if (last && lastDay) {
+        const when = ago(lastDay);
+        if (!last.isCorrect) sentences.push(`You missed this ${when}.`);
+        else if (last.confidence === 'guessed') sentences.push(`You guessed this right ${when}.`);
+        else if (last.confidence === 'unsure') sentences.push(`You were unsure of this ${when}.`);
+        else sentences.push(`You got this right ${when}.`);
+    }
+    sentences.push(dueDay >= today ? 'It is due today.' : `It was due ${ago(dueDay)}.`);
+    if (lapses >= LEECH_THRESHOLD) sentences.push(`You have missed it ${lapses} times in all.`);
+    return sentences.join(' ');
 }
 
 export function isDue(card: ReviewCard, now: Date = new Date()): boolean {
@@ -266,6 +288,7 @@ export function scheduleMagazine(
     card: MagazineSrsCard,
     passed: boolean,
     now: Date = new Date(),
+    timeZone = 'UTC',
 ): MagazineSrsCard {
     const maxBox = MAGAZINE_BOX_DAYS.length - 1;
     let nextBox: number;
@@ -277,7 +300,7 @@ export function scheduleMagazine(
     return {
         box: nextBox,
         lastReviewedAt: now,
-        nextDueAt: new Date(now.getTime() + days * DAY_MS),
+        nextDueAt: startOfDay(shiftDay(formatDay(now, timeZone), days), timeZone),
     };
 }
 

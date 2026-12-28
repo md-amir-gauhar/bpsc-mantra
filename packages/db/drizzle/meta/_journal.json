@@ -29,6 +29,20 @@
       "when": 1797589509053,
       "tag": "0003_gifted_vampiro",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798452802032,
+      "tag": "0004_revision_confidence",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798453385090,
+      "tag": "0005_target_exam",
+      "breakpoints": true
     }
   ]
 }

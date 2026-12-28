@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { eq } from 'drizzle-orm';
 import { questions, users } from '@mantra/db';
+import { LIMITS } from '@mantra/shared';
 import { app } from '../src/app.ts';
 import { db } from '../src/db.ts';
 import { devBypassEnabled, env } from '../src/env.ts';
@@ -106,4 +107,39 @@ await call(other, 'GET', '/admin');
 await call(other, 'PATCH', '/admin', 400, { email: other, isAdmin: false });
 await call(admin, 'PATCH', '/admin', 200, { email: other, isAdmin: false });
 await call(other, 'GET', '/admin', 403);
+// Signing in with a new uid but a known verified email keeps the same account.
+const relogin = 'catalog-relogin@mantra.test';
+const [existing] = await db.insert(users).values({ firebaseUid: 'previous-uid', email: relogin }).returning({ id: users.id });
+const { user: returning } = await call<{ user: { id: string } }>(relogin, 'GET', '/me');
+assert.equal(returning.id, existing!.id);
+
+// A published test reports the capped size it really has, not the size of the CSV.
+const oversized = await call<{ imported: number; test: { id: string } }>(admin, 'POST', '/imports', 201, {
+    fileName: 'oversized.csv',
+    testTitle: 'Oversized paper',
+    questions: Array.from({ length: LIMITS.maxQuestionsPerTest + 1 }, (_, i) => ({ ...input.questions[0]!, stem: `Oversized ${i}` })),
+});
+assert.equal(oversized.imported, LIMITS.maxQuestionsPerTest + 1);
+const { test: capped } = await call<{ test: { questionCount: number; config: { durationMinutes: number } } }>(learner, 'GET', `/tests/${oversized.test.id}`);
+const { questions: cappedQuestions } = await call<{ questions: unknown[] }>(learner, 'GET', `/tests/${oversized.test.id}/questions`);
+assert.equal(cappedQuestions.length, LIMITS.maxQuestionsPerTest);
+assert.equal(capped.questionCount, cappedQuestions.length);
+assert.equal(capped.config.durationMinutes, Math.round(LIMITS.maxQuestionsPerTest * 0.75));
+
+// An attempt can still be closed after an admin deletes every question in it.
+const removed = await call<{ magazine: { id: string } }>(admin, 'POST', '/imports', 201, {
+    fileName: 'removed.csv',
+    newMagazine: { title: 'Removed month', month: 2, year: 2026 },
+    questions: [{ ...input.questions[0]!, stem: 'Soon deleted' }],
+});
+const { test: removedDrill } = await call<{ test: { id: string } }>(learner, 'POST', '/tests', 201, {
+    title: 'Removed drill', kind: 'smart', filter: { magazineIds: [removed.magazine.id] },
+});
+const { attempt: orphan, questions: [doomed] } = await call<{ attempt: { id: string }; questions: { id: string }[] }>(learner, 'POST', '/attempts', 201, { testId: removedDrill.id });
+await call(admin, 'DELETE', `/questions/${doomed!.id}`);
+const { score: emptyScore } = await call<{ score: { total: number; percentage: number } }>(learner, 'POST', `/attempts/${orphan.id}/submit`, 200, { answers: [], durationMs: 1000 });
+assert.deepEqual([emptyScore.total, emptyScore.percentage], [0, 0]);
+const { magazine: untouched } = await call<{ magazine: { nextDueAt: string | null } }>(learner, 'GET', `/magazines/${removed.magazine.id}`);
+assert.equal(untouched.nextDueAt, null);
+
 console.log('Shared catalog and learner isolation passed.');

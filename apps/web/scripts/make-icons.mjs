@@ -14,8 +14,9 @@ import { fileURLToPath } from 'node:url';
 
 const OUT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../public');
 
-const BRAND = [0x74, 0x39, 0xe8];
-const ACCENT = [0x22, 0xd3, 0xee];
+const NAVY = [0x14, 0x2b, 0x49];
+const WHITE = [255, 255, 255];
+const SAFFRON = [0xe9, 0xa2, 0x3b];
 
 const crcTable = (() => {
     const table = new Int32Array(256);
@@ -90,7 +91,7 @@ function blend(dst, offset, [r, g, b], alpha) {
 const BARS = [
     { x: 0.0, height: 1.0 },
     { x: 0.36, height: 0.76 },
-    { x: 0.84, height: 0.52 },
+    { x: 0.84, height: 0.52, color: SAFFRON },
 ];
 const BAR_WIDTH = 0.16;
 
@@ -113,16 +114,8 @@ function render(size, { maskable = false } = {}) {
             const plate = coverage(roundedRectDistance(x + 0.5, y + 0.5, 0, 0, size, size, plateRadius));
             if (plate <= 0) continue;
 
-            // Diagonal brand gradient.
-            const t = Math.min(1, Math.max(0, (x / size) * 0.55 + (y / size) * 0.45));
-            const base = [
-                BRAND[0] + (ACCENT[0] - BRAND[0]) * t,
-                BRAND[1] + (ACCENT[1] - BRAND[1]) * t,
-                BRAND[2] + (ACCENT[2] - BRAND[2]) * t,
-            ];
-            blend(rgba, offset, base, plate);
+            blend(rgba, offset, NAVY, plate);
 
-            let barAlpha = 0;
             for (const bar of BARS) {
                 const height = markHeight * bar.height;
                 const distance = roundedRectDistance(
@@ -134,9 +127,8 @@ function render(size, { maskable = false } = {}) {
                     height,
                     barRadius,
                 );
-                barAlpha = Math.max(barAlpha, coverage(distance));
+                blend(rgba, offset, bar.color ?? WHITE, coverage(distance) * plate);
             }
-            blend(rgba, offset, [255, 255, 255], barAlpha * plate);
         }
     }
 
@@ -161,14 +153,13 @@ for (const [name, size, options] of targets) {
 const bars = BARS.map((bar) => {
     const height = 44 * bar.height;
     const width = 56 * BAR_WIDTH;
-    return `<rect x="${(36 + 56 * bar.x).toFixed(2)}" y="${(74 - height).toFixed(2)}" width="${width.toFixed(2)}" height="${height.toFixed(2)}" rx="${(width / 2).toFixed(2)}" fill="#fff"/>`;
+    return `<rect x="${(36 + 56 * bar.x).toFixed(2)}" y="${(74 - height).toFixed(2)}" width="${width.toFixed(2)}" height="${height.toFixed(2)}" rx="${(width / 2).toFixed(2)}" fill="${bar.color ? '#e9a23b' : '#fff'}"/>`;
 }).join('');
 
 writeFileSync(
     resolve(OUT_DIR, 'favicon.svg'),
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7439e8"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>
-<rect width="128" height="128" rx="28" fill="url(#g)"/>${bars}</svg>
+<rect width="128" height="128" rx="28" fill="#142b49"/>${bars}</svg>
 `,
 );
 console.log('wrote public/favicon.svg');

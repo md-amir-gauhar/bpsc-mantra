@@ -29,6 +29,12 @@ const envSchema = z.object({
         .string()
         .optional()
         .transform((v) => v === 'true'),
+
+    /** Set true to hold free accounts to `FREE_LIMITS`. Until then everybody has everything. */
+    PLAN_LIMITS: z
+        .string()
+        .optional()
+        .transform((v) => v === 'true'),
 });
 
 const parsed = envSchema.safeParse(process.env);

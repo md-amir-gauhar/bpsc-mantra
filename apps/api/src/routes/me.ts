@@ -4,7 +4,9 @@ import { users } from '@mantra/db';
 import { profileUpdateSchema } from '@mantra/shared';
 import { invalidateUser } from '../auth.ts';
 import { db } from '../db.ts';
+import { env } from '../env.ts';
 import { isCatalogAdmin } from '../lib/catalog.ts';
+import { limitsFor } from '../lib/plans.ts';
 import { router } from '../router.ts';
 
 export const meRoute = router()
@@ -17,10 +19,14 @@ export const meRoute = router()
                 displayName: user.displayName,
                 photoUrl: user.photoUrl,
                 plan: user.plan,
+                limits: limitsFor(user),
+                /** Limits are off for everybody. */
+                earlyAccess: !env.PLAN_LIMITS,
                 isAdmin: await isCatalogAdmin(user.id),
                 timezone: user.timezone,
                 dailyGoal: user.dailyGoal,
                 reviewDailyCap: user.reviewDailyCap,
+                targetExam: user.targetExam,
                 examDate: user.examDate,
                 streakCount: user.streakCount,
                 longestStreak: user.longestStreak,

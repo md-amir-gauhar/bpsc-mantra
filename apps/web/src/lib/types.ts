@@ -1,7 +1,10 @@
 import type {
     AttemptMode,
+    Confidence,
     Difficulty,
+    ExamId,
     OptionKey,
+    PlanLimits,
     QuestionStatus,
     SmartFilter,
     TestConfig,
@@ -14,10 +17,14 @@ export interface Me {
     displayName: string | null;
     photoUrl: string | null;
     plan: 'free' | 'pro';
+    /** What the free plan allows, or null when this account has everything. */
+    limits: PlanLimits | null;
+    earlyAccess: boolean;
     isAdmin: boolean;
     timezone: string;
     dailyGoal: number;
     reviewDailyCap: number;
+    targetExam: ExamId | null;
     examDate: string | null;
     streakCount: number;
     longestStreak: number;
@@ -49,6 +56,7 @@ export interface BankQuestion {
     difficulty: Difficulty | null;
     timesAnswered: number;
     shared: boolean;
+    bookmarked: boolean;
     timesCorrect: number;
     totalTimeMs: number;
     createdAt: string;
@@ -89,6 +97,7 @@ export interface PlayableQuestion {
     options: QuestionOption[];
     difficulty: Difficulty | null;
     sourceRef: string | null;
+    bookmarked: boolean;
     correctKey?: string;
     explanation?: string | null;
 }
@@ -128,22 +137,102 @@ export interface SavedAnswer {
 export interface ResultQuestion extends PlayableQuestion {
     correctKey: string;
     explanation: string | null;
+    subject: string | null;
+    subjectId: string | null;
+    topic: string | null;
+    topicId: string | null;
     selectedKey: string | null;
     isCorrect: boolean | null;
     timeSpentMs: number;
     markedForReview: boolean;
 }
 
-export interface ReviewQueueQuestion {
+/** An earlier attempt at the same paper. */
+export interface EarlierAttempt {
+    id: string;
+    score: number;
+    maxScore: number;
+    percentage: number;
+    accuracy: number;
+    submittedAt: string;
+}
+
+export interface RevisionQuestion {
     id: string;
     stem: string;
     options: QuestionOption[];
     correctKey: string;
     explanation: string | null;
-    difficulty: Difficulty | null;
-    reviewState: 'new' | 'learning' | 'review' | 'leech';
-    intervalDays: number;
-    dueAt: string | null;
+    note: string | null;
+    bookmarked: boolean;
+    subject: string | null;
+    topic: string | null;
+    /** Why it is in the queue, from recorded answers. */
+    reason: string;
+    /** Days until it returns, for each rating. */
+    nextDays: Record<Confidence, number>;
+}
+
+/** A subject, topic or previous-year paper to practise. */
+export interface PracticeLabel {
+    id: string;
+    name: string;
+    total: number;
+    tried: number;
+    answers: number;
+    correct: number;
+    subjectId: string | null;
+}
+
+export interface Practice {
+    total: number;
+    unseen: number;
+    wrong: number;
+    bookmarked: number;
+    subjects: PracticeLabel[];
+    topics: PracticeLabel[];
+    papers: PracticeLabel[];
+}
+
+export interface RevisionTopic {
+    /** Null for questions with no Topic or Subject label. */
+    id: string | null;
+    name: string;
+    subject: string | null;
+    practised: number;
+    due: number;
+    overdue: number;
+    priority: number;
+    missed: number;
+    answers: number;
+    correct: number;
+    weak: boolean;
+    lastReviewedAt: string | null;
+    oldestDueAt: string;
+    oldestReviewedAt: string | null;
+}
+
+export interface RevisionSummary {
+    practised: number;
+    due: number;
+    overdue: number;
+    priority: number;
+    nextSession: number;
+    doneToday: number;
+    dailyLimit: number;
+    msPerQuestion: number;
+    topics: RevisionTopic[];
+}
+
+export interface TopicProgress {
+    id: string;
+    name: string;
+    kind: 'subject' | 'topic';
+    answers: number;
+    correct: number;
+    /** In the last four weeks. */
+    recentAnswers: number;
+    recentCorrect: number;
 }
 
 export interface Dashboard {
@@ -153,7 +242,10 @@ export interface Dashboard {
         streak: number;
         longestStreak: number;
         dailyGoal: number;
+        reviewDailyCap: number;
+        targetExam: ExamId | null;
         examDate: string | null;
+        createdAt: string;
         timezone: string;
     };
     bank: { totalQuestions: number; attempted: number; mastered: number };
@@ -180,8 +272,8 @@ export interface Dashboard {
         attempted: number;
         accuracy: number;
     }[];
-    trend: { day: string; percentage: number; attempts: number }[];
     resumable: { id: string; testTitle: string; startedAt: string; questionCount: number } | null;
+    lastTimedTestAt: string | null;
     magazines: MagazineSummary[];
 }
 
@@ -212,4 +304,4 @@ export interface ImportRecord {
     createdAt: string;
 }
 
-export type { AttemptMode, Difficulty, OptionKey, QuestionStatus, SmartFilter, TestConfig, Visibility };
+export type { AttemptMode, Confidence, Difficulty, OptionKey, QuestionStatus, SmartFilter, TestConfig, Visibility };

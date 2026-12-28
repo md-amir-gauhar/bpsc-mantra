@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import {
     attemptAnswers,
     attempts,
@@ -9,13 +9,16 @@ import {
     magazines,
     questionLabels,
     questions,
+    reviewLogs,
     reviewStates,
+    users,
 } from '@mantra/db';
+import { formatDay, shiftDay, startOfDay } from '@mantra/shared';
 import { db } from '../db.ts';
-import { formatDay } from '../lib/review.ts';
 import { router } from '../router.ts';
 import { visibleContent } from '../lib/catalog.ts';
 import { learnerReviewJoin, timesAnswered, timesCorrect, totalTimeMs } from '../lib/questions.ts';
+import { limitsFor, needsPro } from '../lib/plans.ts';
 import { magazineProgress, magazineReviewJoin } from '../lib/magazines.ts';
 
 export const statsRoute = router()
@@ -32,9 +35,10 @@ export const statsRoute = router()
             heatmap,
             recentAttempts,
             labelMastery,
-            trend,
             [inProgress],
             magazineRows,
+            [lastTimed],
+            [streak],
         ] = await Promise.all([
             db
                 .select({
@@ -116,23 +120,6 @@ export const statsRoute = router()
 
             db
                 .select({
-                    day: sql<string>`to_char(${attempts.submittedAt}, 'YYYY-MM-DD')`,
-                    percentage: sql<number>`avg(${attempts.percentage})::float`,
-                    attempts: sql<number>`count(*)::int`,
-                })
-                .from(attempts)
-                .where(
-                    and(
-                        eq(attempts.ownerId, ownerId),
-                        eq(attempts.state, 'submitted'),
-                        sql`${attempts.submittedAt} >= now() - interval '60 days'`,
-                    ),
-                )
-                .groupBy(sql`1`)
-                .orderBy(sql`1`),
-
-            db
-                .select({
                     id: attempts.id,
                     testTitle: attempts.testTitle,
                     startedAt: attempts.startedAt,
@@ -160,6 +147,19 @@ export const statsRoute = router()
                     desc(magazines.month),
                 )
                 .limit(24),
+
+            db
+                .select({ submittedAt: attempts.submittedAt })
+                .from(attempts)
+                .where(and(eq(attempts.ownerId, ownerId), eq(attempts.state, 'submitted'), eq(attempts.mode, 'exam')))
+                .orderBy(desc(attempts.submittedAt))
+                .limit(1),
+
+            // Read fresh: the signed-in user is cached for a minute, and practice changes these.
+            db
+                .select({ count: users.streakCount, longest: users.longestStreak, lastActiveOn: users.lastActiveOn })
+                .from(users)
+                .where(eq(users.id, ownerId)),
         ]);
 
         const bankTotals = bank ?? { totalQuestions: 0, attempted: 0, mastered: 0 };
@@ -169,17 +169,20 @@ export const statsRoute = router()
             user: {
                 displayName: user.displayName,
                 photoUrl: user.photoUrl,
-                streak: user.streakCount,
-                longestStreak: user.longestStreak,
+                // Over once a whole day has passed without practice.
+                streak: streak?.lastActiveOn && streak.lastActiveOn >= shiftDay(today, -1) ? streak.count : 0,
+                longestStreak: streak?.longest ?? 0,
                 dailyGoal: user.dailyGoal,
+                reviewDailyCap: Math.min(user.reviewDailyCap, limitsFor(user)?.revisionPerDay ?? Infinity),
+                targetExam: user.targetExam,
                 examDate: user.examDate,
+                createdAt: user.createdAt,
                 timezone: user.timezone,
             },
             bank: bankTotals,
             review: {
                 ...reviewTotals,
-                // The queue serves unseen questions too, so count them here or the
-                // badge disagrees with what the review page actually shows.
+                // Never answered, so not in the revision queue; Home offers them separately.
                 newCards: bankTotals.totalQuestions - bankTotals.attempted,
             },
             today: {
@@ -191,14 +194,50 @@ export const statsRoute = router()
             heatmap,
             recentAttempts,
             labelMastery,
-            trend,
             resumable: inProgress ?? null,
+            lastTimedTestAt: lastTimed?.submittedAt ?? null,
             magazines: magazineRows.map((row) => ({
                 ...row,
                 box: row.box ?? 0,
                 due: row.nextDueAt ? row.nextDueAt.getTime() <= Date.now() : true,
             })),
         });
+    })
+
+    /** Every answer so far by subject and topic, with the last four weeks counted apart to show change. */
+    .get('/topics', async (c) => {
+        needsPro(c.get('user'), 'Progress by subject and topic is part of Pro.');
+        const { id: ownerId, timezone } = c.get('user');
+        const since = startOfDay(shiftDay(formatDay(new Date(), timezone), -27), timezone).toISOString();
+        const recent = sql`${reviewLogs.reviewedAt} >= ${since}::timestamptz`;
+        const kind = sql<'subject' | 'topic'>`lower(${labelGroups.name})`;
+
+        const topics = await db
+            .select({
+                id: labels.id,
+                name: labels.name,
+                kind,
+                answers: sql<number>`count(*)::int`,
+                correct: sql<number>`(count(*) FILTER (WHERE ${reviewLogs.isCorrect}))::int`,
+                recentAnswers: sql<number>`(count(*) FILTER (WHERE ${recent}))::int`,
+                recentCorrect: sql<number>`(count(*) FILTER (WHERE ${recent} AND ${reviewLogs.isCorrect}))::int`,
+            })
+            .from(reviewLogs)
+            .innerJoin(questions, eq(questions.id, reviewLogs.questionId))
+            .innerJoin(questionLabels, eq(questionLabels.questionId, questions.id))
+            .innerJoin(labels, eq(labels.id, questionLabels.labelId))
+            .innerJoin(labelGroups, eq(labelGroups.id, labels.groupId))
+            .where(
+                and(
+                    eq(reviewLogs.ownerId, ownerId),
+                    visibleContent(questions.ownerId, ownerId),
+                    inArray(kind, ['subject', 'topic']),
+                ),
+            )
+            .groupBy(labels.id, labels.name, labelGroups.name)
+            .orderBy(labels.name);
+
+        return c.json({ topics });
     })
 
     /** Speed vs accuracy — finds the "fast but wrong" traps. */

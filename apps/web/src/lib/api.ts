@@ -1,16 +1,22 @@
 import type {
     AttemptRecord,
     BankQuestion,
+    Confidence,
     Dashboard,
+    EarlierAttempt,
     ImportRecord,
     LabelGroupNode,
     MagazineSummary,
     Me,
     PlayableQuestion,
+    Practice,
     ResultQuestion,
-    ReviewQueueQuestion,
+    RevisionQuestion,
+    RevisionSummary,
     SavedAnswer,
     SmartFilter,
+    TopicProgress,
+    TestConfig,
     TestSummary,
 } from './types';
 
@@ -73,9 +79,13 @@ const del = <T>(path: string) => request<T>(path, { method: 'DELETE' });
 export const api = {
     health: () => get<{ ok: boolean; devAuthBypass: boolean }>('/health'),
 
+    /** Public: whether limits are off for everybody. */
+    plans: () => get<{ earlyAccess: boolean }>('/api/plans'),
     admin: {
         list: () => get<{ admins: { email: string }[] }>('/api/admin'),
         update: (email: string, isAdmin: boolean) => patch<{ ok: true }>('/api/admin', { email, isAdmin }),
+        pro: () => get<{ members: { email: string }[] }>('/api/admin/pro'),
+        setPro: (email: string, pro: boolean) => patch<{ ok: true }>('/api/admin/pro', { email, pro }),
     },
 
     me: {
@@ -88,6 +98,7 @@ export const api = {
                     | 'timezone'
                     | 'dailyGoal'
                     | 'examDate'
+                    | 'targetExam'
                     | 'reviewDailyCap'
                     | 'remindersEnabled'
                     | 'reminderHour'
@@ -172,10 +183,17 @@ export const api = {
         remove: (id: string) => del<{ ok: true }>(`/api/tests/${id}`),
     },
 
+    practice: () => get<Practice>('/api/practice'),
+
     attempts: {
-        list: () => get<{ attempts: (AttemptRecord & { questionCount: number })[] }>('/api/attempts'),
-        start: (body: { testId: string; mode: string }) =>
-            post<{ attempt: AttemptRecord; questions: PlayableQuestion[] }>('/api/attempts', body),
+        /** Timed attempts only, newest first. */
+        mocks: () => get<{ attempts: (AttemptRecord & { questionCount: number })[] }>('/api/attempts?mode=exam'),
+        start: (
+            body:
+                | { testId: string; mode: string }
+                | { title: string; filter: Partial<SmartFilter>; config: Partial<TestConfig>; mode: string },
+        ) =>
+            post<{ attempt: AttemptRecord; questions: PlayableQuestion[]; shortened: boolean }>('/api/attempts', body),
         get: (id: string) =>
             get<{ attempt: AttemptRecord; questions: PlayableQuestion[]; answers: SavedAnswer[] }>(`/api/attempts/${id}`),
         sync: (id: string, answers: unknown[]) => patch<{ saved: number }>(`/api/attempts/${id}`, { answers }),
@@ -185,14 +203,15 @@ export const api = {
                 body,
             ),
         result: (id: string) =>
-            get<{ attempt: AttemptRecord; questions: ResultQuestion[] }>(`/api/attempts/${id}/result`),
+            get<{ attempt: AttemptRecord; questions: ResultQuestion[]; previous: EarlierAttempt[] }>(`/api/attempts/${id}/result`),
         remove: (id: string) => del<{ ok: true }>(`/api/attempts/${id}`),
     },
 
     reviews: {
-        queue: (limit?: number) =>
-            get<{ questions: ReviewQueueQuestion[] }>(`/api/reviews/queue${limit ? `?limit=${limit}` : ''}`),
-        grade: (body: { questionId: string; selectedKey: string | null; timeSpentMs: number; guessed?: boolean }) =>
+        /** `scope` is the query string of the session page: `topic`, `priority`, or nothing for all. */
+        queue: (scope: string) => get<{ questions: RevisionQuestion[] }>(`/api/reviews/queue${scope}`),
+        summary: () => get<RevisionSummary>('/api/reviews/summary'),
+        grade: (body: { questionId: string; selectedKey: string; timeSpentMs: number; confidence?: Confidence }) =>
             post<{
                 isCorrect: boolean;
                 correctKey: string;
@@ -207,6 +226,7 @@ export const api = {
 
     stats: {
         dashboard: () => get<Dashboard>('/api/stats/dashboard'),
+        topics: () => get<{ topics: TopicProgress[] }>('/api/stats/topics'),
         timing: () =>
             get<{ points: { questionId: string; stem: string; avgTimeMs: number; accuracy: number; timesAnswered: number }[] }>(
                 '/api/stats/timing',

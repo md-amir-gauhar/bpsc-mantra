@@ -12,7 +12,7 @@ const STATUS_LABELS: Record<QuestionStatus, string> = {
     correct: 'Always correct',
     bookmarked: 'Bookmarked',
     due: 'Due for review',
-    leech: 'Leeches',
+    leech: 'Stubborn',
 };
 
 const ORDER_LABELS: Record<SmartFilter['order'], string> = {
@@ -86,7 +86,7 @@ export function FilterPanel({
 
             {magazines.data?.magazines.length ? (
                 <div>
-                    <Label>Magazine</Label>
+                    <Label>Month</Label>
                     <Select
                         value={value.magazineIds?.[0] ?? ''}
                         onChange={(event) =>
@@ -96,7 +96,7 @@ export function FilterPanel({
                             })
                         }
                     >
-                        <option value="">Any magazine</option>
+                        <option value="">Any month</option>
                         {magazines.data.magazines.map((magazine) => (
                             <option key={magazine.id} value={magazine.id}>
                                 {magazine.title}
@@ -108,7 +108,7 @@ export function FilterPanel({
 
             {showLimit && (
                 <div>
-                    <Label>Question count — {value.limit ?? 25}</Label>
+                    <Label>Question count: {value.limit ?? 25}</Label>
                     <input
                         type="range"
                         min={5}
@@ -116,7 +116,7 @@ export function FilterPanel({
                         step={5}
                         value={value.limit ?? 25}
                         onChange={(event) => onChange({ ...value, limit: Number(event.target.value) })}
-                        className="w-full accent-brand-500"
+                        className="w-full accent-brand"
                     />
                 </div>
             )}
@@ -129,7 +129,7 @@ export function FilterPanel({
                             <button
                                 type="button"
                                 onClick={() => onChange({ ...value, labelIds: [] })}
-                                className="text-[12px] text-brand-300 hover:text-brand-200"
+                                className="text-[12px] font-medium text-brand underline-offset-4 hover:text-brand-strong hover:underline"
                             >
                                 Clear {selected.size}
                             </button>
@@ -155,13 +155,13 @@ export function FilterPanel({
                                                 className={cn(
                                                     'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] transition-colors',
                                                     active
-                                                        ? 'border-brand-500/45 bg-brand-500/12 text-brand-200'
-                                                        : 'border-line-soft text-ink-muted hover:border-line hover:text-ink',
+                                                        ? 'border-brand/45 bg-brand/12 text-brand-strong'
+                                                        : 'border-line text-ink-muted hover:border-ink-faint/50 hover:bg-raised hover:text-ink',
                                                 )}
                                             >
                                                 {active && <Check className="h-3 w-3" />}
                                                 {label.name}
-                                                <span className="num text-[10px] text-ink-faint">{label.questionCount}</span>
+                                                <span className="num text-[12px] text-ink-faint">{label.questionCount}</span>
                                             </button>
                                         );
                                     })}
@@ -173,7 +173,7 @@ export function FilterPanel({
                         <label className="flex items-center gap-2 text-[12px] text-ink-muted">
                             <input
                                 type="checkbox"
-                                className="accent-brand-500"
+                                className="accent-brand"
                                 checked={value.labelMode === 'all'}
                                 onChange={(event) =>
                                     onChange({ ...value, labelMode: event.target.checked ? 'all' : 'any' })
@@ -186,7 +186,7 @@ export function FilterPanel({
             ) : (
                 <p className="flex items-center gap-2 rounded-xl border border-dashed border-line px-3 py-3 text-[12px] text-ink-faint">
                     <FilterIcon className="h-3.5 w-3.5" />
-                    No labels yet — promote a CSV column during import to create some.
+                    No subjects or topics have been added yet.
                 </p>
             )}
         </div>

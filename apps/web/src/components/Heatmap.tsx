@@ -8,11 +8,11 @@ interface HeatmapProps {
 }
 
 const LEVELS = [
-    'bg-white/4',
-    'bg-brand-900',
-    'bg-brand-700',
-    'bg-brand-500',
-    'bg-brand-300',
+    'bg-line-soft',
+    'bg-brand/25',
+    'bg-brand/50',
+    'bg-brand/75',
+    'bg-brand',
 ] as const;
 
 function level(count: number, ceiling: number): number {
@@ -56,7 +56,7 @@ export function Heatmap({ data, days = 133 }: HeatmapProps) {
                                 key={key}
                                 title={`${count} question${count === 1 ? '' : 's'} on ${format(date, 'd MMM yyyy')}`}
                                 className={cn(
-                                    'h-[11px] w-[11px] rounded-[3px] transition-transform hover:scale-125',
+                                    'h-[11px] w-[11px] rounded-[3px]',
                                     LEVELS[level(count, ceiling)],
                                 )}
                             />
@@ -64,7 +64,7 @@ export function Heatmap({ data, days = 133 }: HeatmapProps) {
                     </div>
                 ))}
             </div>
-            <div className="flex items-center justify-end gap-1.5 text-[11px] text-ink-faint">
+            <div className="flex items-center justify-end gap-1.5 text-[12px] text-ink-faint">
                 Less
                 {LEVELS.map((cls, i) => (
                     <span key={i} className={cn('h-[10px] w-[10px] rounded-[3px]', cls)} />

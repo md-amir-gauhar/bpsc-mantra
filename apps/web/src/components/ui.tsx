@@ -7,6 +7,7 @@ import {
     type ButtonHTMLAttributes,
     type HTMLAttributes,
     type InputHTMLAttributes,
+    type LabelHTMLAttributes,
     type ReactNode,
     type SelectHTMLAttributes,
     type TextareaHTMLAttributes,
@@ -16,43 +17,53 @@ import { cn } from '@/lib/utils';
 /* ---------------------------------------------------------------- Button */
 
 const buttonVariants = {
-    primary:
-        'bg-brand-600 text-white hover:bg-brand-500 active:bg-brand-700 shadow-[0_8px_24px_-10px_rgb(116_57_232/0.9)]',
-    secondary: 'bg-raised text-ink hover:bg-line border border-line-soft',
-    outline: 'border border-line text-ink-muted hover:text-ink hover:border-brand-500/60 hover:bg-brand-500/5',
-    ghost: 'text-ink-muted hover:text-ink hover:bg-white/5',
-    danger: 'bg-bad/15 text-bad border border-bad/30 hover:bg-bad/25',
+    primary: 'bg-brand text-white hover:bg-brand-strong',
+    /** At most one per screen: the next action. */
+    accent: 'bg-accent text-navy hover:bg-accent-strong',
+    secondary: 'bg-surface text-navy border border-line hover:border-ink-faint/50 hover:bg-raised',
+    outline: 'bg-surface text-ink-muted border border-line hover:border-ink-faint/50 hover:bg-raised hover:text-ink',
+    onNavy: 'border border-white/30 text-white hover:border-white/60 hover:bg-white/10',
+    ghost: 'text-ink-muted hover:text-ink hover:bg-ink/5',
+    danger: 'bg-surface text-bad border border-bad/30 hover:border-bad/50 hover:bg-bad/10',
     success: 'bg-good/15 text-good border border-good/30 hover:bg-good/25',
 } as const;
 
 const buttonSizes = {
-    sm: 'h-8 px-3 text-[13px] gap-1.5 rounded-lg',
-    md: 'h-10 px-4 text-sm gap-2 rounded-xl',
+    sm: 'h-9 px-3 text-[13px] gap-1.5 rounded-lg',
+    md: 'h-11 px-4 text-sm gap-2 rounded-xl',
     lg: 'h-12 px-6 text-[15px] gap-2.5 rounded-xl',
-    icon: 'h-9 w-9 rounded-lg justify-center',
+    icon: 'h-10 w-10 rounded-lg justify-center',
 } as const;
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+interface ButtonLook {
     variant?: keyof typeof buttonVariants;
     size?: keyof typeof buttonSizes;
+}
+
+/** For links that should look like buttons. */
+export function buttonClass({ variant = 'primary', size = 'md' }: ButtonLook, className?: string) {
+    return cn(
+        'inline-flex items-center justify-center font-semibold transition-colors duration-150',
+        'disabled:pointer-events-none disabled:opacity-45',
+        buttonVariants[variant],
+        buttonSizes[size],
+        className,
+    );
+}
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, ButtonLook {
     loading?: boolean;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-    { className, variant = 'primary', size = 'md', loading, disabled, children, ...props },
+    { className, variant, size, loading, disabled, children, ...props },
     ref,
 ) {
     return (
         <button
             ref={ref}
             disabled={disabled || loading}
-            className={cn(
-                'inline-flex items-center justify-center font-medium transition-all duration-150',
-                'disabled:pointer-events-none disabled:opacity-45',
-                buttonVariants[variant],
-                buttonSizes[size],
-                className,
-            )}
+            className={buttonClass({ variant, size }, className)}
             {...props}
         >
             {loading && (
@@ -74,7 +85,7 @@ export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElemen
 }
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-    return <h3 className={cn('text-[15px] font-semibold tracking-tight', className)} {...props} />;
+    return <h3 className={cn('text-[15px] font-semibold tracking-tight text-navy', className)} {...props} />;
 }
 
 export function CardBody({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -84,12 +95,11 @@ export function CardBody({ className, ...props }: HTMLAttributes<HTMLDivElement>
 /* ----------------------------------------------------------------- Badge */
 
 const badgeTones = {
-    neutral: 'bg-white/5 text-ink-muted border-line-soft',
-    brand: 'bg-brand-500/12 text-brand-300 border-brand-500/25',
+    neutral: 'bg-ink/5 text-ink-muted border-line-soft',
+    brand: 'bg-brand/12 text-brand-strong border-brand/25',
     good: 'bg-good/12 text-good border-good/25',
-    warn: 'bg-warn/12 text-warn border-warn/25',
+    warn: 'bg-accent/12 text-warn border-accent/25',
     bad: 'bg-bad/12 text-bad border-bad/25',
-    aqua: 'bg-aqua/12 text-aqua border-aqua/25',
 } as const;
 
 export function Badge({
@@ -100,7 +110,7 @@ export function Badge({
     return (
         <span
             className={cn(
-                'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium',
+                'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] font-medium',
                 badgeTones[tone],
                 className,
             )}
@@ -117,9 +127,9 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
             <input
                 ref={ref}
                 className={cn(
-                    'h-10 w-full rounded-xl border border-line-soft bg-elevated px-3.5 text-sm text-ink',
+                    'h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink',
                     'placeholder:text-ink-faint transition-colors',
-                    'hover:border-line focus:border-brand-500/70 focus:outline-none focus:ring-4 focus:ring-brand-500/10',
+                    'hover:border-ink-faint/50 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/20',
                     className,
                 )}
                 {...props}
@@ -134,9 +144,9 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
             <textarea
                 ref={ref}
                 className={cn(
-                    'w-full rounded-xl border border-line-soft bg-elevated px-3.5 py-2.5 text-sm text-ink',
+                    'w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink',
                     'placeholder:text-ink-faint transition-colors resize-y',
-                    'hover:border-line focus:border-brand-500/70 focus:outline-none focus:ring-4 focus:ring-brand-500/10',
+                    'hover:border-ink-faint/50 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/20',
                     className,
                 )}
                 {...props}
@@ -151,9 +161,9 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
             <select
                 ref={ref}
                 className={cn(
-                    'h-10 w-full appearance-none rounded-xl border border-line-soft bg-elevated px-3.5 pr-9 text-sm text-ink',
-                    'bg-[url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' fill=\'none\' stroke=\'%239b9bb4\' stroke-width=\'2\' viewBox=\'0 0 24 24\'%3E%3Cpath d=\'m6 9 6 6 6-6\'/%3E%3C/svg%3E")] bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat',
-                    'hover:border-line focus:border-brand-500/70 focus:outline-none focus:ring-4 focus:ring-brand-500/10',
+                    'h-11 w-full appearance-none rounded-xl border border-line bg-surface px-3.5 pr-9 text-sm text-ink',
+                    'bg-[url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' fill=\'none\' stroke=\'%234f5c73\' stroke-width=\'2\' viewBox=\'0 0 24 24\'%3E%3Cpath d=\'m6 9 6 6 6-6\'/%3E%3C/svg%3E")] bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat',
+                    'hover:border-ink-faint/50 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/20',
                     className,
                 )}
                 {...props}
@@ -162,10 +172,10 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
     },
 );
 
-export function Label({ className, ...props }: HTMLAttributes<HTMLLabelElement>) {
+export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElement>) {
     return (
         <label
-            className={cn('mb-1.5 block text-[12px] font-medium uppercase tracking-wide text-ink-faint', className)}
+            className={cn('mb-1.5 block text-[13px] font-medium text-ink-muted', className)}
             {...props}
         />
     );
@@ -183,16 +193,16 @@ export function Progress({
     tone?: 'brand' | 'good' | 'warn' | 'bad';
 }) {
     const tones = {
-        brand: 'from-brand-500 to-aqua',
-        good: 'from-good to-lime',
-        warn: 'from-warn to-brand-400',
-        bad: 'from-bad to-brand-500',
+        brand: 'bg-brand',
+        good: 'bg-good',
+        warn: 'bg-accent',
+        bad: 'bg-bad',
     } as const;
 
     return (
-        <div className={cn('h-1.5 w-full overflow-hidden rounded-full bg-white/6', className)}>
+        <div className={cn('h-1.5 w-full overflow-hidden rounded-full bg-line-soft', className)}>
             <motion.div
-                className={cn('h-full rounded-full bg-gradient-to-r', tones[tone])}
+                className={cn('h-full rounded-full', tones[tone])}
                 initial={{ width: 0 }}
                 animate={{ width: `${Math.min(100, Math.max(0, value * 100))}%` }}
                 transition={{ type: 'spring', stiffness: 120, damping: 20 }}
@@ -220,16 +230,17 @@ export function Segmented<T extends string>({
                 <button
                     key={option.value}
                     type="button"
+                    aria-pressed={value === option.value}
                     onClick={() => onChange(option.value)}
                     className={cn(
                         'relative rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors',
-                        value === option.value ? 'text-white' : 'text-ink-muted hover:text-ink',
+                        value === option.value ? 'text-white' : 'text-ink-muted hover:bg-raised hover:text-ink',
                     )}
                 >
                     {value === option.value && (
                         <motion.span
                             layoutId={`segmented-${options.map((o) => o.value).join('-')}`}
-                            className="absolute inset-0 rounded-lg bg-brand-600"
+                            className="absolute inset-0 rounded-lg bg-brand"
                             transition={{ type: 'spring', stiffness: 400, damping: 32 }}
                         />
                     )}
@@ -262,7 +273,7 @@ export function EmptyState({
     return (
         <div className="flex flex-col items-center justify-center gap-3 rounded-card border border-dashed border-line px-6 py-14 text-center">
             {icon && (
-                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-500/10 text-brand-300">
+                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-brand/10 text-brand">
                     {icon}
                 </div>
             )}
@@ -312,7 +323,7 @@ export function Modal({
             {open && (
                 <div className="fixed inset-0 z-50 grid place-items-center p-4">
                     <motion.div
-                        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+                        className="absolute inset-0 bg-navy/45"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
@@ -333,7 +344,7 @@ export function Modal({
                     >
                         <div className="flex items-start justify-between gap-4 border-b border-line-soft px-6 py-5">
                             <div>
-                                <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+                                <h2 className="text-lg font-semibold tracking-tight text-navy">{title}</h2>
                                 {description && <p className="mt-1 text-sm text-ink-muted">{description}</p>}
                             </div>
                             <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
@@ -371,7 +382,7 @@ export function Switch({
             <span
                 className={cn(
                     'relative h-5 w-9 rounded-full transition-colors',
-                    checked ? 'bg-brand-600' : 'bg-line',
+                    checked ? 'bg-brand' : 'bg-line',
                 )}
             >
                 <motion.span

@@ -1,19 +1,30 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { AppShell } from '@/components/AppShell';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { ImportPage } from '@/pages/ImportPage';
+import { ProOnly } from '@/components/Pro';
+import { PracticeLayout } from '@/components/PracticeLayout';
 import { LibraryPage } from '@/pages/LibraryPage';
+import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { MagazinesPage } from '@/pages/MagazinesPage';
 import { AttemptPage } from '@/pages/AttemptPage';
+import { PlansPage } from '@/pages/PlansPage';
+import { PracticePage } from '@/pages/PracticePage';
 import { ResultPage } from '@/pages/ResultPage';
-import { ReviewPage } from '@/pages/ReviewPage';
+import { RevisionPage } from '@/pages/RevisionPage';
+import { RevisionSessionPage } from '@/pages/RevisionSessionPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { TestDetailPage } from '@/pages/TestDetailPage';
 import { TestsPage } from '@/pages/TestsPage';
+import { WelcomePage } from '@/pages/WelcomePage';
 import { useMe } from '@/lib/useMe';
 import { EmptyState, Skeleton } from '@/components/ui';
+
+// Brings the chart library with it, which nothing else needs.
+const ProgressPage = lazy(() => import('@/pages/ProgressPage').then((page) => ({ default: page.ProgressPage })));
 
 function CatalogImport() {
     const me = useMe();
@@ -31,12 +42,13 @@ function Protected({ children }: { children: React.ReactNode }) {
     if (status === 'loading') {
         return (
             <div className="grid min-h-dvh place-items-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand border-t-transparent" />
             </div>
         );
     }
 
     if (status === 'anonymous') {
+        if (location.pathname === '/') return <LandingPage />;
         return <Navigate to="/login" replace state={{ from: location.pathname }} />;
     }
 
@@ -47,6 +59,15 @@ export function App() {
     return (
         <Routes>
             <Route path="/login" element={<LoginPage />} />
+
+            <Route
+                path="/welcome"
+                element={
+                    <Protected>
+                        <WelcomePage />
+                    </Protected>
+                }
+            />
 
             {/* The exam player runs full-bleed — no sidebar, no distractions. */}
             <Route
@@ -59,6 +80,15 @@ export function App() {
             />
 
             <Route
+                path="/review/session"
+                element={
+                    <Protected>
+                        <RevisionSessionPage />
+                    </Protected>
+                }
+            />
+
+            <Route
                 element={
                     <Protected>
                         <AppShell />
@@ -66,15 +96,25 @@ export function App() {
                 }
             >
                 <Route index element={<DashboardPage />} />
-                <Route path="/library" element={<LibraryPage />} />
-                <Route path="/magazines" element={<MagazinesPage />} />
+                <Route path="/practice" element={<PracticeLayout />}>
+                    <Route index element={<PracticePage />} />
+                    <Route path="questions" element={<ProOnly feature="bank"><LibraryPage /></ProOnly>} />
+                    <Route path="current-affairs" element={<MagazinesPage />} />
+                </Route>
                 <Route path="/import" element={<CatalogImport />} />
                 <Route path="/tests" element={<TestsPage />} />
                 <Route path="/tests/:id" element={<TestDetailPage />} />
                 <Route path="/attempt/:id/result" element={<ResultPage />} />
-                <Route path="/review" element={<ReviewPage />} />
-                <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/review" element={<RevisionPage />} />
+                <Route path="/progress" element={<Suspense fallback={<Skeleton className="h-96" />}><ProgressPage /></Suspense>} />
+                <Route path="/profile" element={<SettingsPage />} />
+                <Route path="/plans" element={<PlansPage />} />
             </Route>
+
+            {/* Old addresses, still used by installed apps and bookmarks. */}
+            <Route path="/library" element={<Navigate to="/practice/questions" replace />} />
+            <Route path="/magazines" element={<Navigate to="/practice/current-affairs" replace />} />
+            <Route path="/settings" element={<Navigate to="/profile" replace />} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

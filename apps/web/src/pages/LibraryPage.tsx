@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-    Bookmark,
     ChevronDown,
     Library as LibraryIcon,
     Play,
@@ -16,6 +15,7 @@ import type { SmartFilter } from '@mantra/shared';
 import { api } from '@/lib/api';
 import { useQuickTest } from '@/lib/useQuickTest';
 import { cn, pct } from '@/lib/utils';
+import { BookmarkButton } from '@/components/BookmarkButton';
 import { FilterPanel } from '@/components/FilterPanel';
 import { useMe } from '@/lib/useMe';
 import { Badge, Button, Card, CardBody, EmptyState, Skeleton } from '@/components/ui';
@@ -32,16 +32,11 @@ export function LibraryPage() {
         status: 'all',
     });
     const [expanded, setExpanded] = useState<string | null>(null);
-    const [panelOpen, setPanelOpen] = useState(true);
+    const [panelOpen, setPanelOpen] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
 
     const { data, isLoading } = useQuery({
         queryKey: ['questions', filter],
         queryFn: () => api.questions.search(filter),
-    });
-
-    const bookmark = useMutation({
-        mutationFn: (id: string) => api.questions.toggleBookmark(id),
-        onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['questions'] }),
     });
 
     const remove = useMutation({
@@ -56,9 +51,9 @@ export function LibraryPage() {
         <div className="space-y-6">
             <header className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                    <h1 className="text-[26px] font-bold tracking-tight">Library</h1>
+                    <h1 className="text-[26px] font-bold tracking-tight text-navy">All questions</h1>
                     <p className="mt-1 text-sm text-ink-muted">
-                        {data ? `${data.total} questions match your filters` : 'Your whole question bank'}
+                        {data ? `${data.total} match. Practise a set of up to 50.` : 'Filter, then practise the result.'}
                     </p>
                 </div>
                 <div className="flex gap-2">
@@ -70,7 +65,7 @@ export function LibraryPage() {
                         disabled={!data?.total}
                         onClick={() =>
                             quickTest.mutate({
-                                title: 'Library drill',
+                                title: 'Custom set',
                                 filter: { ...filter, limit: Math.min(filter.limit ?? 25, 50) },
                             })
                         }
@@ -82,13 +77,13 @@ export function LibraryPage() {
 
             <div className={cn('grid gap-6', panelOpen && 'lg:grid-cols-[300px_1fr]')}>
                 {panelOpen && (
-                    <motion.aside initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }}>
+                    <aside>
                         <Card className="lg:sticky lg:top-6">
                             <CardBody>
                                 <FilterPanel value={filter} onChange={setFilter} showLimit={false} />
                             </CardBody>
                         </Card>
-                    </motion.aside>
+                    </aside>
                 )}
 
                 <div className="min-w-0 space-y-3">
@@ -115,24 +110,20 @@ export function LibraryPage() {
                                                 {question.labels.map((label) => (
                                                     <span
                                                         key={label.id}
-                                                        className="rounded-full px-2 py-0.5 text-[11px]"
-                                                        style={{
-                                                            backgroundColor: `${label.color}1a`,
-                                                            color: label.color,
-                                                        }}
+                                                        className="rounded-full bg-raised px-2 py-0.5 text-[12px] text-ink-muted"
                                                     >
                                                         {label.name}
                                                     </span>
                                                 ))}
                                                 {question.reviewState && question.reviewState !== 'new' && (
                                                     <Badge tone={question.reviewState === 'leech' ? 'bad' : 'neutral'}>
-                                                        {question.reviewState}
+                                                        {question.reviewState === 'leech' ? 'stubborn' : question.reviewState}
                                                     </Badge>
                                                 )}
                                                 {accuracy !== null && (
                                                     <span
                                                         className={cn(
-                                                            'num text-[11px]',
+                                                            'num text-[12px]',
                                                             accuracy >= 0.75 ? 'text-good' : accuracy >= 0.5 ? 'text-warn' : 'text-bad',
                                                         )}
                                                     >
@@ -179,11 +170,9 @@ export function LibraryPage() {
                                             )}
 
                                             <div className="mt-4 flex flex-wrap items-center gap-2">
-                                                <Button variant="ghost" size="sm" onClick={() => bookmark.mutate(question.id)}>
-                                                    <Bookmark className="h-3.5 w-3.5" /> Bookmark
-                                                </Button>
+                                                <BookmarkButton question={question} />
                                                 {question.sourceRef && (
-                                                    <span className="text-[11px] text-ink-faint">source: {question.sourceRef}</span>
+                                                    <span className="text-[12px] text-ink-faint">source: {question.sourceRef}</span>
                                                 )}
                                                 {(!question.shared || isAdmin) && <Button
                                                     variant="ghost"
