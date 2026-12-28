@@ -20,7 +20,7 @@ import { CATALOG_OWNER_ID, visibleContent, writableContent } from '../lib/catalo
 
 const idParam = z.object({ id: z.string().uuid() });
 
-async function labelsForQuestions(ownerId: string, questionIds: string[]) {
+export async function labelsForQuestions(ownerId: string, questionIds: string[]) {
     if (!questionIds.length) return new Map<string, { id: string; name: string; group: string; color: string }[]>();
 
     const rows = await db

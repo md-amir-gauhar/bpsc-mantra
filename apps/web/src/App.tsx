@@ -3,7 +3,6 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { AppShell } from '@/components/AppShell';
 import { DashboardPage } from '@/pages/DashboardPage';
-import { ImportPage } from '@/pages/ImportPage';
 import { ProOnly } from '@/components/Pro';
 import { PracticeLayout } from '@/components/PracticeLayout';
 import { LibraryPage } from '@/pages/LibraryPage';
@@ -21,19 +20,14 @@ import { TestDetailPage } from '@/pages/TestDetailPage';
 import { TestsPage } from '@/pages/TestsPage';
 import { WelcomePage } from '@/pages/WelcomePage';
 import { useMe } from '@/lib/useMe';
-import { EmptyState, Skeleton } from '@/components/ui';
+import { ApiError } from '@/lib/api';
+import { Button, EmptyState, Skeleton } from '@/components/ui';
 
 // Brings the chart library with it, which nothing else needs.
 const ProgressPage = lazy(() => import('@/pages/ProgressPage').then((page) => ({ default: page.ProgressPage })));
 
-function CatalogImport() {
-    const me = useMe();
-    if (me.isPending) return <Skeleton className="h-48" />;
-    if (me.isError) return <EmptyState title="Could not check admin access" description={me.error.message} />;
-    return me.data.user.isAdmin
-        ? <ImportPage />
-        : <EmptyState title="Admin access required" description="Only catalog admins can upload CSVs." />;
-}
+// Learners never download these.
+const AdminArea = lazy(() => import('@/pages/admin').then((page) => ({ default: page.AdminArea })));
 
 function Protected({ children }: { children: React.ReactNode }) {
     const { status } = useAuth();
@@ -52,7 +46,23 @@ function Protected({ children }: { children: React.ReactNode }) {
         return <Navigate to="/login" replace state={{ from: location.pathname }} />;
     }
 
-    return <>{children}</>;
+    return <Unblocked>{children}</Unblocked>;
+}
+
+/** The API refuses everything from a blocked account, so say why instead of showing broken pages. */
+function Unblocked({ children }: { children: React.ReactNode }) {
+    const { signOut } = useAuth();
+    const { error } = useMe();
+    if (!(error instanceof ApiError && error.status === 403)) return <>{children}</>;
+    return (
+        <main className="grid min-h-dvh place-items-center p-5">
+            <EmptyState
+                title={error.message}
+                description="Your progress is kept. If you think this is a mistake, contact whoever runs BPSC Mantra."
+                action={<Button variant="secondary" onClick={signOut}>Sign out</Button>}
+            />
+        </main>
+    );
 }
 
 export function App() {
@@ -101,7 +111,7 @@ export function App() {
                     <Route path="questions" element={<ProOnly feature="bank"><LibraryPage /></ProOnly>} />
                     <Route path="current-affairs" element={<MagazinesPage />} />
                 </Route>
-                <Route path="/import" element={<CatalogImport />} />
+                <Route path="/admin/*" element={<Suspense fallback={<Skeleton className="h-96" />}><AdminArea /></Suspense>} />
                 <Route path="/tests" element={<TestsPage />} />
                 <Route path="/tests/:id" element={<TestDetailPage />} />
                 <Route path="/attempt/:id/result" element={<ResultPage />} />
@@ -114,6 +124,7 @@ export function App() {
             {/* Old addresses, still used by installed apps and bookmarks. */}
             <Route path="/library" element={<Navigate to="/practice/questions" replace />} />
             <Route path="/magazines" element={<Navigate to="/practice/current-affairs" replace />} />
+            <Route path="/import" element={<Navigate to="/admin/uploads" replace />} />
             <Route path="/settings" element={<Navigate to="/profile" replace />} />
 
             <Route path="*" element={<Navigate to="/" replace />} />

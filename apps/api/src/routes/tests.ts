@@ -13,9 +13,9 @@ import {
     visibilitySchema,
 } from '@mantra/shared';
 import { db } from '../db.ts';
-import { countQuestions, learnerReviewJoin, timesAnswered, timesCorrect } from '../lib/questions.ts';
+import { countQuestions, learnerReviewJoin, testQuestionCount, timesAnswered, timesCorrect } from '../lib/questions.ts';
 import { router } from '../router.ts';
-import { CATALOG_OWNER_ID, visibleContent, writableContent } from '../lib/catalog.ts';
+import { CATALOG_OWNER_ID, practisable, visibleContent, writableContent } from '../lib/catalog.ts';
 
 const idParam = z.object({ id: z.string().uuid() });
 
@@ -26,6 +26,7 @@ function testSummary(ownerId: string) {
     return {
         ...getTableColumns(tests),
         shared,
+        questionCount: sql<number>`CASE WHEN ${tests.kind} = 'static' THEN ${testQuestionCount} ELSE ${tests.questionCount} END`,
         attemptCount: sql<number>`CASE WHEN ${shared} THEN (SELECT count(*)::int ${submissions}) ELSE ${tests.attemptCount} END`,
         bestPercentage: sql<number | null>`CASE WHEN ${shared} THEN (SELECT max(${attempts.percentage}) ${submissions}) ELSE ${tests.bestPercentage} END`,
         lastAttemptedAt: sql`CASE WHEN ${shared} THEN (SELECT max(${attempts.submittedAt}) ${submissions}) ELSE ${tests.lastAttemptedAt} END`.mapWith(tests.lastAttemptedAt),
@@ -65,7 +66,7 @@ export const testsRoute = router()
                 const owned = await tx
                     .select({ id: questions.id })
                     .from(questions)
-                    .where(and(visibleContent(questions.ownerId, ownerId), inArray(questions.id, body.questionIds ?? [])));
+                    .where(and(practisable(ownerId), inArray(questions.id, body.questionIds ?? [])));
 
                 ownedIds = owned.map((q) => q.id).slice(0, LIMITS.maxQuestionsPerTest);
                 if (!ownedIds.length) {
@@ -191,7 +192,7 @@ export const testsRoute = router()
             .innerJoin(questions, eq(questions.id, testQuestions.questionId))
             .innerJoin(tests, eq(tests.id, testQuestions.testId))
             .leftJoin(reviewStates, learnerReviewJoin(ownerId))
-            .where(and(eq(testQuestions.testId, id), visibleContent(tests.ownerId, ownerId), visibleContent(questions.ownerId, ownerId)))
+            .where(and(eq(testQuestions.testId, id), visibleContent(tests.ownerId, ownerId), practisable(ownerId)))
             .orderBy(sql`${testQuestions.position} ASC`);
 
         return c.json({ questions: rows });

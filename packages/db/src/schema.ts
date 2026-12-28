@@ -48,6 +48,8 @@ export const users = pgTable(
         photoUrl: text('photo_url'),
         plan: planEnum('plan').notNull().default('free'),
         isAdmin: boolean('is_admin').notNull().default(false),
+        /** Set while an admin has blocked this account; it cannot use the API. */
+        blockedAt: timestamp('blocked_at', { withTimezone: true }),
         timezone: text('timezone').notNull().default('Asia/Kolkata'),
         dailyGoal: integer('daily_goal').notNull().default(30),
         reviewDailyCap: integer('review_daily_cap').notNull().default(200),
@@ -159,6 +161,8 @@ export const questions = pgTable(
         visibility: visibilityEnum('visibility').notNull().default('private'),
         /** SHA-256 of the canonicalised stem + options; keeps review history on re-import. */
         contentHash: text('content_hash').notNull(),
+        /** Set while an admin has hidden it: gone from practice and revision, kept in past results. */
+        hiddenAt: timestamp('hidden_at', { withTimezone: true }),
         timesAnswered: integer('times_answered').notNull().default(0),
         timesCorrect: integer('times_correct').notNull().default(0),
         totalTimeMs: bigint('total_time_ms', { mode: 'number' }).notNull().default(0),

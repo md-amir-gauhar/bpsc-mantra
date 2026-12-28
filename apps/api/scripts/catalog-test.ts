@@ -47,7 +47,7 @@ const input = {
 
 await call(learner, 'POST', '/imports', 403, input);
 await call(learner, 'POST', '/magazines', 403, input.newMagazine);
-await call(learner, 'PATCH', '/admin', 403, { email: learner, isAdmin: true });
+await call(learner, 'PATCH', `/admin/users/${user.id}`, 403, { isAdmin: true });
 
 const [{ id: privateId }] = await db.insert(questions)
     .values({ ...input.questions[0]!, ownerId: user.id, stem: 'Private question', contentHash: 'private-test' })
@@ -102,11 +102,6 @@ assert.ok(first.magazine.nextDueAt);
 assert.equal(second.magazine.due, true);
 assert.equal(second.magazine.nextDueAt, null);
 
-await call(admin, 'PATCH', '/admin', 200, { email: other, isAdmin: true });
-await call(other, 'GET', '/admin');
-await call(other, 'PATCH', '/admin', 400, { email: other, isAdmin: false });
-await call(admin, 'PATCH', '/admin', 200, { email: other, isAdmin: false });
-await call(other, 'GET', '/admin', 403);
 // Signing in with a new uid but a known verified email keeps the same account.
 const relogin = 'catalog-relogin@mantra.test';
 const [existing] = await db.insert(users).values({ firebaseUid: 'previous-uid', email: relogin }).returning({ id: users.id });

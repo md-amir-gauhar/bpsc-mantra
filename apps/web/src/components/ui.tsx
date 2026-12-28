@@ -161,8 +161,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
             <select
                 ref={ref}
                 className={cn(
-                    'h-11 w-full appearance-none rounded-xl border border-line bg-surface px-3.5 pr-9 text-sm text-ink',
-                    'bg-[url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' fill=\'none\' stroke=\'%234f5c73\' stroke-width=\'2\' viewBox=\'0 0 24 24\'%3E%3Cpath d=\'m6 9 6 6 6-6\'/%3E%3C/svg%3E")] bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat',
+                    'select-arrow h-11 w-full appearance-none rounded-xl border border-line px-3.5 pr-9 text-sm text-ink',
                     'hover:border-ink-faint/50 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/20',
                     className,
                 )}

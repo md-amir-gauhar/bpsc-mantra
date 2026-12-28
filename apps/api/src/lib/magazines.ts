@@ -13,13 +13,13 @@ export function magazineProgress(ownerId: string) {
         nextDueAt: magazineSrs.nextDueAt,
         questionCount: sql<number>`(
             SELECT COUNT(*)::int FROM ${questions}
-            WHERE ${questions.magazineId} = ${magazines.id}
+            WHERE ${questions.magazineId} = ${magazines.id} AND ${questions.hiddenAt} IS NULL
         )`,
         wrongCount: sql<number>`(
             SELECT COUNT(*)::int FROM ${questions}
             INNER JOIN ${reviewStates} ON ${reviewStates.questionId} = ${questions.id}
                 AND ${reviewStates.ownerId} = ${ownerId}
-            WHERE ${questions.magazineId} = ${magazines.id}
+            WHERE ${questions.magazineId} = ${magazines.id} AND ${questions.hiddenAt} IS NULL
               AND ${reviewStates.timesCorrect} < ${reviewStates.reps}
         )`,
     };

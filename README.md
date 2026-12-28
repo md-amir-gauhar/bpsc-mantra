@@ -51,8 +51,10 @@ rejected outright when `NODE_ENV=production`.
 
 Anyone who signs in can practise shared questions, magazine drills and published papers.
 By default everyone has everything. With `PLAN_LIMITS=true` in the API environment, free accounts are
-held to the daily limits in `packages/shared/src/limits.ts`; admins can give Pro in **Profile → Pro members**.
-Only admins can upload CSVs and create catalog magazines. Imports can publish a fixed test.
+held to the daily limits in `packages/shared/src/limits.ts`; admins can give Pro in **Admin → Users**.
+Only admins see **Admin**, where they manage users, questions, topics, tests and uploads. Hiding a question
+takes it out of practice and revision but keeps past results; deleting it deletes those answers too. Admins
+cannot see a learner's answers or scores.
 Existing personal content stays private, and new smart tests, attempts, bookmarks and review
 progress are private to each learner.
 
@@ -63,14 +65,14 @@ After the first admin signs in with Google, bootstrap access once as a database 
 UPDATE users SET is_admin = TRUE WHERE firebase_uid = '<first-admin-firebase-uid>';
 ```
 
-In **Settings → Catalog admins**, that admin can grant or remove admin access for other users.
-Those users must sign in before being promoted.
+In **Admin → Users**, that admin can then make other users admins, once they have signed in.
 
 To check publishing, admin permissions and learner isolation, migrate a fresh disposable
-PostgreSQL database on `localhost`, then run:
+PostgreSQL database on `localhost` for each of these, then run:
 
 ```bash
 NODE_ENV=test AUTH_DEV_BYPASS=true pnpm --filter @mantra/api exec tsx scripts/catalog-test.ts
+NODE_ENV=test AUTH_DEV_BYPASS=true pnpm --filter @mantra/api exec tsx scripts/admin-test.ts
 ```
 
 ## Commands

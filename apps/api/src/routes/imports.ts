@@ -1,18 +1,14 @@
-import { createHash } from 'node:crypto';
 import { zValidator } from '@hono/zod-validator';
 import { desc, eq, sql } from 'drizzle-orm';
 import { imports, questionLabels, questions, testQuestions, tests } from '@mantra/db';
-import { DEFAULT_TEST_CONFIG, LIMITS, contentKey, importCommitSchema } from '@mantra/shared';
+import { DEFAULT_TEST_CONFIG, LIMITS, importCommitSchema } from '@mantra/shared';
 import { db } from '../db.ts';
 import { labelKey, parseLabelRef, resolveLabels, type LabelRef } from '../lib/labels.ts';
+import { hashQuestion } from '../lib/questions.ts';
 import { monthLabel, resolveImportMagazine } from '../lib/magazines.ts';
 import { router } from '../router.ts';
 import { requireAdmin } from '../auth.ts';
 import { CATALOG_OWNER_ID, visibleContent } from '../lib/catalog.ts';
-
-function hashQuestion(question: { stem: string; options: { text: string }[] }): string {
-    return createHash('sha256').update(contentKey(question)).digest('hex');
-}
 
 function chunk<T>(items: T[], size: number): T[][] {
     const out: T[][] = [];
