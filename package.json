@@ -11,6 +11,7 @@
         "dev:web": "pnpm --filter @mantra/web dev",
         "dev:api": "pnpm --filter @mantra/api dev",
         "build": "pnpm -r build",
+        "build:vercel": "node apps/api/scripts/vercel-build.mjs",
         "typecheck": "pnpm -r typecheck",
         "db:generate": "pnpm --filter @mantra/db generate",
         "db:push": "pnpm --filter @mantra/db push",
