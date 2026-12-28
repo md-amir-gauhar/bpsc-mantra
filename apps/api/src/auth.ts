@@ -1,6 +1,6 @@
 import { getApps, initializeApp, cert, applicationDefault } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
 import { users, type User } from '@mantra/db';
@@ -77,6 +77,12 @@ export function invalidateUser(firebaseUid: string) {
 async function upsertUser(identity: VerifiedIdentity): Promise<User> {
     const cached = userCache.get(identity.uid);
     if (cached && cached.expiresAt > Date.now()) return cached.user;
+
+    // The same verified email can return with a new uid (dev bypass, then Google) — keep the account.
+    await db
+        .update(users)
+        .set({ firebaseUid: identity.uid })
+        .where(and(eq(users.email, identity.email), ne(users.firebaseUid, identity.uid), ne(users.id, CATALOG_OWNER_ID)));
 
     const [user] = await db
         .insert(users)

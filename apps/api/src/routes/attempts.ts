@@ -288,29 +288,32 @@ export const attemptsRoute = router()
                 negativeMarks: attempt.config.negativeMarks,
             });
 
-            await tx
-                .insert(attemptAnswers)
-                .values(
-                    graded.map((g) => ({
-                        attemptId: id,
-                        questionId: g.questionId,
-                        selectedKey: g.selectedKey,
-                        isCorrect: g.selectedKey === null ? null : g.selectedKey === g.correctKey,
-                        timeSpentMs: g.timeSpentMs,
-                        markedForReview: g.markedForReview,
-                        guessed: g.guessed,
-                    })),
-                )
-                .onConflictDoUpdate({
-                    target: [attemptAnswers.attemptId, attemptAnswers.questionId],
-                    set: {
-                        selectedKey: sql`excluded.selected_key`,
-                        isCorrect: sql`excluded.is_correct`,
-                        timeSpentMs: sql`excluded.time_spent_ms`,
-                        markedForReview: sql`excluded.marked_for_review`,
-                        guessed: sql`excluded.guessed`,
-                    },
-                });
+            // Empty when every question was deleted mid-attempt; the attempt must still close.
+            if (graded.length) {
+                await tx
+                    .insert(attemptAnswers)
+                    .values(
+                        graded.map((g) => ({
+                            attemptId: id,
+                            questionId: g.questionId,
+                            selectedKey: g.selectedKey,
+                            isCorrect: g.selectedKey === null ? null : g.selectedKey === g.correctKey,
+                            timeSpentMs: g.timeSpentMs,
+                            markedForReview: g.markedForReview,
+                            guessed: g.guessed,
+                        })),
+                    )
+                    .onConflictDoUpdate({
+                        target: [attemptAnswers.attemptId, attemptAnswers.questionId],
+                        set: {
+                            selectedKey: sql`excluded.selected_key`,
+                            isCorrect: sql`excluded.is_correct`,
+                            timeSpentMs: sql`excluded.time_spent_ms`,
+                            markedForReview: sql`excluded.marked_for_review`,
+                            guessed: sql`excluded.guessed`,
+                        },
+                    });
+            }
 
             const now = new Date();
 
@@ -357,7 +360,7 @@ export const attemptsRoute = router()
                     .where(and(eq(tests.id, attempt.testId), eq(tests.ownerId, user.id)));
             }
 
-            if (attempt.magazineId) {
+            if (attempt.magazineId && graded.length) {
                 await bumpMagazineSrs(tx, user.id, attempt.magazineId, score.wrong === 0, now);
             }
 

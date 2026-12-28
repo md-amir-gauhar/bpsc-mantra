@@ -154,7 +154,7 @@ export const importsRoute = router()
                 await tx.insert(questionLabels).values(batch).onConflictDoNothing();
             }
 
-            const questionIds = [...idByHash.values()];
+            const questionIds = [...idByHash.values()].slice(0, LIMITS.maxQuestionsPerTest);
             let createdTest: { id: string; title: string } | null = null;
 
             if (body.testTitle) {
@@ -175,9 +175,7 @@ export const importsRoute = router()
 
                 if (test) {
                     createdTest = test;
-                    const ordered = questionIds
-                        .slice(0, LIMITS.maxQuestionsPerTest)
-                        .map((questionId, position) => ({ testId: test.id, questionId, position }));
+                    const ordered = questionIds.map((questionId, position) => ({ testId: test.id, questionId, position }));
                     for (const batch of chunk(ordered, LIMITS.importChunkSize)) {
                         await tx.insert(testQuestions).values(batch).onConflictDoNothing();
                     }
