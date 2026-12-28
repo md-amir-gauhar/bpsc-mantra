@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { onIdTokenChanged, type User as FirebaseUser } from 'firebase/auth';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { onIdTokenChanged } from 'firebase/auth';
 import { firebaseConfigured, firebaseSignOut, getFirebaseAuth, signInWithGoogle } from '@/lib/firebase';
 import { setTokenProvider } from '@/lib/api';
 
@@ -26,20 +27,30 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [status, setStatus] = useState<AuthContextValue['status']>('loading');
     const [user, setUser] = useState<SessionUser | null>(null);
-    const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+    const queryClient = useQueryClient();
+    const identity = useRef<string | null>(null);
     const [devEmail, setDevEmail] = useState<string | null>(() =>
         firebaseConfigured ? null : localStorage.getItem(DEV_EMAIL_KEY),
     );
 
+    const switchIdentity = useCallback((uid: string | null, token: () => Promise<string | null>) => {
+        setTokenProvider(token);
+        if (identity.current !== uid) {
+            identity.current = uid;
+            queryClient.clear();
+        }
+    }, [queryClient]);
+
     useEffect(() => {
         if (!firebaseConfigured) {
+            switchIdentity(devEmail, async () => devEmail ? `dev:${devEmail}` : null);
             setStatus(devEmail ? 'authenticated' : 'anonymous');
             setUser(devEmail ? { email: devEmail, displayName: devEmail.split('@')[0] ?? null, photoUrl: null } : null);
             return;
         }
 
         return onIdTokenChanged(getFirebaseAuth(), (next) => {
-            setFirebaseUser(next);
+            switchIdentity(next?.uid ?? null, async () => next ? next.getIdToken() : null);
             setUser(
                 next
                     ? { email: next.email ?? '', displayName: next.displayName, photoUrl: next.photoURL }
@@ -47,15 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             );
             setStatus(next ? 'authenticated' : 'anonymous');
         });
-    }, [devEmail]);
-
-    useEffect(() => {
-        setTokenProvider(async () => {
-            if (!firebaseConfigured) return devEmail ? `dev:${devEmail}` : null;
-            // Firebase refreshes the token itself; this just reads the current one.
-            return firebaseUser ? firebaseUser.getIdToken() : null;
-        });
-    }, [devEmail, firebaseUser]);
+    }, [devEmail, switchIdentity]);
 
     const signIn = useCallback(async () => {
         await signInWithGoogle();
@@ -70,9 +73,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem(DEV_EMAIL_KEY);
         setDevEmail(null);
         await firebaseSignOut();
+        switchIdentity(null, async () => null);
         setUser(null);
         setStatus('anonymous');
-    }, []);
+    }, [switchIdentity]);
 
     const value = useMemo<AuthContextValue>(
         () => ({ status, user, devMode: !firebaseConfigured, signIn, signInAsDev, signOut }),

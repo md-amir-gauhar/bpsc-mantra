@@ -14,6 +14,7 @@ export interface Me {
     displayName: string | null;
     photoUrl: string | null;
     plan: 'free' | 'pro';
+    isAdmin: boolean;
     timezone: string;
     dailyGoal: number;
     reviewDailyCap: number;
@@ -47,6 +48,7 @@ export interface BankQuestion {
     sourceRef: string | null;
     difficulty: Difficulty | null;
     timesAnswered: number;
+    shared: boolean;
     timesCorrect: number;
     totalTimeMs: number;
     createdAt: string;
@@ -60,6 +62,7 @@ export interface LabelGroupNode {
     id: string;
     name: string;
     color: string;
+    readOnly: boolean;
     labels: { id: string; name: string; color: string | null; questionCount: number }[];
 }
 
@@ -68,6 +71,7 @@ export interface TestSummary {
     title: string;
     description: string | null;
     kind: 'static' | 'smart';
+    shared: boolean;
     visibility: Visibility;
     config: TestConfig;
     filter: SmartFilter | null;
@@ -184,6 +188,7 @@ export interface Dashboard {
 export interface MagazineSummary {
     id: string;
     title: string;
+    shared: boolean;
     month: number;
     year: number;
     questionCount: number;

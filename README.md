@@ -20,23 +20,56 @@ cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
 ```
 
-Put your Neon connection string in `apps/api/.env`, then push the schema:
+Put your Neon connection string in `apps/api/.env`, then run the migrations. They create the
+shared catalog owner and preserve existing private content and review history.
 
 ```bash
-pnpm db:push        # or: pnpm --filter @mantra/db migrate
+pnpm --filter @mantra/db migrate
 pnpm dev            # web on :5173, api on :8787
 ```
+
+If an existing database was initialized only with `db:push`, baseline its migration history
+against the existing schema before running `migrate`; do not recreate or overwrite it.
 
 `AUTH_DEV_BYPASS=true` lets you sign in with just an email while Firebase is unconfigured. It is
 rejected outright when `NODE_ENV=production`.
 
 ### Firebase Google login
 
-1. Firebase console → **Authentication** → enable the **Google** provider.
-2. **Project settings → General → Your apps** → copy the web config into `apps/web/.env`.
-3. **Project settings → Service accounts → Generate new private key** → copy `project_id`,
-   `client_email` and `private_key` into `apps/api/.env`.
-4. Remove `AUTH_DEV_BYPASS` from `apps/api/.env`.
+1. Firebase console → **Authentication** → enable the **Google** provider. In **Authorized
+   domains**, add your web hostname (or `localhost` for local development) if it isn't listed.
+2. **Project settings → General → Your apps** → copy the web config into the matching
+   `VITE_FIREBASE_*` settings in `apps/web/.env`.
+3. Set `FIREBASE_PROJECT_ID` in `apps/api/.env` to the same project ID. For local API credentials,
+   download the JSON from **Project settings → Service accounts → Generate new private key**.
+   Store it outside the repository and set `GOOGLE_APPLICATION_CREDENTIALS` in `apps/api/.env`
+   to its absolute path. Alternatively, supply `FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY`
+   through your server environment.
+4. Remove `AUTH_DEV_BYPASS` from `apps/api/.env` and restart the web and API processes.
+
+### Shared catalog
+
+Anyone who signs in can practise shared questions, magazine drills and published papers for free.
+Only admins can upload CSVs and create catalog magazines. Imports can publish a fixed test.
+Existing personal content stays private, and new smart tests, attempts, bookmarks and review
+progress are private to each learner.
+
+After the first admin signs in with Google, bootstrap access once as a database operator
+(replace the placeholder with that account's exact Firebase UID):
+
+```sql
+UPDATE users SET is_admin = TRUE WHERE firebase_uid = '<first-admin-firebase-uid>';
+```
+
+In **Settings → Catalog admins**, that admin can grant or remove admin access for other users.
+Those users must sign in before being promoted.
+
+To check publishing, admin permissions and learner isolation, migrate a fresh disposable
+PostgreSQL database on `localhost`, then run:
+
+```bash
+NODE_ENV=test AUTH_DEV_BYPASS=true pnpm --filter @mantra/api exec tsx scripts/catalog-test.ts
+```
 
 ## Commands
 
@@ -83,12 +116,14 @@ the gap that preceded them and plot how many were still recalled.
 
 ## Security notes
 
-- Every query is scoped by `owner_id` taken from the verified Firebase token, never from the request body.
+- Personal data is scoped to the signed-in user. Content reads also include the shared catalog;
+  admins alone can write catalog content.
 - All input is validated with Zod schemas shared between browser and server.
 - Answer keys are withheld from the client in exam mode and re-verified server-side on submit.
 - CSV size and row counts are capped; imports are chunked and run in a transaction.
 
 ## Not built yet
 
-Payments (the `plan` column and `requirePro` middleware are already in place), public/shared test
-library (the `visibility` column is there), PWA offline mode, and push notifications for due reviews.
+Payments, separate institute catalogs, public access without signing in, PDF ingestion and
+offline study sessions. The PWA caches app assets but not authenticated responses. Scheduled
+Web Push reminders require VAPID configuration and browser permission.

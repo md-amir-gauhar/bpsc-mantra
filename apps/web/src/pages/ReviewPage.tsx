@@ -108,12 +108,9 @@ export function ReviewPage() {
             <EmptyState
                 icon={<PartyPopper className="h-5 w-5" />}
                 title="Nothing due right now"
-                description="Your schedule is clear. Add more questions or run a random drill to stay sharp."
+                description="Your schedule is clear. Try a practice test while you wait for more reviews."
                 action={
                     <div className="flex gap-2">
-                        <Button variant="secondary" onClick={() => navigate('/import')}>
-                            Import more
-                        </Button>
                         <Button onClick={() => navigate('/tests')}>Browse tests</Button>
                     </div>
                 }

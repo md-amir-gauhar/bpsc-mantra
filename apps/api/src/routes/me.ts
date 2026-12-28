@@ -4,10 +4,11 @@ import { users } from '@mantra/db';
 import { profileUpdateSchema } from '@mantra/shared';
 import { invalidateUser } from '../auth.ts';
 import { db } from '../db.ts';
+import { isCatalogAdmin } from '../lib/catalog.ts';
 import { router } from '../router.ts';
 
 export const meRoute = router()
-    .get('/', (c) => {
+    .get('/', async (c) => {
         const user = c.get('user');
         return c.json({
             user: {
@@ -16,6 +17,7 @@ export const meRoute = router()
                 displayName: user.displayName,
                 photoUrl: user.photoUrl,
                 plan: user.plan,
+                isAdmin: await isCatalogAdmin(user.id),
                 timezone: user.timezone,
                 dailyGoal: user.dailyGoal,
                 reviewDailyCap: user.reviewDailyCap,

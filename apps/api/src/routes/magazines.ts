@@ -2,44 +2,34 @@ import { zValidator } from '@hono/zod-validator';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
-import { magazineSrs, magazines, questions } from '@mantra/db';
+import { magazineSrs, magazines } from '@mantra/db';
 import { magazineCreateSchema, magazineUpdateSchema } from '@mantra/shared';
 import { db } from '../db.ts';
-import { createMagazine } from '../lib/magazines.ts';
+import { createMagazine, magazineProgress, magazineReviewJoin } from '../lib/magazines.ts';
+import { requireAdmin } from '../auth.ts';
+import { CATALOG_OWNER_ID, visibleContent, writableContent } from '../lib/catalog.ts';
 import { router } from '../router.ts';
 
 const idParam = z.object({ id: z.string().uuid() });
 
-const magazineSummary = {
+const magazineSummary = (ownerId: string) => ({
     id: magazines.id,
     title: magazines.title,
     month: magazines.month,
     year: magazines.year,
     createdAt: magazines.createdAt,
     updatedAt: magazines.updatedAt,
-    box: magazineSrs.box,
-    lastReviewedAt: magazineSrs.lastReviewedAt,
-    nextDueAt: magazineSrs.nextDueAt,
-    questionCount: sql<number>`(
-        SELECT COUNT(*)::int FROM ${questions}
-        WHERE ${questions.magazineId} = ${magazines.id}
-    )`,
-    wrongCount: sql<number>`(
-        SELECT COUNT(*)::int FROM ${questions}
-        WHERE ${questions.magazineId} = ${magazines.id}
-          AND ${questions.timesAnswered} > 0
-          AND ${questions.timesCorrect} < ${questions.timesAnswered}
-    )`,
-};
+    ...magazineProgress(ownerId),
+});
 
 export const magazinesRoute = router()
     .get('/', async (c) => {
         const ownerId = c.get('user').id;
         const rows = await db
-            .select(magazineSummary)
+            .select(magazineSummary(ownerId))
             .from(magazines)
-            .leftJoin(magazineSrs, eq(magazineSrs.magazineId, magazines.id))
-            .where(eq(magazines.ownerId, ownerId))
+            .leftJoin(magazineSrs, magazineReviewJoin(ownerId))
+            .where(visibleContent(magazines.ownerId, ownerId))
             .orderBy(
                 desc(sql`${magazineSrs.nextDueAt} IS NOT NULL AND ${magazineSrs.nextDueAt} <= now()`),
                 desc(magazines.year),
@@ -56,17 +46,17 @@ export const magazinesRoute = router()
         });
     })
 
-    .post('/', zValidator('json', magazineCreateSchema), async (c) => {
-        const ownerId = c.get('user').id;
+    .post('/', requireAdmin, zValidator('json', magazineCreateSchema), async (c) => {
         const body = c.req.valid('json');
-        const magazine = await db.transaction((tx) => createMagazine(tx, ownerId, body));
+        const magazine = await db.transaction((tx) => createMagazine(tx, CATALOG_OWNER_ID, body));
         return c.json(
             {
                 magazine: {
                     ...magazine,
+                    shared: true,
                     box: 0,
                     lastReviewedAt: null,
-                    nextDueAt: magazine.createdAt,
+                    nextDueAt: null,
                     questionCount: 0,
                     wrongCount: 0,
                     due: true,
@@ -80,10 +70,10 @@ export const magazinesRoute = router()
         const ownerId = c.get('user').id;
         const { id } = c.req.valid('param');
         const [row] = await db
-            .select(magazineSummary)
+            .select(magazineSummary(ownerId))
             .from(magazines)
-            .leftJoin(magazineSrs, eq(magazineSrs.magazineId, magazines.id))
-            .where(and(eq(magazines.id, id), eq(magazines.ownerId, ownerId)));
+            .leftJoin(magazineSrs, magazineReviewJoin(ownerId))
+            .where(and(eq(magazines.id, id), visibleContent(magazines.ownerId, ownerId)));
 
         if (!row) throw new HTTPException(404, { message: 'Magazine not found' });
         return c.json({
@@ -102,11 +92,12 @@ export const magazinesRoute = router()
 
         if (!Object.keys(patch).length) throw new HTTPException(400, { message: 'Nothing to update' });
 
+        const scope = await writableContent(magazines.ownerId, ownerId);
         try {
             const [magazine] = await db
                 .update(magazines)
                 .set({ ...patch, updatedAt: new Date() })
-                .where(and(eq(magazines.id, id), eq(magazines.ownerId, ownerId)))
+                .where(and(eq(magazines.id, id), scope))
                 .returning();
 
             if (!magazine) throw new HTTPException(404, { message: 'Magazine not found' });
@@ -120,9 +111,10 @@ export const magazinesRoute = router()
     .delete('/:id', zValidator('param', idParam), async (c) => {
         const ownerId = c.get('user').id;
         const { id } = c.req.valid('param');
+        const scope = await writableContent(magazines.ownerId, ownerId);
         const deleted = await db
             .delete(magazines)
-            .where(and(eq(magazines.id, id), eq(magazines.ownerId, ownerId)))
+            .where(and(eq(magazines.id, id), scope))
             .returning({ id: magazines.id });
 
         if (!deleted.length) throw new HTTPException(404, { message: 'Magazine not found' });

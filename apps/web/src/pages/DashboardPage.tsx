@@ -33,6 +33,7 @@ import { MONTH_NAMES } from '@mantra/shared';
 import { differenceInCalendarDays, format, parseISO } from 'date-fns';
 import { api } from '@/lib/api';
 import { useQuickTest } from '@/lib/useQuickTest';
+import { useMe } from '@/lib/useMe';
 import { cn, formatMs, pct } from '@/lib/utils';
 import { Heatmap, relativeDay } from '@/components/Heatmap';
 import { Badge, Button, Card, CardBody, CardHeader, CardTitle, EmptyState, Progress, Skeleton } from '@/components/ui';
@@ -40,6 +41,7 @@ import { Badge, Button, Card, CardBody, CardHeader, CardTitle, EmptyState, Progr
 export function DashboardPage() {
     const navigate = useNavigate();
     const quickTest = useQuickTest();
+    const isAdmin = useMe().data?.user.isAdmin;
 
     const dashboard = useQuery({ queryKey: ['dashboard'], queryFn: api.stats.dashboard });
     const forecast = useQuery({ queryKey: ['forecast'], queryFn: api.reviews.forecast });
@@ -77,9 +79,9 @@ export function DashboardPage() {
                             <Flame className="h-3 w-3" /> {data.user.streak} day streak
                         </Badge>
                     )}
-                    <Button variant="outline" size="sm" onClick={() => navigate('/import')}>
+                    {isAdmin && <Button variant="outline" size="sm" onClick={() => navigate('/import')}>
                         <Upload className="h-4 w-4" /> Import CSV
-                    </Button>
+                    </Button>}
                 </div>
             </header>
 
@@ -87,9 +89,9 @@ export function DashboardPage() {
                 <EmptyState
                     icon={<Library className="h-5 w-5" />}
                     title="Your question bank is empty"
-                    description="Upload a CSV of MCQs and Mantra will turn it into a test, tag it, and start scheduling reviews for you."
+                    description={isAdmin ? 'Upload a CSV of MCQs to start the shared catalog.' : 'Questions will appear when a catalog admin adds them.'}
                     action={
-                        <Button onClick={() => navigate('/import')}>
+                        isAdmin && <Button onClick={() => navigate('/import')}>
                             <Upload className="h-4 w-4" /> Import your first CSV
                         </Button>
                     }

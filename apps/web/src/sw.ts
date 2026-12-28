@@ -1,8 +1,7 @@
 /// <reference lib="webworker" />
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
-import { NetworkFirst, StaleWhileRevalidate } from 'workbox-strategies';
-import { ExpirationPlugin } from 'workbox-expiration';
+import { StaleWhileRevalidate } from 'workbox-strategies';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -22,21 +21,10 @@ registerRoute(
     new StaleWhileRevalidate({ cacheName: 'mantra-assets' }),
 );
 
-/**
- * Read-only API responses are cached so the dashboard and review queue still
- * render on a dead connection. Writes are never cached.
- */
-registerRoute(
-    ({ url, request }) =>
-        request.method === 'GET' &&
-        url.pathname.startsWith('/api/') &&
-        !url.pathname.startsWith('/api/attempts'),
-    new NetworkFirst({
-        cacheName: 'mantra-api',
-        networkTimeoutSeconds: 5,
-        plugins: [new ExpirationPlugin({ maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 })],
-    }),
-);
+// Authenticated responses must not be replayed after an account switch.
+self.addEventListener('activate', (event) => {
+    event.waitUntil(caches.delete('mantra-api'));
+});
 
 self.addEventListener('message', (event) => {
     if (event.data?.type === 'SKIP_WAITING') void self.skipWaiting();

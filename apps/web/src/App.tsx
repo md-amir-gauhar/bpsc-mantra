@@ -12,6 +12,17 @@ import { ReviewPage } from '@/pages/ReviewPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { TestDetailPage } from '@/pages/TestDetailPage';
 import { TestsPage } from '@/pages/TestsPage';
+import { useMe } from '@/lib/useMe';
+import { EmptyState, Skeleton } from '@/components/ui';
+
+function CatalogImport() {
+    const me = useMe();
+    if (me.isPending) return <Skeleton className="h-48" />;
+    if (me.isError) return <EmptyState title="Could not check admin access" description={me.error.message} />;
+    return me.data.user.isAdmin
+        ? <ImportPage />
+        : <EmptyState title="Admin access required" description="Only catalog admins can upload CSVs." />;
+}
 
 function Protected({ children }: { children: React.ReactNode }) {
     const { status } = useAuth();
@@ -57,7 +68,7 @@ export function App() {
                 <Route index element={<DashboardPage />} />
                 <Route path="/library" element={<LibraryPage />} />
                 <Route path="/magazines" element={<MagazinesPage />} />
-                <Route path="/import" element={<ImportPage />} />
+                <Route path="/import" element={<CatalogImport />} />
                 <Route path="/tests" element={<TestsPage />} />
                 <Route path="/tests/:id" element={<TestDetailPage />} />
                 <Route path="/attempt/:id/result" element={<ResultPage />} />

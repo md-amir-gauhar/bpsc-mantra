@@ -20,12 +20,14 @@ import {
     Skeleton,
 } from '@/components/ui';
 import type { MagazineSummary } from '@/lib/types';
+import { useMe } from '@/lib/useMe';
 
 export function MagazinesPage() {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const quickTest = useQuickTest();
     const [createOpen, setCreateOpen] = useState(false);
+    const isAdmin = useMe().data?.user.isAdmin;
 
     const { data, isLoading } = useQuery({ queryKey: ['magazines'], queryFn: api.magazines.list });
 
@@ -67,14 +69,14 @@ export function MagazinesPage() {
                         Month folders for current affairs. Full and Wrongs drills bump the magazine schedule.
                     </p>
                 </div>
-                <div className="flex gap-2">
+                {isAdmin && <div className="flex gap-2">
                     <Button variant="outline" onClick={() => navigate('/import')}>
                         <Upload className="h-4 w-4" /> Import
                     </Button>
                     <Button onClick={() => setCreateOpen(true)}>
                         <Plus className="h-4 w-4" /> New magazine
                     </Button>
-                </div>
+                </div>}
             </header>
 
             {isLoading ? (
@@ -97,7 +99,7 @@ export function MagazinesPage() {
                                     <Badge tone={magazine.due ? 'warn' : 'neutral'}>
                                         {magazine.due ? 'Due' : `Box ${magazine.box + 1}`}
                                     </Badge>
-                                    <button
+                                    {(!magazine.shared || isAdmin) && <button
                                         type="button"
                                         onClick={() => {
                                             if (
@@ -112,7 +114,7 @@ export function MagazinesPage() {
                                         aria-label="Delete magazine"
                                     >
                                         <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
+                                    </button>}
                                 </div>
 
                                 <div className="mt-3 flex-1">
@@ -169,9 +171,9 @@ export function MagazinesPage() {
                 <EmptyState
                     icon={<BookOpen className="h-5 w-5" />}
                     title="No magazines yet"
-                    description="Create a month folder, then import a CSV into it. Full and Wrongs drills schedule the month."
+                    description={isAdmin ? 'Create a month folder, then import a CSV into it.' : 'Shared magazines appear here when an admin adds them.'}
                     action={
-                        <div className="flex gap-2">
+                        isAdmin && <div className="flex gap-2">
                             <Button variant="secondary" onClick={() => navigate('/import')}>
                                 Import CSV
                             </Button>

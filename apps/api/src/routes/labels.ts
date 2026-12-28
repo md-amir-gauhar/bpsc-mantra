@@ -6,6 +6,7 @@ import { labelGroups, labels, questionLabels } from '@mantra/db';
 import { labelCreateSchema, labelGroupCreateSchema } from '@mantra/shared';
 import { db } from '../db.ts';
 import { router } from '../router.ts';
+import { visibleContent } from '../lib/catalog.ts';
 
 const idParam = z.object({ id: z.string().uuid() });
 
@@ -19,6 +20,7 @@ export const labelsRoute = router()
                 groupId: labelGroups.id,
                 groupName: labelGroups.name,
                 groupColor: labelGroups.color,
+                ownerId: labelGroups.ownerId,
                 position: labelGroups.position,
                 labelId: labels.id,
                 labelName: labels.name,
@@ -30,7 +32,7 @@ export const labelsRoute = router()
             })
             .from(labelGroups)
             .leftJoin(labels, eq(labels.groupId, labelGroups.id))
-            .where(eq(labelGroups.ownerId, ownerId))
+            .where(visibleContent(labelGroups.ownerId, ownerId))
             .orderBy(asc(labelGroups.position), asc(labelGroups.name), asc(labels.name));
 
         const groups = new Map<
@@ -39,6 +41,7 @@ export const labelsRoute = router()
                 id: string;
                 name: string;
                 color: string;
+                readOnly: boolean;
                 labels: { id: string; name: string; color: string | null; questionCount: number }[];
             }
         >();
@@ -46,7 +49,7 @@ export const labelsRoute = router()
         for (const row of rows) {
             let group = groups.get(row.groupId);
             if (!group) {
-                group = { id: row.groupId, name: row.groupName, color: row.groupColor, labels: [] };
+                group = { id: row.groupId, name: row.groupName, color: row.groupColor, readOnly: row.ownerId !== ownerId, labels: [] };
                 groups.set(row.groupId, group);
             }
             if (row.labelId) {

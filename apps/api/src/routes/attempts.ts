@@ -18,6 +18,7 @@ import { bumpMagazineSrs } from '../lib/magazines.ts';
 import { selectQuestions } from '../lib/questions.ts';
 import { recordOutcomes } from '../lib/review.ts';
 import { router } from '../router.ts';
+import { visibleContent } from '../lib/catalog.ts';
 
 const idParam = z.object({ id: z.string().uuid() });
 
@@ -67,7 +68,7 @@ async function loadQuestions(ownerId: string, ids: string[]) {
             explanation: questions.explanation,
         })
         .from(questions)
-        .where(and(eq(questions.ownerId, ownerId), inArray(questions.id, ids)));
+        .where(and(visibleContent(questions.ownerId, ownerId), inArray(questions.id, ids)));
 
     const byId = new Map(rows.map((r) => [r.id, r]));
     return ids.map((id) => byId.get(id)).filter((r): r is (typeof rows)[number] => Boolean(r));
@@ -110,7 +111,7 @@ export const attemptsRoute = router()
         const [test] = await db
             .select()
             .from(tests)
-            .where(and(eq(tests.id, testId), eq(tests.ownerId, user.id)));
+            .where(and(eq(tests.id, testId), visibleContent(tests.ownerId, user.id)));
 
         if (!test) throw new HTTPException(404, { message: 'Test not found' });
 
@@ -147,7 +148,7 @@ export const attemptsRoute = router()
                 state: 'in_progress',
                 config: test.config,
                 questionOrder: order,
-                seed,
+                seed: seed | 0,
             })
             .returning();
 
@@ -262,7 +263,7 @@ export const attemptsRoute = router()
                     correctKey: questions.correctKey,
                 })
                 .from(questions)
-                .where(and(eq(questions.ownerId, user.id), inArray(questions.id, attempt.questionOrder)));
+                .where(and(visibleContent(questions.ownerId, user.id), inArray(questions.id, attempt.questionOrder)));
 
             const keyById = new Map(rows.map((r) => [r.id, r.correctKey as OptionKey]));
 
@@ -353,7 +354,7 @@ export const attemptsRoute = router()
                         bestPercentage: sql`GREATEST(COALESCE(${tests.bestPercentage}, 0), ${score.percentage})`,
                         lastAttemptedAt: now,
                     })
-                    .where(eq(tests.id, attempt.testId));
+                    .where(and(eq(tests.id, attempt.testId), eq(tests.ownerId, user.id)));
             }
 
             if (attempt.magazineId) {

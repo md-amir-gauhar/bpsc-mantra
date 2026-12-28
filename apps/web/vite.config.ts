@@ -43,7 +43,6 @@ export default defineConfig({
                 ],
                 shortcuts: [
                     { name: 'Review due questions', short_name: 'Review', url: '/review' },
-                    { name: 'Import a CSV', short_name: 'Import', url: '/import' },
                 ],
             },
         }),

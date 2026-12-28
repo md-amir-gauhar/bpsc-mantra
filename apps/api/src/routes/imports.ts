@@ -7,6 +7,8 @@ import { db } from '../db.ts';
 import { labelKey, parseLabelRef, resolveLabels, type LabelRef } from '../lib/labels.ts';
 import { monthLabel, resolveImportMagazine } from '../lib/magazines.ts';
 import { router } from '../router.ts';
+import { requireAdmin } from '../auth.ts';
+import { CATALOG_OWNER_ID, visibleContent } from '../lib/catalog.ts';
 
 function hashQuestion(question: { stem: string; options: { text: string }[] }): string {
     return createHash('sha256').update(contentKey(question)).digest('hex');
@@ -23,7 +25,7 @@ export const importsRoute = router()
         const rows = await db
             .select()
             .from(imports)
-            .where(eq(imports.ownerId, c.get('user').id))
+            .where(visibleContent(imports.ownerId, c.get('user').id))
             .orderBy(desc(imports.createdAt))
             .limit(50);
         return c.json({ imports: rows });
@@ -33,15 +35,15 @@ export const importsRoute = router()
      * Commits an already-parsed and user-approved CSV. Parsing happens in the
      * browser so the preview the user signs off on is exactly what lands here.
      */
-    .post('/', zValidator('json', importCommitSchema), async (c) => {
-        const user = c.get('user');
+    .post('/', requireAdmin, zValidator('json', importCommitSchema), async (c) => {
+        const ownerId = CATALOG_OWNER_ID;
         const body = c.req.valid('json');
 
         const result = await db.transaction(async (tx) => {
             const [importRow] = await tx
                 .insert(imports)
                 .values({
-                    ownerId: user.id,
+                    ownerId,
                     fileName: body.fileName,
                     status: 'pending',
                     rowCount: body.questions.length,
@@ -51,7 +53,7 @@ export const importsRoute = router()
 
             if (!importRow) throw new Error('Could not create import');
 
-            const magazine = await resolveImportMagazine(tx, user.id, body);
+            const magazine = await resolveImportMagazine(tx, ownerId, body);
 
             // Dedupe within the payload before touching the database.
             const seen = new Set<string>();
@@ -70,7 +72,7 @@ export const importsRoute = router()
                     .insert(questions)
                     .values(
                         batch.map(({ question, hash }) => ({
-                            ownerId: user.id,
+                            ownerId,
                             importId: importRow.id,
                             magazineId: magazine?.id ?? null,
                             stem: question.stem,
@@ -123,7 +125,7 @@ export const importsRoute = router()
                 }
             }
 
-            const labelIds = await resolveLabels(tx, user.id, refs);
+            const labelIds = await resolveLabels(tx, ownerId, refs);
 
             const links: { questionId: string; labelId: string }[] = [];
             for (const { question, hash } of prepared) {
@@ -159,7 +161,7 @@ export const importsRoute = router()
                 const [test] = await tx
                     .insert(tests)
                     .values({
-                        ownerId: user.id,
+                        ownerId,
                         title: body.testTitle,
                         description: `Imported from ${body.fileName}`,
                         kind: 'static',

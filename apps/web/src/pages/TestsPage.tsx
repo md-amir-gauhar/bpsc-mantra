@@ -17,6 +17,7 @@ import type { SmartFilter } from '@mantra/shared';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { relativeDay } from '@/components/Heatmap';
+import { useMe } from '@/lib/useMe';
 import { FilterPanel } from '@/components/FilterPanel';
 import {
     Badge,
@@ -35,6 +36,7 @@ export function TestsPage() {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [builderOpen, setBuilderOpen] = useState(false);
+    const isAdmin = useMe().data?.user.isAdmin;
 
     const { data, isLoading } = useQuery({ queryKey: ['tests'], queryFn: api.tests.list });
 
@@ -52,13 +54,13 @@ export function TestsPage() {
                 <div>
                     <h1 className="text-[26px] font-bold tracking-tight">Tests</h1>
                     <p className="mt-1 text-sm text-ink-muted">
-                        Fixed papers from your imports, plus smart tests that rebuild themselves every attempt.
+                        Fixed papers from the catalog and private smart tests that rebuild themselves every attempt.
                     </p>
                 </div>
                 <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => navigate('/import')}>
+                    {isAdmin && <Button variant="outline" onClick={() => navigate('/import')}>
                         <Upload className="h-4 w-4" /> Import
-                    </Button>
+                    </Button>}
                     <Button onClick={() => setBuilderOpen(true)}>
                         <Plus className="h-4 w-4" /> Smart test
                     </Button>
@@ -93,7 +95,7 @@ export function TestsPage() {
                                             </>
                                         )}
                                     </Badge>
-                                    <button
+                                    {(!test.shared || isAdmin) && <button
                                         type="button"
                                         onClick={() => {
                                             if (confirm(`Delete "${test.title}"? Your questions stay in the library.`)) {
@@ -104,7 +106,7 @@ export function TestsPage() {
                                         aria-label="Delete test"
                                     >
                                         <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
+                                    </button>}
                                 </div>
 
                                 <Link to={`/tests/${test.id}`} className="mt-3 flex-1">
@@ -149,12 +151,12 @@ export function TestsPage() {
                 <EmptyState
                     icon={<Sparkles className="h-5 w-5" />}
                     title="No tests yet"
-                    description="Import a CSV to create your first paper, or build a smart test from filters."
+                    description="Published papers appear here. You can also build a private smart test from matching questions."
                     action={
                         <div className="flex gap-2">
-                            <Button variant="secondary" onClick={() => navigate('/import')}>
+                            {isAdmin && <Button variant="secondary" onClick={() => navigate('/import')}>
                                 Import CSV
-                            </Button>
+                            </Button>}
                             <Button onClick={() => setBuilderOpen(true)}>Build smart test</Button>
                         </div>
                     }

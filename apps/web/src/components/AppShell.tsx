@@ -18,6 +18,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { api } from '@/lib/api';
 import { cn, initials } from '@/lib/utils';
 import { Badge, Button } from '@/components/ui';
+import { useMe } from '@/lib/useMe';
 
 const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -30,6 +31,8 @@ const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
 
 export function AppShell() {
     const { user, signOut, devMode } = useAuth();
+    const me = useMe();
+    const nav = NAV.filter(({ to }) => to !== '/import' || me.data?.user.isAdmin);
     const navigate = useNavigate();
 
     const { data } = useQuery({
@@ -55,7 +58,7 @@ export function AppShell() {
                 </div>
 
                 <nav className="flex flex-1 flex-col gap-1 px-3">
-                    {NAV.map(({ to, label, icon: Icon, end }) => (
+                    {nav.map(({ to, label, icon: Icon, end }) => (
                         <NavLink key={to} to={to} end={end}>
                             {({ isActive }) => (
                                 <span
@@ -127,7 +130,7 @@ export function AppShell() {
                     </div>
                 )}
 
-                <MobileNav dueNow={dueNow} />
+                <MobileNav dueNow={dueNow} nav={nav} />
 
                 <main className="mx-auto w-full max-w-295 flex-1 px-5 py-7 lg:px-8 lg:py-10">
                     <Outlet />
@@ -137,10 +140,10 @@ export function AppShell() {
     );
 }
 
-function MobileNav({ dueNow }: { dueNow: number }) {
+function MobileNav({ dueNow, nav }: { dueNow: number; nav: typeof NAV }) {
     return (
         <div className="sticky top-0 z-30 flex items-center gap-1 overflow-x-auto border-b border-line-soft bg-canvas/85 px-3 py-2 backdrop-blur-xl lg:hidden">
-            {[...NAV, { to: '/settings', label: 'Settings', icon: Settings }].map(
+            {[...nav, { to: '/settings', label: 'Settings', icon: Settings }].map(
                 ({ to, label, icon: Icon, ...rest }) => (
                     <NavLink key={to} to={to} {...rest}>
                         {({ isActive }) => (

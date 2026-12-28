@@ -5,13 +5,14 @@ import { toast } from 'sonner';
 import { useAuth } from '@/auth/AuthProvider';
 import { api } from '@/lib/api';
 import { NotificationSettings } from '@/components/NotificationSettings';
+import { useMe } from '@/lib/useMe';
 import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Input, Label, Skeleton } from '@/components/ui';
 
 export function SettingsPage() {
     const { signOut } = useAuth();
     const queryClient = useQueryClient();
 
-    const me = useQuery({ queryKey: ['me'], queryFn: api.me.get });
+    const me = useMe();
     const labels = useQuery({ queryKey: ['labels'], queryFn: api.labels.tree });
 
     const [displayName, setDisplayName] = useState('');
@@ -127,6 +128,7 @@ export function SettingsPage() {
             </Card>
 
             {me.data && <NotificationSettings user={me.data.user} />}
+            {me.data?.user.isAdmin && <CatalogAdmins email={me.data.user.email} />}
 
             <Card>
                 <CardHeader>
@@ -165,7 +167,7 @@ export function SettingsPage() {
                                         <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: group.color }} />
                                         <span className="text-[13px] font-medium">{group.name}</span>
                                         <span className="num text-[11px] text-ink-faint">{group.labels.length}</span>
-                                        <button
+                                        {!group.readOnly && <button
                                             type="button"
                                             onClick={() => {
                                                 if (confirm(`Delete "${group.name}" and all its labels?`)) removeGroup.mutate(group.id);
@@ -174,7 +176,7 @@ export function SettingsPage() {
                                             aria-label="Delete group"
                                         >
                                             <Trash2 className="h-3.5 w-3.5" />
-                                        </button>
+                                        </button>}
                                     </div>
                                     <div className="flex flex-wrap gap-1.5">
                                         {group.labels.map((label) => (
@@ -184,14 +186,14 @@ export function SettingsPage() {
                                             >
                                                 {label.name}
                                                 <span className="num text-[10px] text-ink-faint">{label.questionCount}</span>
-                                                <button
+                                                {!group.readOnly && <button
                                                     type="button"
                                                     onClick={() => removeLabel.mutate(label.id)}
                                                     className="opacity-0 transition-opacity hover:text-bad group-hover:opacity-100"
                                                     aria-label={`Delete ${label.name}`}
                                                 >
                                                     <Trash2 className="h-3 w-3" />
-                                                </button>
+                                                </button>}
                                             </span>
                                         ))}
                                         {!group.labels.length && (
@@ -223,5 +225,48 @@ export function SettingsPage() {
                 <LogOut className="h-4 w-4" /> Sign out
             </Button>
         </div>
+    );
+}
+
+function CatalogAdmins({ email }: { email: string }) {
+    const [newAdmin, setNewAdmin] = useState('');
+    const queryClient = useQueryClient();
+    const admins = useQuery({ queryKey: ['catalog-admins'], queryFn: api.admin.list });
+    const changeRole = useMutation({
+        mutationFn: ({ account, grant }: { account: string; grant: boolean }) => api.admin.update(account, grant),
+        onSuccess: (_, { grant }) => {
+            if (grant) setNewAdmin('');
+            void queryClient.invalidateQueries({ queryKey: ['catalog-admins'] });
+            toast.success(grant ? 'Admin access granted' : 'Admin access removed');
+        },
+        onError: (error) => toast.error(error.message),
+    });
+
+    return (
+        <Card>
+            <CardHeader><CardTitle>Catalog admins</CardTitle></CardHeader>
+            <CardBody className="space-y-4 pt-4">
+                <p className="text-[13px] text-ink-muted">Grant access by Google email after the user signs in.</p>
+                <form className="flex gap-2" onSubmit={(event) => {
+                    event.preventDefault();
+                    if (newAdmin.trim()) changeRole.mutate({ account: newAdmin.trim(), grant: true });
+                }}>
+                    <Input type="email" aria-label="Google email" value={newAdmin}
+                        onChange={(event) => setNewAdmin(event.target.value)} required />
+                    <Button type="submit" loading={changeRole.isPending}>Grant access</Button>
+                </form>
+                {admins.isError && <p role="alert" className="text-sm text-bad">{admins.error.message}</p>}
+                {admins.isPending && <Skeleton className="h-8" />}
+                {admins.data?.admins.map((admin) => (
+                    <div className="flex items-center justify-between gap-2 text-sm" key={admin.email}>
+                        <span className="min-w-0 break-all">{admin.email}</span>
+                        {admin.email !== email && <Button variant="ghost" size="sm" disabled={changeRole.isPending}
+                            onClick={() => changeRole.mutate({ account: admin.email, grant: false })}>
+                            Remove
+                        </Button>}
+                    </div>
+                ))}
+            </CardBody>
+        </Card>
     );
 }

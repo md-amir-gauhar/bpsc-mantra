@@ -14,6 +14,9 @@ import {
 import { db } from '../db.ts';
 import { formatDay } from '../lib/review.ts';
 import { router } from '../router.ts';
+import { visibleContent } from '../lib/catalog.ts';
+import { learnerReviewJoin, timesAnswered, timesCorrect, totalTimeMs } from '../lib/questions.ts';
+import { magazineProgress, magazineReviewJoin } from '../lib/magazines.ts';
 
 export const statsRoute = router()
     /** Everything the dashboard needs in one round-trip. */
@@ -36,11 +39,12 @@ export const statsRoute = router()
             db
                 .select({
                     totalQuestions: sql<number>`count(*)::int`,
-                    attempted: sql<number>`count(*) FILTER (WHERE ${questions.timesAnswered} > 0)::int`,
-                    mastered: sql<number>`count(*) FILTER (WHERE ${questions.timesAnswered} > 0 AND ${questions.timesCorrect} = ${questions.timesAnswered})::int`,
+                    attempted: sql<number>`count(*) FILTER (WHERE ${timesAnswered} > 0)::int`,
+                    mastered: sql<number>`count(*) FILTER (WHERE ${timesAnswered} > 0 AND ${timesCorrect} = ${timesAnswered})::int`,
                 })
                 .from(questions)
-                .where(eq(questions.ownerId, ownerId)),
+                .leftJoin(reviewStates, learnerReviewJoin(ownerId))
+                .where(visibleContent(questions.ownerId, ownerId)),
 
             db
                 .select({
@@ -97,14 +101,15 @@ export const statsRoute = router()
                     group: labelGroups.name,
                     color: labelGroups.color,
                     total: sql<number>`count(*)::int`,
-                    attempted: sql<number>`count(*) FILTER (WHERE ${questions.timesAnswered} > 0)::int`,
-                    accuracy: sql<number>`COALESCE(SUM(${questions.timesCorrect})::float / NULLIF(SUM(${questions.timesAnswered}), 0), 0)`,
+                    attempted: sql<number>`count(*) FILTER (WHERE ${timesAnswered} > 0)::int`,
+                    accuracy: sql<number>`COALESCE(SUM(${timesCorrect})::float / NULLIF(SUM(${timesAnswered}), 0), 0)`,
                 })
                 .from(questionLabels)
                 .innerJoin(labels, eq(labels.id, questionLabels.labelId))
                 .innerJoin(labelGroups, eq(labelGroups.id, labels.groupId))
                 .innerJoin(questions, eq(questions.id, questionLabels.questionId))
-                .where(eq(labels.ownerId, ownerId))
+                .leftJoin(reviewStates, learnerReviewJoin(ownerId))
+                .where(and(visibleContent(labels.ownerId, ownerId), visibleContent(questions.ownerId, ownerId)))
                 .groupBy(labels.id, labels.name, labelGroups.name, labelGroups.color)
                 .orderBy(sql`3 ASC`)
                 .limit(60),
@@ -144,22 +149,11 @@ export const statsRoute = router()
                     title: magazines.title,
                     month: magazines.month,
                     year: magazines.year,
-                    box: magazineSrs.box,
-                    nextDueAt: magazineSrs.nextDueAt,
-                    questionCount: sql<number>`(
-                        SELECT COUNT(*)::int FROM ${questions}
-                        WHERE ${questions.magazineId} = ${magazines.id}
-                    )`,
-                    wrongCount: sql<number>`(
-                        SELECT COUNT(*)::int FROM ${questions}
-                        WHERE ${questions.magazineId} = ${magazines.id}
-                          AND ${questions.timesAnswered} > 0
-                          AND ${questions.timesCorrect} < ${questions.timesAnswered}
-                    )`,
+                    ...magazineProgress(ownerId),
                 })
                 .from(magazines)
-                .leftJoin(magazineSrs, eq(magazineSrs.magazineId, magazines.id))
-                .where(eq(magazines.ownerId, ownerId))
+                .leftJoin(magazineSrs, magazineReviewJoin(ownerId))
+                .where(visibleContent(magazines.ownerId, ownerId))
                 .orderBy(
                     desc(sql`${magazineSrs.nextDueAt} IS NOT NULL AND ${magazineSrs.nextDueAt} <= now()`),
                     desc(magazines.year),
@@ -215,13 +209,14 @@ export const statsRoute = router()
             .select({
                 questionId: questions.id,
                 stem: questions.stem,
-                avgTimeMs: sql<number>`(${questions.totalTimeMs}::float / NULLIF(${questions.timesAnswered}, 0))`,
-                accuracy: sql<number>`(${questions.timesCorrect}::float / NULLIF(${questions.timesAnswered}, 0))`,
-                timesAnswered: questions.timesAnswered,
+                avgTimeMs: sql<number>`(${totalTimeMs} / NULLIF(${timesAnswered}, 0))`,
+                accuracy: sql<number>`(${timesCorrect}::float / NULLIF(${timesAnswered}, 0))`,
+                timesAnswered,
             })
             .from(questions)
-            .where(and(eq(questions.ownerId, ownerId), gt(questions.timesAnswered, 0)))
-            .orderBy(desc(questions.timesAnswered))
+            .leftJoin(reviewStates, learnerReviewJoin(ownerId))
+            .where(and(visibleContent(questions.ownerId, ownerId), gt(timesAnswered, 0)))
+            .orderBy(desc(timesAnswered))
             .limit(500);
 
         return c.json({ points: rows });

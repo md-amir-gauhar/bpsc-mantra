@@ -9,6 +9,7 @@ import {
     type ReviewCard,
     type ReviewGrade,
 } from '@mantra/shared';
+import { visibleContent } from './catalog.ts';
 
 export interface Outcome {
     questionId: string;
@@ -50,26 +51,22 @@ export async function recordOutcomes(
         tx
             .select({
                 id: questions.id,
-                timesAnswered: questions.timesAnswered,
-                totalTimeMs: questions.totalTimeMs,
             })
             .from(questions)
-            .where(and(eq(questions.ownerId, ownerId), inArray(questions.id, questionIds))),
+            .where(and(visibleContent(questions.ownerId, ownerId), inArray(questions.id, questionIds))),
     ]);
 
     const ownedIds = new Set(stats.map((s) => s.id));
     const stateByQuestion = new Map(existingStates.map((s) => [s.questionId, s]));
     const medianByQuestion = new Map(
-        stats.map((s) => [s.id, s.timesAnswered > 0 ? s.totalTimeMs / s.timesAnswered : null]),
+        existingStates.map((s) => [s.questionId, s.reps > 0 ? s.totalTimeMs / s.reps : null]),
     );
 
     const results: RecordedReview[] = [];
     const stateRows: (typeof reviewStates.$inferInsert)[] = [];
     const logRows: (typeof reviewLogs.$inferInsert)[] = [];
-    const statUpdates: { id: string; correct: number; timeMs: number }[] = [];
 
     for (const outcome of outcomes) {
-        // Silently ignore ids the caller doesn't own rather than leaking their existence.
         if (!ownedIds.has(outcome.questionId)) continue;
 
         const existing = stateByQuestion.get(outcome.questionId);
@@ -106,6 +103,8 @@ export async function recordOutcomes(
             ease: next.ease,
             intervalDays: next.intervalDays,
             reps: next.reps,
+            timesCorrect: outcome.isCorrect ? 1 : 0,
+            totalTimeMs: outcome.timeSpentMs,
             lapses: next.lapses,
             state: next.state,
             dueAt: next.dueAt,
@@ -125,12 +124,6 @@ export async function recordOutcomes(
             easeAfter: next.ease,
             timeSpentMs: outcome.timeSpentMs,
             reviewedAt: now,
-        });
-
-        statUpdates.push({
-            id: outcome.questionId,
-            correct: outcome.isCorrect ? 1 : 0,
-            timeMs: outcome.timeSpentMs,
         });
 
         results.push({
@@ -153,7 +146,9 @@ export async function recordOutcomes(
                 rung: sql`excluded.rung`,
                 ease: sql`excluded.ease`,
                 intervalDays: sql`excluded.interval_days`,
-                reps: sql`excluded.reps`,
+                reps: sql`${reviewStates.reps} + 1`,
+                timesCorrect: sql`${reviewStates.timesCorrect} + excluded.times_correct`,
+                totalTimeMs: sql`${reviewStates.totalTimeMs} + excluded.total_time_ms`,
                 lapses: sql`excluded.lapses`,
                 state: sql`excluded.state`,
                 dueAt: sql`excluded.due_at`,
@@ -163,21 +158,6 @@ export async function recordOutcomes(
         });
 
     await tx.insert(reviewLogs).values(logRows);
-
-    // One statement instead of N round-trips for the per-question counters.
-    const values = sql.join(
-        statUpdates.map((u) => sql`(${u.id}::uuid, ${u.correct}::int, ${u.timeMs}::bigint)`),
-        sql`, `,
-    );
-    await tx.execute(sql`
-    UPDATE ${questions} AS q
-    SET times_answered = q.times_answered + 1,
-        times_correct = q.times_correct + v.correct,
-        total_time_ms = q.total_time_ms + v.time_ms,
-        updated_at = now()
-    FROM (VALUES ${values}) AS v(id, correct, time_ms)
-    WHERE q.id = v.id AND q.owner_id = ${ownerId}::uuid
-  `);
 
     await recordActivity(tx, ownerId, {
         now,

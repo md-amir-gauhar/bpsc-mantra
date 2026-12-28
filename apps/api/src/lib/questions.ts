@@ -2,6 +2,15 @@ import { and, asc, desc, eq, gt, inArray, isNull, or, sql, type SQL } from 'driz
 import type { SmartFilter } from '@mantra/shared';
 import { bookmarks, questionLabels, questions, reviewStates } from '@mantra/db';
 import { db } from '../db.ts';
+import { CATALOG_OWNER_ID, visibleContent } from './catalog.ts';
+
+export const timesAnswered = sql<number>`coalesce(${reviewStates.reps}, 0)`;
+export const timesCorrect = sql<number>`coalesce(${reviewStates.timesCorrect}, 0)`;
+export const totalTimeMs = sql<number>`coalesce(${reviewStates.totalTimeMs}, 0)::float`;
+
+export function learnerReviewJoin(userId: string) {
+    return and(eq(reviewStates.questionId, questions.id), eq(reviewStates.ownerId, userId));
+}
 
 export type QuestionRow = {
     id: string;
@@ -10,6 +19,7 @@ export type QuestionRow = {
     correctKey: string;
     explanation: string | null;
     sourceRef: string | null;
+    shared: boolean;
     difficulty: 'easy' | 'medium' | 'hard' | null;
     timesAnswered: number;
     timesCorrect: number;
@@ -27,10 +37,11 @@ const baseColumns = {
     correctKey: questions.correctKey,
     explanation: questions.explanation,
     sourceRef: questions.sourceRef,
+    shared: sql<boolean>`${questions.ownerId} = ${CATALOG_OWNER_ID}`,
     difficulty: questions.difficulty,
-    timesAnswered: questions.timesAnswered,
-    timesCorrect: questions.timesCorrect,
-    totalTimeMs: questions.totalTimeMs,
+    timesAnswered,
+    timesCorrect,
+    totalTimeMs,
     createdAt: questions.createdAt,
     dueAt: reviewStates.dueAt,
     reviewState: reviewStates.state,
@@ -45,11 +56,11 @@ function escapeLike(input: string): string {
 function statusCondition(ownerId: string, status: SmartFilter['status']): SQL | undefined {
     switch (status) {
         case 'unattempted':
-            return eq(questions.timesAnswered, 0);
+            return eq(timesAnswered, 0);
         case 'wrong':
-            return and(gt(questions.timesAnswered, 0), sql`${questions.timesCorrect} < ${questions.timesAnswered}`);
+            return and(gt(timesAnswered, 0), sql`${timesCorrect} < ${timesAnswered}`);
         case 'correct':
-            return and(gt(questions.timesAnswered, 0), sql`${questions.timesCorrect} = ${questions.timesAnswered}`);
+            return and(gt(timesAnswered, 0), sql`${timesCorrect} = ${timesAnswered}`);
         case 'bookmarked':
             return sql`EXISTS (
         SELECT 1 FROM ${bookmarks}
@@ -95,7 +106,7 @@ function orderClause(order: SmartFilter['order']) {
         case 'accuracy':
             // Weakest first; never-attempted questions come last so drills stay focused.
             return [
-                sql`(${questions.timesCorrect}::float / NULLIF(${questions.timesAnswered}, 0)) ASC NULLS LAST`,
+                sql`(${timesCorrect}::float / NULLIF(${timesAnswered}, 0)) ASC NULLS LAST`,
             ];
         default:
             return [sql`random()`];
@@ -106,7 +117,7 @@ export async function selectQuestions(
     ownerId: string,
     filter: SmartFilter,
 ): Promise<QuestionRow[]> {
-    const conditions: (SQL | undefined)[] = [eq(questions.ownerId, ownerId)];
+    const conditions: (SQL | undefined)[] = [visibleContent(questions.ownerId, ownerId)];
 
     if (filter.difficulties.length) {
         conditions.push(inArray(questions.difficulty, filter.difficulties));
@@ -128,7 +139,7 @@ export async function selectQuestions(
         .from(questions)
         .leftJoin(
             reviewStates,
-            and(eq(reviewStates.questionId, questions.id), eq(reviewStates.ownerId, ownerId)),
+            learnerReviewJoin(ownerId),
         )
         .where(and(...conditions.filter(Boolean)))
         .orderBy(...orderClause(filter.order))
@@ -138,7 +149,7 @@ export async function selectQuestions(
 }
 
 export async function countQuestions(ownerId: string, filter: SmartFilter): Promise<number> {
-    const conditions: (SQL | undefined)[] = [eq(questions.ownerId, ownerId)];
+    const conditions: (SQL | undefined)[] = [visibleContent(questions.ownerId, ownerId)];
     if (filter.difficulties.length) conditions.push(inArray(questions.difficulty, filter.difficulties));
     if (filter.importIds.length) conditions.push(inArray(questions.importId, filter.importIds));
     if (filter.magazineIds.length) conditions.push(inArray(questions.magazineId, filter.magazineIds));
@@ -153,7 +164,7 @@ export async function countQuestions(ownerId: string, filter: SmartFilter): Prom
         .from(questions)
         .leftJoin(
             reviewStates,
-            and(eq(reviewStates.questionId, questions.id), eq(reviewStates.ownerId, ownerId)),
+            learnerReviewJoin(ownerId),
         )
         .where(and(...conditions.filter(Boolean)));
 
@@ -167,11 +178,11 @@ export async function selectDueQuestions(ownerId: string, limit: number): Promis
         .from(questions)
         .leftJoin(
             reviewStates,
-            and(eq(reviewStates.questionId, questions.id), eq(reviewStates.ownerId, ownerId)),
+            learnerReviewJoin(ownerId),
         )
         .where(
             and(
-                eq(questions.ownerId, ownerId),
+                visibleContent(questions.ownerId, ownerId),
                 or(isNull(reviewStates.dueAt), sql`${reviewStates.dueAt} <= now()`),
             ),
         )

@@ -8,6 +8,7 @@ import { db } from '../db.ts';
 import { selectDueQuestions } from '../lib/questions.ts';
 import { recordOutcomes } from '../lib/review.ts';
 import { router } from '../router.ts';
+import { visibleContent } from '../lib/catalog.ts';
 
 export const reviewsRoute = router()
     /** The forgetting-curve queue: overdue cards first, then unseen ones. */
@@ -39,7 +40,7 @@ export const reviewsRoute = router()
         const [question] = await db
             .select({ correctKey: questions.correctKey })
             .from(questions)
-            .where(and(eq(questions.id, body.questionId), eq(questions.ownerId, user.id)));
+            .where(and(eq(questions.id, body.questionId), visibleContent(questions.ownerId, user.id)));
 
         if (!question) throw new HTTPException(404, { message: 'Question not found' });
 

@@ -17,12 +17,14 @@ import { api } from '@/lib/api';
 import { useQuickTest } from '@/lib/useQuickTest';
 import { cn, pct } from '@/lib/utils';
 import { FilterPanel } from '@/components/FilterPanel';
+import { useMe } from '@/lib/useMe';
 import { Badge, Button, Card, CardBody, EmptyState, Skeleton } from '@/components/ui';
 
 export function LibraryPage() {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const quickTest = useQuickTest();
+    const isAdmin = useMe().data?.user.isAdmin;
 
     const [filter, setFilter] = useState<Partial<SmartFilter>>({
         limit: 50,
@@ -183,7 +185,7 @@ export function LibraryPage() {
                                                 {question.sourceRef && (
                                                     <span className="text-[11px] text-ink-faint">source: {question.sourceRef}</span>
                                                 )}
-                                                <Button
+                                                {(!question.shared || isAdmin) && <Button
                                                     variant="ghost"
                                                     size="sm"
                                                     className="ml-auto text-bad hover:bg-bad/10"
@@ -194,7 +196,7 @@ export function LibraryPage() {
                                                     }}
                                                 >
                                                     <Trash2 className="h-3.5 w-3.5" /> Delete
-                                                </Button>
+                                                </Button>}
                                             </div>
                                         </motion.div>
                                     )}
@@ -205,9 +207,9 @@ export function LibraryPage() {
                         <EmptyState
                             icon={<LibraryIcon className="h-5 w-5" />}
                             title="No questions match"
-                            description="Loosen the filters, or import a CSV to grow your bank."
+                            description={isAdmin ? 'Loosen the filters, or upload a CSV to the catalog.' : 'Try loosening the filters or check back when questions are added.'}
                             action={
-                                <Button onClick={() => navigate('/import')}>
+                                isAdmin && <Button onClick={() => navigate('/import')}>
                                     <Upload className="h-4 w-4" /> Import CSV
                                 </Button>
                             }

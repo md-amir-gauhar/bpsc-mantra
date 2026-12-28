@@ -3,6 +3,7 @@ import { users } from '@mantra/db';
 import { db } from '../db.ts';
 import { env, pushEnabled } from '../env.ts';
 import { sendToUser } from './push.ts';
+import { CATALOG_OWNER_ID } from './catalog.ts';
 
 /**
  * Sends the daily review digest and the evening streak nudge.
@@ -35,9 +36,12 @@ async function sendDailyDigests(): Promise<number> {
            (SELECT count(*)::int FROM review_states rs
              WHERE rs.owner_id = ${users.id} AND rs.due_at <= now()) AS "dueCount",
            (SELECT count(*)::int FROM questions q
-             WHERE q.owner_id = ${users.id} AND q.times_answered = 0) AS "newCount"
+             WHERE q.owner_id IN (${users.id}, ${CATALOG_OWNER_ID})
+               AND NOT EXISTS (SELECT 1 FROM review_states rs
+                 WHERE rs.owner_id = ${users.id} AND rs.question_id = q.id)) AS "newCount"
       FROM ${users}
      WHERE ${users.remindersEnabled}
+       AND ${users.id} <> ${CATALOG_OWNER_ID}
        AND ${localHour} = ${users.reminderHour}
        AND (${users.lastRemindedOn} IS NULL OR ${users.lastRemindedOn} < ${localDate})
      LIMIT 500

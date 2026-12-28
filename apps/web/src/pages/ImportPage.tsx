@@ -430,7 +430,7 @@ export function ImportPage() {
                                     >
                                         <option value="none">Skip — library only</option>
                                         <option value="new">Create a new magazine</option>
-                                        {(magazines.data?.magazines ?? []).map((magazine) => (
+                                        {(magazines.data?.magazines ?? []).filter((magazine) => magazine.shared).map((magazine) => (
                                             <option key={magazine.id} value={magazine.id}>
                                                 {magazine.title} · {MONTH_NAMES[magazine.month - 1]} {magazine.year}
                                             </option>

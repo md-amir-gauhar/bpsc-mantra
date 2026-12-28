@@ -6,6 +6,7 @@ import { HTTPException } from 'hono/http-exception';
 import { ZodError } from 'zod';
 import { requireAuth } from './auth.ts';
 import { devBypassEnabled, env } from './env.ts';
+import { adminRoute } from './routes/admin.ts';
 import { attemptsRoute } from './routes/attempts.ts';
 import { importsRoute } from './routes/imports.ts';
 import { labelsRoute } from './routes/labels.ts';
@@ -36,7 +37,12 @@ const app = new Hono()
 
 const api = app
     .basePath('/api')
+    .use('*', async (c, next) => {
+        c.header('Cache-Control', 'no-store');
+        await next();
+    })
     .use('*', requireAuth)
+    .route('/admin', adminRoute)
     .route('/me', meRoute)
     .route('/imports', importsRoute)
     .route('/questions', questionsRoute)

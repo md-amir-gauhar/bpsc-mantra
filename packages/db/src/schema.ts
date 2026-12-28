@@ -46,6 +46,7 @@ export const users = pgTable(
         displayName: text('display_name'),
         photoUrl: text('photo_url'),
         plan: planEnum('plan').notNull().default('free'),
+        isAdmin: boolean('is_admin').notNull().default(false),
         timezone: text('timezone').notNull().default('Asia/Kolkata'),
         dailyGoal: integer('daily_goal').notNull().default(30),
         reviewDailyCap: integer('review_daily_cap').notNull().default(200),
@@ -118,7 +119,7 @@ export const magazineSrs = pgTable(
     'magazine_srs',
     {
         magazineId: uuid('magazine_id')
-            .primaryKey()
+            .notNull()
             .references(() => magazines.id, { onDelete: 'cascade' }),
         ownerId: uuid('owner_id')
             .notNull()
@@ -129,7 +130,10 @@ export const magazineSrs = pgTable(
         nextDueAt: timestamp('next_due_at', { withTimezone: true }).notNull().defaultNow(),
         updatedAt,
     },
-    (t) => [index('magazine_srs_owner_due_idx').on(t.ownerId, t.nextDueAt)],
+    (t) => [
+        primaryKey({ columns: [t.ownerId, t.magazineId] }),
+        index('magazine_srs_owner_due_idx').on(t.ownerId, t.nextDueAt),
+    ],
 );
 
 /* -------------------------------------------------------------- questions */
@@ -357,6 +361,8 @@ export const reviewStates = pgTable(
         ease: real('ease').notNull().default(2.5),
         intervalDays: integer('interval_days').notNull().default(0),
         reps: integer('reps').notNull().default(0),
+        timesCorrect: integer('times_correct').notNull().default(0),
+        totalTimeMs: bigint('total_time_ms', { mode: 'number' }).notNull().default(0),
         lapses: integer('lapses').notNull().default(0),
         state: reviewStateEnum('state').notNull().default('new'),
         dueAt: timestamp('due_at', { withTimezone: true }).notNull().defaultNow(),

@@ -6,6 +6,7 @@ import { HTTPException } from 'hono/http-exception';
 import { users, type User } from '@mantra/db';
 import { db } from './db.ts';
 import { devBypassEnabled, env } from './env.ts';
+import { CATALOG_OWNER_ID, isCatalogAdmin } from './lib/catalog.ts';
 
 export type AuthVariables = { user: User };
 
@@ -50,8 +51,8 @@ async function verifyToken(token: string): Promise<VerifiedIdentity> {
     ensureFirebase();
     try {
         const decoded = await getAuth().verifyIdToken(token, true);
-        if (!decoded.email) {
-            throw new HTTPException(401, { message: 'Token has no email claim' });
+        if (!decoded.email || !decoded.email_verified) {
+            throw new HTTPException(401, { message: 'A verified email is required' });
         }
         return {
             uid: decoded.uid,
@@ -111,7 +112,17 @@ export const requireAuth = createMiddleware<{ Variables: AuthVariables }>(async 
     }
 
     const identity = await verifyToken(token);
-    c.set('user', await upsertUser(identity));
+    if (identity.uid === 'mantra:catalog') throw new HTTPException(403, { message: 'Catalog account cannot sign in' });
+    const user = await upsertUser(identity);
+    if (user.id === CATALOG_OWNER_ID) throw new HTTPException(403, { message: 'Catalog account cannot sign in' });
+    c.set('user', user);
+    await next();
+});
+
+export const requireAdmin = createMiddleware<{ Variables: AuthVariables }>(async (c, next) => {
+    if (!(await isCatalogAdmin(c.get('user').id))) {
+        throw new HTTPException(403, { message: 'Catalog admin access is required' });
+    }
     await next();
 });
 

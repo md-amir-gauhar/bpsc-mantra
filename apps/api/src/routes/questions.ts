@@ -15,6 +15,7 @@ import { noteUpsertSchema, questionUpdateSchema, smartFilterSchema } from '@mant
 import { db } from '../db.ts';
 import { countQuestions, selectQuestions } from '../lib/questions.ts';
 import { router } from '../router.ts';
+import { CATALOG_OWNER_ID, visibleContent, writableContent } from '../lib/catalog.ts';
 
 const idParam = z.object({ id: z.string().uuid() });
 
@@ -33,7 +34,7 @@ async function labelsForQuestions(ownerId: string, questionIds: string[]) {
         .from(questionLabels)
         .innerJoin(labels, eq(labels.id, questionLabels.labelId))
         .innerJoin(labelGroups, eq(labelGroups.id, labels.groupId))
-        .where(and(eq(labels.ownerId, ownerId), inArray(questionLabels.questionId, questionIds)));
+        .where(and(visibleContent(labels.ownerId, ownerId), inArray(questionLabels.questionId, questionIds)));
 
     const map = new Map<string, { id: string; name: string; group: string; color: string }[]>();
     for (const row of rows) {
@@ -75,7 +76,7 @@ export const questionsRoute = router()
         const [question] = await db
             .select()
             .from(questions)
-            .where(and(eq(questions.id, id), eq(questions.ownerId, ownerId)));
+            .where(and(eq(questions.id, id), visibleContent(questions.ownerId, ownerId)));
 
         if (!question) throw new HTTPException(404, { message: 'Question not found' });
 
@@ -98,6 +99,10 @@ export const questionsRoute = router()
         return c.json({
             question: {
                 ...question,
+                shared: question.ownerId === CATALOG_OWNER_ID,
+                timesAnswered: review?.reps ?? 0,
+                timesCorrect: review?.timesCorrect ?? 0,
+                totalTimeMs: review?.totalTimeMs ?? 0,
                 labels: labelMap.get(id) ?? [],
                 note: note?.body ?? null,
                 bookmarked: Boolean(bookmark),
@@ -110,12 +115,13 @@ export const questionsRoute = router()
         const ownerId = c.get('user').id;
         const { id } = c.req.valid('param');
         const { labelIds, ...patch } = c.req.valid('json');
+        const scope = await writableContent(questions.ownerId, ownerId);
 
         const updated = await db.transaction(async (tx) => {
             const [question] = await tx
                 .update(questions)
                 .set({ ...patch, updatedAt: new Date() })
-                .where(and(eq(questions.id, id), eq(questions.ownerId, ownerId)))
+                .where(and(eq(questions.id, id), scope))
                 .returning();
 
             if (!question) throw new HTTPException(404, { message: 'Question not found' });
@@ -126,7 +132,7 @@ export const questionsRoute = router()
                     const owned = await tx
                         .select({ id: labels.id })
                         .from(labels)
-                        .where(and(eq(labels.ownerId, ownerId), inArray(labels.id, labelIds)));
+                        .where(and(eq(labels.ownerId, question.ownerId), inArray(labels.id, labelIds)));
                     if (owned.length) {
                         await tx
                             .insert(questionLabels)
@@ -145,9 +151,10 @@ export const questionsRoute = router()
     .delete('/:id', zValidator('param', idParam), async (c) => {
         const ownerId = c.get('user').id;
         const { id } = c.req.valid('param');
+        const scope = await writableContent(questions.ownerId, ownerId);
         const deleted = await db
             .delete(questions)
-            .where(and(eq(questions.id, id), eq(questions.ownerId, ownerId)))
+            .where(and(eq(questions.id, id), scope))
             .returning({ id: questions.id });
 
         if (!deleted.length) throw new HTTPException(404, { message: 'Question not found' });
@@ -168,7 +175,7 @@ export const questionsRoute = router()
         const [owned] = await db
             .select({ id: questions.id })
             .from(questions)
-            .where(and(eq(questions.id, id), eq(questions.ownerId, ownerId)));
+            .where(and(eq(questions.id, id), visibleContent(questions.ownerId, ownerId)));
 
         if (!owned) throw new HTTPException(404, { message: 'Question not found' });
 
@@ -180,6 +187,9 @@ export const questionsRoute = router()
         const ownerId = c.get('user').id;
         const { id } = c.req.valid('param');
         const { body } = c.req.valid('json');
+        const [visible] = await db.select({ id: questions.id }).from(questions)
+            .where(and(eq(questions.id, id), visibleContent(questions.ownerId, ownerId)));
+        if (!visible) throw new HTTPException(404, { message: 'Question not found' });
 
         if (!body.trim()) {
             await db

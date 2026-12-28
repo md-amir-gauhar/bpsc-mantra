@@ -25,7 +25,7 @@ export function PwaBanners() {
                         className="fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-2 bg-warn/15 py-2 text-[12px] text-warn backdrop-blur-sm"
                     >
                         <WifiOff className="h-3.5 w-3.5" />
-                        You're offline — cached questions still work, answers sync when you're back.
+                        You're offline. Reconnect to load or submit your study data.
                     </motion.div>
                 )}
             </AnimatePresence>
@@ -60,7 +60,7 @@ export function PwaBanners() {
                         </div>
                         <div className="min-w-0">
                             <p className="text-[13px] font-medium">Install Mantra</p>
-                            <p className="text-[11px] text-ink-faint">Full screen, offline, one tap from your home screen.</p>
+                            <p className="text-[11px] text-ink-faint">Open Mantra full screen from your home screen.</p>
                         </div>
                         <Button size="sm" onClick={install}>
                             Install

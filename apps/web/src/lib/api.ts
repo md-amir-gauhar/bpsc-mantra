@@ -73,6 +73,11 @@ const del = <T>(path: string) => request<T>(path, { method: 'DELETE' });
 export const api = {
     health: () => get<{ ok: boolean; devAuthBypass: boolean }>('/health'),
 
+    admin: {
+        list: () => get<{ admins: { email: string }[] }>('/api/admin'),
+        update: (email: string, isAdmin: boolean) => patch<{ ok: true }>('/api/admin', { email, isAdmin }),
+    },
+
     me: {
         get: () => get<{ user: Me }>('/api/me'),
         update: (

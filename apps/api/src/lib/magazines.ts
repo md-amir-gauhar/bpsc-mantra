@@ -1,8 +1,33 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { Transaction } from '@mantra/db';
-import { magazineSrs, magazines } from '@mantra/db';
+import { magazineSrs, magazines, questions, reviewStates } from '@mantra/db';
 import { MONTH_NAMES, newMagazineSrs, scheduleMagazine, type MagazineCreate } from '@mantra/shared';
+import { CATALOG_OWNER_ID, visibleContent } from './catalog.ts';
+
+export function magazineProgress(ownerId: string) {
+    return {
+        shared: sql<boolean>`${magazines.ownerId} = ${CATALOG_OWNER_ID}`,
+        box: magazineSrs.box,
+        lastReviewedAt: magazineSrs.lastReviewedAt,
+        nextDueAt: magazineSrs.nextDueAt,
+        questionCount: sql<number>`(
+            SELECT COUNT(*)::int FROM ${questions}
+            WHERE ${questions.magazineId} = ${magazines.id}
+        )`,
+        wrongCount: sql<number>`(
+            SELECT COUNT(*)::int FROM ${questions}
+            INNER JOIN ${reviewStates} ON ${reviewStates.questionId} = ${questions.id}
+                AND ${reviewStates.ownerId} = ${ownerId}
+            WHERE ${questions.magazineId} = ${magazines.id}
+              AND ${reviewStates.timesCorrect} < ${reviewStates.reps}
+        )`,
+    };
+}
+
+export function magazineReviewJoin(ownerId: string) {
+    return and(eq(magazineSrs.magazineId, magazines.id), eq(magazineSrs.ownerId, ownerId));
+}
 
 export function monthLabel(month: number, year: number): string {
     const name = MONTH_NAMES[month - 1] ?? String(month);
@@ -40,14 +65,7 @@ export async function createMagazine(
         throw new HTTPException(409, { message: 'A magazine with that title already exists for this month' });
     }
 
-    const seed = newMagazineSrs(now);
-    await tx.insert(magazineSrs).values({
-        magazineId: magazine.id,
-        ownerId,
-        box: seed.box,
-        lastReviewedAt: seed.lastReviewedAt,
-        nextDueAt: seed.nextDueAt,
-    });
+    if (ownerId !== CATALOG_OWNER_ID) await ensureMagazineSrs(tx, ownerId, magazine.id, now);
 
     return magazine;
 }
@@ -68,7 +86,7 @@ export async function ensureMagazineSrs(
             lastReviewedAt: seed.lastReviewedAt,
             nextDueAt: seed.nextDueAt,
         })
-        .onConflictDoNothing({ target: magazineSrs.magazineId });
+        .onConflictDoNothing({ target: [magazineSrs.ownerId, magazineSrs.magazineId] });
 }
 
 export async function bumpMagazineSrs(
@@ -78,6 +96,9 @@ export async function bumpMagazineSrs(
     passed: boolean,
     now: Date = new Date(),
 ) {
+    const [accessible] = await tx.select({ id: magazines.id }).from(magazines)
+        .where(and(eq(magazines.id, magazineId), visibleContent(magazines.ownerId, ownerId)));
+    if (!accessible) return null;
     await ensureMagazineSrs(tx, ownerId, magazineId, now);
 
     const [current] = await tx
@@ -105,7 +126,7 @@ export async function bumpMagazineSrs(
             nextDueAt: next.nextDueAt,
             updatedAt: now,
         })
-        .where(eq(magazineSrs.magazineId, magazineId))
+        .where(and(eq(magazineSrs.magazineId, magazineId), eq(magazineSrs.ownerId, ownerId)))
         .returning();
 
     return updated ?? null;
@@ -119,7 +140,6 @@ export async function resolveImportMagazine(
     if (body.magazineId) {
         const magazine = await getOwnedMagazine(tx, ownerId, body.magazineId);
         if (!magazine) throw new HTTPException(404, { message: 'Magazine not found' });
-        await ensureMagazineSrs(tx, ownerId, magazine.id);
         return magazine;
     }
     if (body.newMagazine) {

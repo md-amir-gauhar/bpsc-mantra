@@ -1,8 +1,8 @@
 import { zValidator } from '@hono/zod-validator';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
-import { questions, testQuestions, tests } from '@mantra/db';
+import { attempts, questions, reviewStates, testQuestions, tests } from '@mantra/db';
 import type { TestConfigJson } from '@mantra/db';
 import {
     DEFAULT_TEST_CONFIG,
@@ -13,10 +13,24 @@ import {
     visibilitySchema,
 } from '@mantra/shared';
 import { db } from '../db.ts';
-import { countQuestions } from '../lib/questions.ts';
+import { countQuestions, learnerReviewJoin, timesAnswered, timesCorrect } from '../lib/questions.ts';
 import { router } from '../router.ts';
+import { CATALOG_OWNER_ID, visibleContent, writableContent } from '../lib/catalog.ts';
 
 const idParam = z.object({ id: z.string().uuid() });
+
+function testSummary(ownerId: string) {
+    const shared = sql<boolean>`${tests.ownerId} = ${CATALOG_OWNER_ID}`;
+    const submissions = sql`FROM ${attempts} WHERE ${attempts.testId} = ${tests.id}
+        AND ${attempts.ownerId} = ${ownerId} AND ${attempts.state} = 'submitted'`;
+    return {
+        ...getTableColumns(tests),
+        shared,
+        attemptCount: sql<number>`CASE WHEN ${shared} THEN (SELECT count(*)::int ${submissions}) ELSE ${tests.attemptCount} END`,
+        bestPercentage: sql<number | null>`CASE WHEN ${shared} THEN (SELECT max(${attempts.percentage}) ${submissions}) ELSE ${tests.bestPercentage} END`,
+        lastAttemptedAt: sql`CASE WHEN ${shared} THEN (SELECT max(${attempts.submittedAt}) ${submissions}) ELSE ${tests.lastAttemptedAt} END`.mapWith(tests.lastAttemptedAt),
+    };
+}
 
 const testUpdateSchema = z.object({
     title: z.string().trim().min(1).max(120).optional(),
@@ -30,9 +44,9 @@ export const testsRoute = router()
     .get('/', async (c) => {
         const ownerId = c.get('user').id;
         const rows = await db
-            .select()
+            .select(testSummary(ownerId))
             .from(tests)
-            .where(eq(tests.ownerId, ownerId))
+            .where(visibleContent(tests.ownerId, ownerId))
             .orderBy(desc(tests.updatedAt))
             .limit(100);
         return c.json({ tests: rows });
@@ -51,7 +65,7 @@ export const testsRoute = router()
                 const owned = await tx
                     .select({ id: questions.id })
                     .from(questions)
-                    .where(and(eq(questions.ownerId, ownerId), inArray(questions.id, body.questionIds ?? [])));
+                    .where(and(visibleContent(questions.ownerId, ownerId), inArray(questions.id, body.questionIds ?? [])));
 
                 ownedIds = owned.map((q) => q.id).slice(0, LIMITS.maxQuestionsPerTest);
                 if (!ownedIds.length) {
@@ -102,9 +116,9 @@ export const testsRoute = router()
         const { id } = c.req.valid('param');
 
         const [test] = await db
-            .select()
+            .select(testSummary(ownerId))
             .from(tests)
-            .where(and(eq(tests.id, id), eq(tests.ownerId, ownerId)));
+            .where(and(eq(tests.id, id), visibleContent(tests.ownerId, ownerId)));
 
         if (!test) throw new HTTPException(404, { message: 'Test not found' });
 
@@ -121,11 +135,12 @@ export const testsRoute = router()
         const ownerId = c.get('user').id;
         const { id } = c.req.valid('param');
         const body = c.req.valid('json');
+        const scope = await writableContent(tests.ownerId, ownerId);
 
         const [existing] = await db
             .select()
             .from(tests)
-            .where(and(eq(tests.id, id), eq(tests.ownerId, ownerId)));
+            .where(and(eq(tests.id, id), scope));
 
         if (!existing) throw new HTTPException(404, { message: 'Test not found' });
 
@@ -139,7 +154,7 @@ export const testsRoute = router()
                 ...(body.filter ? { filter: smartFilterSchema.parse({ ...existing.filter, ...body.filter }) } : {}),
                 updatedAt: new Date(),
             })
-            .where(and(eq(tests.id, id), eq(tests.ownerId, ownerId)))
+            .where(and(eq(tests.id, id), scope))
             .returning();
 
         return c.json({ test });
@@ -148,9 +163,10 @@ export const testsRoute = router()
     .delete('/:id', zValidator('param', idParam), async (c) => {
         const ownerId = c.get('user').id;
         const { id } = c.req.valid('param');
+        const scope = await writableContent(tests.ownerId, ownerId);
         const deleted = await db
             .delete(tests)
-            .where(and(eq(tests.id, id), eq(tests.ownerId, ownerId)))
+            .where(and(eq(tests.id, id), scope))
             .returning({ id: tests.id });
 
         if (!deleted.length) throw new HTTPException(404, { message: 'Test not found' });
@@ -168,13 +184,14 @@ export const testsRoute = router()
                 options: questions.options,
                 difficulty: questions.difficulty,
                 position: testQuestions.position,
-                timesAnswered: questions.timesAnswered,
-                timesCorrect: questions.timesCorrect,
+                timesAnswered,
+                timesCorrect,
             })
             .from(testQuestions)
             .innerJoin(questions, eq(questions.id, testQuestions.questionId))
             .innerJoin(tests, eq(tests.id, testQuestions.testId))
-            .where(and(eq(testQuestions.testId, id), eq(tests.ownerId, ownerId)))
+            .leftJoin(reviewStates, learnerReviewJoin(ownerId))
+            .where(and(eq(testQuestions.testId, id), visibleContent(tests.ownerId, ownerId), visibleContent(questions.ownerId, ownerId)))
             .orderBy(sql`${testQuestions.position} ASC`);
 
         return c.json({ questions: rows });
