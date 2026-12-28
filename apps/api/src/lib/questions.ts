@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
 import type { SmartFilter } from '@mantra/shared';
-import { bookmarks, questionLabels, questions, reviewStates } from '@mantra/db';
+import { bookmarks, labelGroups, labels, questionLabels, questions, reviewStates } from '@mantra/db';
 import { db } from '../db.ts';
 import { CATALOG_OWNER_ID, visibleContent } from './catalog.ts';
 
@@ -12,6 +12,25 @@ export function learnerReviewJoin(userId: string) {
     return and(eq(reviewStates.questionId, questions.id), eq(reviewStates.ownerId, userId));
 }
 
+export function bookmarkJoin(userId: string) {
+    return and(eq(bookmarks.questionId, questions.id), eq(bookmarks.ownerId, userId));
+}
+
+/** Needs `bookmarkJoin` in the query. */
+export const bookmarked = sql<boolean>`${bookmarks.questionId} IS NOT NULL`;
+
+/** A question's Subject or Topic label. Needs a joined query, or Drizzle drops the table name from `questions.id`. */
+export function labelOf(group: 'subject' | 'topic', column: typeof labels.id | typeof labels.name) {
+    return sql<string | null>`(
+        SELECT ${column} FROM ${questionLabels}
+        INNER JOIN ${labels} ON ${labels.id} = ${questionLabels.labelId}
+        INNER JOIN ${labelGroups} ON ${labelGroups.id} = ${labels.groupId}
+        WHERE ${questionLabels.questionId} = ${questions.id} AND lower(${labelGroups.name}) = ${sql.raw(`'${group}'`)}
+        ORDER BY ${labels.name}
+        LIMIT 1
+    )`;
+}
+
 export type QuestionRow = {
     id: string;
     stem: string;
@@ -20,6 +39,7 @@ export type QuestionRow = {
     explanation: string | null;
     sourceRef: string | null;
     shared: boolean;
+    bookmarked: boolean;
     difficulty: 'easy' | 'medium' | 'hard' | null;
     timesAnswered: number;
     timesCorrect: number;
@@ -38,6 +58,7 @@ const baseColumns = {
     explanation: questions.explanation,
     sourceRef: questions.sourceRef,
     shared: sql<boolean>`${questions.ownerId} = ${CATALOG_OWNER_ID}`,
+    bookmarked,
     difficulty: questions.difficulty,
     timesAnswered,
     timesCorrect,
@@ -141,6 +162,7 @@ export async function selectQuestions(
             reviewStates,
             learnerReviewJoin(ownerId),
         )
+        .leftJoin(bookmarks, bookmarkJoin(ownerId))
         .where(and(...conditions.filter(Boolean)))
         .orderBy(...orderClause(filter.order))
         .limit(filter.limit);

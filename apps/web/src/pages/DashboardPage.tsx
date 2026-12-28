@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Check, Library, Upload } from 'lucide-react';
+import { Check, Library, Upload } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { dailyPlan, daysBetween, EXAMS, formatDay, weekSummary, type DayStatus } from '@mantra/shared';
 import { api } from '@/lib/api';
@@ -9,6 +9,7 @@ import type { Dashboard, RevisionSummary, RevisionTopic } from '@/lib/types';
 import { useQuickTest } from '@/lib/useQuickTest';
 import { useMe } from '@/lib/useMe';
 import { cn, pct, plural, revisionMinutes } from '@/lib/utils';
+import { DrillRow } from '@/components/DrillRow';
 import { DueMonths } from '@/components/DueMonths';
 import { relativeDay } from '@/components/Heatmap';
 import { RevisionTrack } from '@/components/RevisionTrack';
@@ -106,10 +107,11 @@ export function DashboardPage() {
                     <section>
                         <h2 className="mb-3 text-[15px] font-semibold text-navy">Short sessions</h2>
                         <Card className="divide-y divide-line-soft">
-                            <Drill
+                            <DrillRow
                                 title="Fix your mistakes"
                                 detail="Up to 20 questions you have missed, weakest first"
-                                disabled={data.bank.attempted === 0 || quickTest.isPending}
+                                empty={data.bank.attempted === 0}
+                                disabled={quickTest.isPending}
                                 onClick={() =>
                                     quickTest.mutate({
                                         title: 'Mistakes drill',
@@ -118,7 +120,7 @@ export function DashboardPage() {
                                 }
                             />
                             {leeches > 0 && (
-                                <Drill
+                                <DrillRow
                                     title="Stubborn questions"
                                     detail={`${plural(leeches, 'question')} missed four times or more`}
                                     disabled={quickTest.isPending}
@@ -130,7 +132,7 @@ export function DashboardPage() {
                                     }
                                 />
                             )}
-                            <Drill
+                            <DrillRow
                                 title="Random 25"
                                 detail="25 mixed questions in 25 minutes"
                                 disabled={quickTest.isPending}
@@ -447,33 +449,6 @@ function greeting(): string {
     if (hour < 12) return 'Good morning';
     if (hour < 17) return 'Good afternoon';
     return 'Good evening';
-}
-
-function Drill({
-    title,
-    detail,
-    onClick,
-    disabled,
-}: {
-    title: string;
-    detail: string;
-    onClick: () => void;
-    disabled?: boolean;
-}) {
-    return (
-        <button
-            type="button"
-            onClick={onClick}
-            disabled={disabled}
-            className="group flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-raised disabled:pointer-events-none disabled:opacity-45"
-        >
-            <span>
-                <span className="block text-sm font-semibold">{title}</span>
-                <span className="block text-[13px] text-ink-muted">{detail}</span>
-            </span>
-            <ArrowRight className="h-4 w-4 shrink-0 text-ink-faint group-hover:text-brand" />
-        </button>
-    );
 }
 
 function DashboardSkeleton() {

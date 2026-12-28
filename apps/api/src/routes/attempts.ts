@@ -2,20 +2,23 @@ import { zValidator } from '@hono/zod-validator';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
-import { attemptAnswers, attempts, questions, testQuestions, tests } from '@mantra/db';
+import { attemptAnswers, attempts, bookmarks, labels, questions, testQuestions, tests } from '@mantra/db';
 import {
     attemptStartSchema,
     attemptSubmitSchema,
     attemptSyncSchema,
+    DEFAULT_TEST_CONFIG,
     hashToSeed,
     scoreAttempt,
     seededShuffle,
     smartFilterSchema,
     type OptionKey,
+    type SmartFilter,
+    type TestConfig,
 } from '@mantra/shared';
 import { db } from '../db.ts';
 import { bumpMagazineSrs } from '../lib/magazines.ts';
-import { selectQuestions } from '../lib/questions.ts';
+import { bookmarked, bookmarkJoin, labelOf, selectQuestions } from '../lib/questions.ts';
 import { recordOutcomes } from '../lib/review.ts';
 import { router } from '../router.ts';
 import { visibleContent } from '../lib/catalog.ts';
@@ -28,6 +31,7 @@ type PublicQuestion = {
     options: { key: string; text: string }[];
     difficulty: string | null;
     sourceRef: string | null;
+    bookmarked: boolean;
     correctKey?: string;
     explanation?: string | null;
 };
@@ -40,6 +44,7 @@ function toPublic(
         options: { key: string; text: string }[];
         difficulty: string | null;
         sourceRef: string | null;
+        bookmarked: boolean;
         correctKey: string;
         explanation: string | null;
     },
@@ -51,6 +56,7 @@ function toPublic(
         options: row.options,
         difficulty: row.difficulty,
         sourceRef: row.sourceRef,
+        bookmarked: row.bookmarked,
     };
     return revealAnswers ? { ...base, correctKey: row.correctKey, explanation: row.explanation } : base;
 }
@@ -66,12 +72,58 @@ async function loadQuestions(ownerId: string, ids: string[]) {
             sourceRef: questions.sourceRef,
             correctKey: questions.correctKey,
             explanation: questions.explanation,
+            bookmarked,
+            subject: labelOf('subject', labels.name),
+            topic: labelOf('topic', labels.name),
         })
         .from(questions)
+        .leftJoin(bookmarks, bookmarkJoin(ownerId))
         .where(and(visibleContent(questions.ownerId, ownerId), inArray(questions.id, ids)));
 
     const byId = new Map(rows.map((r) => [r.id, r]));
     return ids.map((id) => byId.get(id)).filter((r): r is (typeof rows)[number] => Boolean(r));
+}
+
+async function fromTest(ownerId: string, testId: string) {
+    const [test] = await db
+        .select()
+        .from(tests)
+        .where(and(eq(tests.id, testId), visibleContent(tests.ownerId, ownerId)));
+
+    if (!test) throw new HTTPException(404, { message: 'Test not found' });
+
+    const rows =
+        test.kind === 'static'
+            ? await db
+                .select({ id: testQuestions.questionId })
+                .from(testQuestions)
+                .where(eq(testQuestions.testId, test.id))
+                .orderBy(sql`${testQuestions.position} ASC`)
+            : await selectQuestions(ownerId, smartFilterSchema.parse(test.filter ?? {}));
+
+    return {
+        testId: test.id,
+        title: test.title,
+        config: test.config,
+        magazineIds: test.filter?.magazineIds ?? [],
+        questionIds: rows.map((row) => row.id),
+    };
+}
+
+async function fromFilter(
+    ownerId: string,
+    { title, filter: partial, config }: { title: string; filter: Partial<SmartFilter>; config: Partial<TestConfig> },
+) {
+    const filter = smartFilterSchema.parse(partial);
+    const rows = await selectQuestions(ownerId, filter);
+    return {
+        testId: null,
+        title,
+        // Untimed unless the caller asks for a clock, and in the order the filter chose.
+        config: { ...DEFAULT_TEST_CONFIG, durationMinutes: null, shuffleQuestions: false, ...config },
+        magazineIds: filter.magazineIds,
+        questionIds: rows.map((row) => row.id),
+    };
 }
 
 export const attemptsRoute = router()
@@ -106,47 +158,26 @@ export const attemptsRoute = router()
 
     .post('/', zValidator('json', attemptStartSchema), async (c) => {
         const user = c.get('user');
-        const { testId, mode } = c.req.valid('json');
+        const body = c.req.valid('json');
+        const set = 'testId' in body ? await fromTest(user.id, body.testId) : await fromFilter(user.id, body);
 
-        const [test] = await db
-            .select()
-            .from(tests)
-            .where(and(eq(tests.id, testId), visibleContent(tests.ownerId, user.id)));
-
-        if (!test) throw new HTTPException(404, { message: 'Test not found' });
-
-        let questionIds: string[];
-        if (test.kind === 'static') {
-            const rows = await db
-                .select({ id: testQuestions.questionId })
-                .from(testQuestions)
-                .where(eq(testQuestions.testId, test.id))
-                .orderBy(sql`${testQuestions.position} ASC`);
-            questionIds = rows.map((r) => r.id);
-        } else {
-            const rows = await selectQuestions(user.id, smartFilterSchema.parse(test.filter ?? {}));
-            questionIds = rows.map((r) => r.id);
+        if (!set.questionIds.length) {
+            throw new HTTPException(400, { message: 'There are no questions in this set right now' });
         }
 
-        if (!questionIds.length) {
-            throw new HTTPException(400, { message: 'This test has no questions right now' });
-        }
-
-        const seed = hashToSeed(`${test.id}:${Date.now()}`);
-        const order = test.config.shuffleQuestions ? seededShuffle(questionIds, seed) : questionIds;
-        const magazineIds = test.filter?.magazineIds ?? [];
-        const magazineId = magazineIds.length === 1 ? magazineIds[0] : null;
+        const seed = hashToSeed(`${set.testId ?? user.id}:${Date.now()}`);
+        const order = set.config.shuffleQuestions ? seededShuffle(set.questionIds, seed) : set.questionIds;
 
         const [attempt] = await db
             .insert(attempts)
             .values({
                 ownerId: user.id,
-                testId: test.id,
-                magazineId,
-                testTitle: test.title,
-                mode,
+                testId: set.testId,
+                magazineId: set.magazineIds.length === 1 ? set.magazineIds[0] : null,
+                testTitle: set.title,
+                mode: body.mode,
                 state: 'in_progress',
-                config: test.config,
+                config: set.config,
                 questionOrder: order,
                 seed: seed | 0,
             })
@@ -158,7 +189,7 @@ export const attemptsRoute = router()
         return c.json(
             {
                 attempt,
-                questions: rows.map((row) => toPublic(row, mode !== 'exam')),
+                questions: rows.map((row) => toPublic(row, body.mode !== 'exam')),
             },
             201,
         );
@@ -317,8 +348,11 @@ export const attemptsRoute = router()
 
             const now = new Date();
 
-            // Questions the user never even looked at shouldn't poison the schedule.
-            const seen = graded.filter((g) => g.selectedKey !== null || g.timeSpentMs > 0);
+            // Questions the user never even looked at shouldn't poison the schedule. In practice
+            // a blank only means they moved on; in a timed test, opened and left blank is a miss.
+            const seen = graded.filter(
+                (g) => g.selectedKey !== null || (attempt.mode === 'exam' && g.timeSpentMs > 0),
+            );
             const reviews = await recordOutcomes(
                 tx,
                 user.id,

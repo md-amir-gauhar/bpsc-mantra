@@ -52,6 +52,7 @@ export interface BankQuestion {
     difficulty: Difficulty | null;
     timesAnswered: number;
     shared: boolean;
+    bookmarked: boolean;
     timesCorrect: number;
     totalTimeMs: number;
     createdAt: string;
@@ -92,6 +93,7 @@ export interface PlayableQuestion {
     options: QuestionOption[];
     difficulty: Difficulty | null;
     sourceRef: string | null;
+    bookmarked: boolean;
     correctKey?: string;
     explanation?: string | null;
 }
@@ -131,6 +133,8 @@ export interface SavedAnswer {
 export interface ResultQuestion extends PlayableQuestion {
     correctKey: string;
     explanation: string | null;
+    subject: string | null;
+    topic: string | null;
     selectedKey: string | null;
     isCorrect: boolean | null;
     timeSpentMs: number;
@@ -144,12 +148,34 @@ export interface RevisionQuestion {
     correctKey: string;
     explanation: string | null;
     note: string | null;
+    bookmarked: boolean;
     subject: string | null;
     topic: string | null;
     /** Why it is in the queue, from recorded answers. */
     reason: string;
     /** Days until it returns, for each rating. */
     nextDays: Record<Confidence, number>;
+}
+
+/** A subject, topic or previous-year paper to practise. */
+export interface PracticeLabel {
+    id: string;
+    name: string;
+    total: number;
+    tried: number;
+    answers: number;
+    correct: number;
+    subjectId: string | null;
+}
+
+export interface Practice {
+    total: number;
+    unseen: number;
+    wrong: number;
+    bookmarked: number;
+    subjects: PracticeLabel[];
+    topics: PracticeLabel[];
+    papers: PracticeLabel[];
 }
 
 export interface RevisionTopic {

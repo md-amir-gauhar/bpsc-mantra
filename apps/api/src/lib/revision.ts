@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
+    bookmarks,
     dailyActivity,
     labelGroups,
     labels,
@@ -20,7 +21,7 @@ import {
 } from '@mantra/shared';
 import { db } from '../db.ts';
 import { visibleContent } from './catalog.ts';
-import { learnerReviewJoin } from './questions.ts';
+import { bookmarked, bookmarkJoin, labelOf } from './questions.ts';
 
 const SESSION_SIZE = 50;
 /** One question left open for an hour should not inflate the time estimate. */
@@ -36,14 +37,7 @@ const topicId = sql<string | null>`(
     LIMIT 1
 )`;
 
-const subjectName = sql<string | null>`(
-    SELECT ${labels.name} FROM ${questionLabels}
-    INNER JOIN ${labels} ON ${labels.id} = ${questionLabels.labelId}
-    INNER JOIN ${labelGroups} ON ${labelGroups.id} = ${labels.groupId}
-    WHERE ${questionLabels.questionId} = ${questions.id} AND lower(${labelGroups.name}) = 'subject'
-    ORDER BY ${labels.name}
-    LIMIT 1
-)`;
+const subjectName = labelOf('subject', labels.name);
 
 const isDue = sql`${reviewStates.dueAt} <= now()`;
 
@@ -95,6 +89,7 @@ export async function selectRevisionQueue(user: User, scope: QueueScope) {
             correctKey: questions.correctKey,
             explanation: questions.explanation,
             note: questionNotes.body,
+            bookmarked,
             subject: subjectName,
             topicId,
             state: reviewStates,
@@ -105,6 +100,7 @@ export async function selectRevisionQueue(user: User, scope: QueueScope) {
             questionNotes,
             and(eq(questionNotes.questionId, questions.id), eq(questionNotes.ownerId, user.id)),
         )
+        .leftJoin(bookmarks, bookmarkJoin(user.id))
         .where(
             and(
                 eq(reviewStates.ownerId, user.id),

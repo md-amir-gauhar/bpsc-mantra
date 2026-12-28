@@ -37,6 +37,9 @@ export const EXAM_IDS = Object.keys(EXAMS) as [ExamId, ...ExamId[]];
 export const CONFIDENCES = ['guessed', 'unsure', 'sure'] as const;
 export type Confidence = (typeof CONFIDENCES)[number];
 
+/** Label groups (lower case) whose labels name a previous-year paper. */
+export const PAPER_GROUPS = ['previous year', 'pyq'];
+
 /** A topic is called weak only with enough answers to support it. */
 export const WEAK_TOPIC = { minAnswers: 10, maxAccuracy: 0.6 } as const;
 

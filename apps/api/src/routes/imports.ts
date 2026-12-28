@@ -88,11 +88,15 @@ export const importsRoute = router()
                         target: [questions.ownerId, questions.contentHash],
                         // Touch the row so we can read its id back; review history survives.
                         // Attach a magazine only if the existing question has none.
+                        // The rest fills blanks the same way; it never overwrites.
                         set: {
                             updatedAt: sql`now()`,
                             magazineId: magazine
                                 ? sql`COALESCE(${questions.magazineId}, ${magazine.id}::uuid)`
                                 : sql`${questions.magazineId}`,
+                            explanation: sql`COALESCE(${questions.explanation}, excluded.explanation)`,
+                            sourceRef: sql`COALESCE(${questions.sourceRef}, excluded.source_ref)`,
+                            difficulty: sql`COALESCE(${questions.difficulty}, excluded.difficulty)`,
                         },
                     })
                     .returning({

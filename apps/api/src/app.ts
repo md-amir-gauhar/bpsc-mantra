@@ -12,6 +12,7 @@ import { importsRoute } from './routes/imports.ts';
 import { labelsRoute } from './routes/labels.ts';
 import { magazinesRoute } from './routes/magazines.ts';
 import { meRoute } from './routes/me.ts';
+import { practiceRoute } from './routes/practice.ts';
 import { questionsRoute } from './routes/questions.ts';
 import { pushRoute } from './routes/push.ts';
 import { reviewsRoute } from './routes/reviews.ts';
@@ -46,6 +47,7 @@ const api = app
     .route('/me', meRoute)
     .route('/imports', importsRoute)
     .route('/questions', questionsRoute)
+    .route('/practice', practiceRoute)
     .route('/labels', labelsRoute)
     .route('/magazines', magazinesRoute)
     .route('/tests', testsRoute)

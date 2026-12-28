@@ -8,6 +8,7 @@ import { LibraryPage } from '@/pages/LibraryPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { MagazinesPage } from '@/pages/MagazinesPage';
 import { AttemptPage } from '@/pages/AttemptPage';
+import { PracticePage } from '@/pages/PracticePage';
 import { ProgressPage } from '@/pages/ProgressPage';
 import { ResultPage } from '@/pages/ResultPage';
 import { RevisionPage } from '@/pages/RevisionPage';
@@ -89,7 +90,8 @@ export function App() {
             >
                 <Route index element={<DashboardPage />} />
                 <Route path="/practice" element={<PracticeLayout />}>
-                    <Route index element={<LibraryPage />} />
+                    <Route index element={<PracticePage />} />
+                    <Route path="questions" element={<LibraryPage />} />
                     <Route path="current-affairs" element={<MagazinesPage />} />
                 </Route>
                 <Route path="/import" element={<CatalogImport />} />
@@ -102,7 +104,7 @@ export function App() {
             </Route>
 
             {/* Old addresses, still used by installed apps and bookmarks. */}
-            <Route path="/library" element={<Navigate to="/practice" replace />} />
+            <Route path="/library" element={<Navigate to="/practice/questions" replace />} />
             <Route path="/magazines" element={<Navigate to="/practice/current-affairs" replace />} />
             <Route path="/settings" element={<Navigate to="/profile" replace />} />
 

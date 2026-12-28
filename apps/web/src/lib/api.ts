@@ -8,11 +8,13 @@ import type {
     MagazineSummary,
     Me,
     PlayableQuestion,
+    Practice,
     ResultQuestion,
     RevisionQuestion,
     RevisionSummary,
     SavedAnswer,
     SmartFilter,
+    TestConfig,
     TestSummary,
 } from './types';
 
@@ -175,9 +177,15 @@ export const api = {
         remove: (id: string) => del<{ ok: true }>(`/api/tests/${id}`),
     },
 
+    practice: () => get<Practice>('/api/practice'),
+
     attempts: {
         list: () => get<{ attempts: (AttemptRecord & { questionCount: number })[] }>('/api/attempts'),
-        start: (body: { testId: string; mode: string }) =>
+        start: (
+            body:
+                | { testId: string; mode: string }
+                | { title: string; filter: Partial<SmartFilter>; config: Partial<TestConfig>; mode: string },
+        ) =>
             post<{ attempt: AttemptRecord; questions: PlayableQuestion[] }>('/api/attempts', body),
         get: (id: string) =>
             get<{ attempt: AttemptRecord; questions: PlayableQuestion[]; answers: SavedAnswer[] }>(`/api/attempts/${id}`),

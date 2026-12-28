@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-    Bookmark,
     ChevronDown,
     Library as LibraryIcon,
     Play,
@@ -16,6 +15,7 @@ import type { SmartFilter } from '@mantra/shared';
 import { api } from '@/lib/api';
 import { useQuickTest } from '@/lib/useQuickTest';
 import { cn, pct } from '@/lib/utils';
+import { BookmarkButton } from '@/components/BookmarkButton';
 import { FilterPanel } from '@/components/FilterPanel';
 import { useMe } from '@/lib/useMe';
 import { Badge, Button, Card, CardBody, EmptyState, Skeleton } from '@/components/ui';
@@ -39,11 +39,6 @@ export function LibraryPage() {
         queryFn: () => api.questions.search(filter),
     });
 
-    const bookmark = useMutation({
-        mutationFn: (id: string) => api.questions.toggleBookmark(id),
-        onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['questions'] }),
-    });
-
     const remove = useMutation({
         mutationFn: (id: string) => api.questions.remove(id),
         onSuccess: () => {
@@ -56,9 +51,9 @@ export function LibraryPage() {
         <div className="space-y-6">
             <header className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                    <h1 className="text-[26px] font-bold tracking-tight text-navy">Practice</h1>
+                    <h1 className="text-[26px] font-bold tracking-tight text-navy">All questions</h1>
                     <p className="mt-1 text-sm text-ink-muted">
-                        {data ? `${data.total} questions match your filters` : 'All questions'}
+                        {data ? `${data.total} match. Practise a set of up to 50.` : 'Filter, then practise the result.'}
                     </p>
                 </div>
                 <div className="flex gap-2">
@@ -70,7 +65,7 @@ export function LibraryPage() {
                         disabled={!data?.total}
                         onClick={() =>
                             quickTest.mutate({
-                                title: 'Library drill',
+                                title: 'Custom set',
                                 filter: { ...filter, limit: Math.min(filter.limit ?? 25, 50) },
                             })
                         }
@@ -175,9 +170,7 @@ export function LibraryPage() {
                                             )}
 
                                             <div className="mt-4 flex flex-wrap items-center gap-2">
-                                                <Button variant="ghost" size="sm" onClick={() => bookmark.mutate(question.id)}>
-                                                    <Bookmark className="h-3.5 w-3.5" /> Bookmark
-                                                </Button>
+                                                <BookmarkButton question={question} />
                                                 {question.sourceRef && (
                                                     <span className="text-[12px] text-ink-faint">source: {question.sourceRef}</span>
                                                 )}

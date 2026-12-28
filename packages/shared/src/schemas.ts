@@ -150,10 +150,19 @@ export const labelCreateSchema = z.object({
         .optional(),
 });
 
-export const attemptStartSchema = z.object({
-    testId: uuid,
-    mode: attemptModeSchema.default('exam'),
-});
+/** Either a saved test, or a one-off set drawn from a filter and never listed as a test. */
+export const attemptStartSchema = z.union([
+    z.object({
+        testId: uuid,
+        mode: attemptModeSchema.default('exam'),
+    }),
+    z.object({
+        title: z.string().trim().min(1).max(120),
+        filter: smartFilterSchema.partial(),
+        config: testConfigSchema.partial().default({}),
+        mode: attemptModeSchema.default('practice'),
+    }),
+]);
 
 export const attemptAnswerSchema = z.object({
     questionId: uuid,

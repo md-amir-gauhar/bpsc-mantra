@@ -14,8 +14,9 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
-import { cn, formatClock } from '@/lib/utils';
+import { cn, formatClock, plural } from '@/lib/utils';
 import type { PlayableQuestion } from '@/lib/types';
+import { BookmarkButton } from '@/components/BookmarkButton';
 import { Button, Modal, Progress } from '@/components/ui';
 
 interface AnswerState {
@@ -26,6 +27,11 @@ interface AnswerState {
 }
 
 const EMPTY: AnswerState = { selectedKey: null, timeSpentMs: 0, markedForReview: false, guessed: false };
+
+/** Longer than this on one question means the learner walked away. The API refuses times over three hours. */
+const MAX_VISIT_MS = 10 * 60_000;
+
+const timeOnQuestion = (since: number) => Math.min(Date.now() - since, MAX_VISIT_MS);
 
 export function AttemptPage() {
     const { id = '' } = useParams();
@@ -70,6 +76,14 @@ export function AttemptPage() {
             };
         }
         setAnswers(restored);
+        if (data.attempt.mode !== 'exam') {
+            // The answer has been shown, so it stays locked after a break.
+            setRevealed(
+                Object.fromEntries(
+                    data.answers.filter((a) => a.selectedKey).map((a) => [a.questionId, true]),
+                ),
+            );
+        }
         const firstUnanswered = data.questions.findIndex((q) => !restored[q.id]?.selectedKey);
         setIndex(firstUnanswered === -1 ? 0 : firstUnanswered);
     }, [data]);
@@ -87,9 +101,10 @@ export function AttemptPage() {
     const flushTime = useCallback(
         (questionId: string | undefined) => {
             if (!questionId) return;
-            const elapsed = Date.now() - enteredAt.current;
+            const elapsed = timeOnQuestion(enteredAt.current);
             enteredAt.current = Date.now();
-            if (elapsed < 250) return;
+            // Reading the explanation is not time spent answering.
+            if (elapsed < 250 || revealed[questionId]) return;
             setAnswers((current) => ({
                 ...current,
                 [questionId]: {
@@ -98,7 +113,7 @@ export function AttemptPage() {
                 },
             }));
         },
-        [],
+        [revealed],
     );
 
     const goTo = useCallback(
@@ -112,8 +127,7 @@ export function AttemptPage() {
 
     const select = useCallback(
         (key: string) => {
-            if (!current) return;
-            if (practiceMode && revealed[current.id]) return;
+            if (!current || revealed[current.id]) return;
             setAnswers((state) => ({
                 ...state,
                 [current.id]: { ...(state[current.id] ?? EMPTY), selectedKey: key },
@@ -158,26 +172,44 @@ export function AttemptPage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [answers, attempt?.state]);
 
+    /** Every answer, including the time spent on the question still open. */
+    const collect = () =>
+        questions.map((question) => {
+            const answer = answers[question.id] ?? EMPTY;
+            const open = question.id === current?.id && !revealed[question.id];
+            return {
+                questionId: question.id,
+                selectedKey: answer.selectedKey,
+                timeSpentMs: Math.round(answer.timeSpentMs + (open ? timeOnQuestion(enteredAt.current) : 0)),
+                markedForReview: answer.markedForReview,
+                guessed: answer.guessed,
+            };
+        });
+
     const submit = useMutation({
         mutationFn: () => {
-            flushTime(current?.id);
-            const payload = questions.map((question) => {
-                const answer = answers[question.id] ?? EMPTY;
-                return {
-                    questionId: question.id,
-                    selectedKey: answer.selectedKey,
-                    timeSpentMs: Math.round(answer.timeSpentMs),
-                    markedForReview: answer.markedForReview,
-                    guessed: answer.guessed,
-                };
-            });
-            return api.attempts.submit(id, { answers: payload, durationMs: Date.now() - startedAt.current });
+            const payload = collect();
+            // Practice can be finished another day, so its time is time on questions, not the clock.
+            const durationMs = practiceMode
+                ? payload.reduce((sum, answer) => sum + answer.timeSpentMs, 0)
+                : Date.now() - startedAt.current;
+            return api.attempts.submit(id, { answers: payload, durationMs });
         },
         onSuccess: () => {
             void queryClient.invalidateQueries();
             navigate(`/attempt/${id}/result`, { replace: true });
         },
         onError: (error) => toast.error(error instanceof Error ? error.message : 'Could not submit'),
+    });
+
+    const finishLater = useMutation({
+        mutationFn: () => api.attempts.sync(id, collect().filter((answer) => answer.selectedKey)),
+        onSuccess: () => {
+            queryClient.removeQueries({ queryKey: ['attempt', id] });
+            void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+            navigate('/');
+        },
+        onError: () => toast.error('Could not save your answers. Check your connection and try again.'),
     });
 
     // Auto-submit the moment the clock runs out.
@@ -203,7 +235,7 @@ export function AttemptPage() {
                 goTo(index + 1);
             } else if (key === 'arrowleft' || key === 'p') {
                 goTo(index - 1);
-            } else if (key === 'm') {
+            } else if (key === 'm' && !practiceMode) {
                 toggleMark();
             } else if (key === 'g') {
                 setPaletteOpen((open) => !open);
@@ -211,9 +243,10 @@ export function AttemptPage() {
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [current, index, goTo, select, toggleMark]);
+    }, [current, index, goTo, select, toggleMark, practiceMode]);
 
-    if (isLoading) {
+    // Until saved answers are in place, a tap could overwrite one.
+    if (isLoading || (data && !hydrated.current)) {
         return (
             <div className="grid min-h-dvh place-items-center">
                 <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand border-t-transparent" />
@@ -281,7 +314,7 @@ export function AttemptPage() {
                         <span className="hidden sm:inline">Palette</span>
                     </Button>
                     <Button size="sm" onClick={() => setConfirmOpen(true)}>
-                        Submit
+                        {practiceMode ? 'Finish' : 'Submit'}
                     </Button>
                 </div>
                 <Progress value={answered / questions.length} className="h-[3px] rounded-none" />
@@ -302,19 +335,24 @@ export function AttemptPage() {
                                 Question {index + 1}
                                 <span className="text-ink-faint"> / {questions.length}</span>
                             </span>
-                            <button
-                                type="button"
-                                onClick={toggleMark}
-                                className={cn(
-                                    'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors',
-                                    answer.markedForReview
-                                        ? 'border-accent/40 bg-accent/10 text-warn'
-                                        : 'border-line bg-surface text-ink-muted hover:border-ink-faint/50 hover:bg-raised hover:text-ink',
+                            <div className="flex gap-2">
+                                {!practiceMode && (
+                                    <button
+                                        type="button"
+                                        onClick={toggleMark}
+                                        className={cn(
+                                            'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors',
+                                            answer.markedForReview
+                                                ? 'border-accent/40 bg-accent/10 text-warn'
+                                                : 'border-line bg-surface text-ink-muted hover:border-ink-faint/50 hover:bg-raised hover:text-ink',
+                                        )}
+                                    >
+                                        <Flag className="h-3.5 w-3.5" />
+                                        {answer.markedForReview ? 'Marked' : 'Mark for review'}
+                                    </button>
                                 )}
-                            >
-                                <Flag className="h-3.5 w-3.5" />
-                                {answer.markedForReview ? 'Marked' : 'Mark for review'}
-                            </button>
+                                <BookmarkButton question={current} />
+                            </div>
                         </div>
 
                         <p className="text-[17px] font-medium leading-[1.6]">{current.stem}</p>
@@ -376,8 +414,13 @@ export function AttemptPage() {
                     </Button>
 
                     <span className="hidden text-[12px] text-ink-faint sm:block">
-                        Keys <Kbd>1-4</Kbd> answer · <Kbd>N</Kbd>/<Kbd>P</Kbd> move · <Kbd>M</Kbd> mark · <Kbd>G</Kbd>{' '}
-                        palette
+                        Keys <Kbd>1-4</Kbd> answer · <Kbd>N</Kbd>/<Kbd>P</Kbd> move ·{' '}
+                        {!practiceMode && (
+                            <>
+                                <Kbd>M</Kbd> mark ·{' '}
+                            </>
+                        )}
+                        <Kbd>G</Kbd> palette
                     </span>
 
                     {index === questions.length - 1 ? (
@@ -395,7 +438,7 @@ export function AttemptPage() {
             <Modal open={paletteOpen} onClose={() => setPaletteOpen(false)} title="Question palette" size="lg">
                 <div className="mb-4 flex flex-wrap gap-3 text-[12px] text-ink-muted">
                     <LegendDot className="bg-good/25 border-good/50" label="Answered" />
-                    <LegendDot className="bg-accent/25 border-accent/50" label="Marked" />
+                    {!practiceMode && <LegendDot className="bg-accent/25 border-accent/50" label="Marked" />}
                     <LegendDot className="bg-ink/5 border-line" label="Not answered" />
                 </div>
                 <div className="grid grid-cols-8 gap-2 sm:grid-cols-10">
@@ -426,24 +469,30 @@ export function AttemptPage() {
             <Modal
                 open={confirmOpen}
                 onClose={() => setConfirmOpen(false)}
-                title="Submit this paper?"
+                title={practiceMode ? 'Finish this session?' : 'Submit this paper?'}
                 description={
                     answered < questions.length
-                        ? `${questions.length - answered} question${questions.length - answered === 1 ? '' : 's'} left unanswered.`
+                        ? `${plural(questions.length - answered, 'question')} left unanswered.${practiceMode ? ' They will not count as wrong.' : ''}`
                         : 'Every question is answered.'
                 }
             >
-                <div className="grid grid-cols-3 gap-3 text-center">
+                <div className={cn('grid gap-3 text-center', practiceMode ? 'grid-cols-2' : 'grid-cols-3')}>
                     <MiniStat value={answered} label="Answered" tone="text-good" />
                     <MiniStat value={questions.length - answered} label="Skipped" tone="text-ink-muted" />
-                    <MiniStat value={marked} label="Marked" tone="text-warn" />
+                    {!practiceMode && <MiniStat value={marked} label="Marked" tone="text-warn" />}
                 </div>
                 <div className="mt-6 flex justify-end gap-2">
-                    <Button variant="ghost" onClick={() => setConfirmOpen(false)}>
-                        Keep going
-                    </Button>
+                    {practiceMode ? (
+                        <Button variant="secondary" loading={finishLater.isPending} onClick={() => finishLater.mutate()}>
+                            Finish later
+                        </Button>
+                    ) : (
+                        <Button variant="ghost" onClick={() => setConfirmOpen(false)}>
+                            Keep going
+                        </Button>
+                    )}
                     <Button loading={submit.isPending} onClick={() => submit.mutate()}>
-                        Submit paper
+                        {practiceMode ? 'Finish' : 'Submit paper'}
                     </Button>
                 </div>
             </Modal>

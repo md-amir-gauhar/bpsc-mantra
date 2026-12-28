@@ -7,6 +7,7 @@ import { CONFIDENCES } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { Confidence, RevisionQuestion } from '@/lib/types';
 import { cn, plural } from '@/lib/utils';
+import { BookmarkButton } from '@/components/BookmarkButton';
 import { Button, EmptyState, Progress, Skeleton, Textarea } from '@/components/ui';
 
 const RATING_LABEL: Record<Confidence, string> = { guessed: 'Guessed', unsure: 'Unsure', sure: 'Sure' };
@@ -339,9 +340,12 @@ function Note({ question }: { question: RevisionQuestion }) {
                     <b>Your note:</b> {note}
                 </p>
             )}
-            <Button size="sm" variant="outline" className={cn(note && 'mt-2')} onClick={() => setDraft(note ?? '')}>
-                {note ? 'Edit note' : 'Add a note'}
-            </Button>
+            <div className={cn('flex gap-2', note && 'mt-2')}>
+                <Button size="sm" variant="outline" onClick={() => setDraft(note ?? '')}>
+                    {note ? 'Edit note' : 'Add a note'}
+                </Button>
+                <BookmarkButton question={question} />
+            </div>
         </div>
     );
 }
