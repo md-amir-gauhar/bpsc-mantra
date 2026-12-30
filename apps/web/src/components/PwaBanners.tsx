@@ -1,88 +1,60 @@
-import { AnimatePresence, motion } from 'framer-motion';
-import { Download, RefreshCw, WifiOff, X } from 'lucide-react';
+import { Download, WifiOff, X } from 'lucide-react';
 import { useState } from 'react';
 import { isStandalone, useOnline, usePwa } from '@/lib/pwa';
 import { Button } from '@/components/ui';
 
-/** Offline state and update prompts, on every screen. */
-export function PwaBanners() {
-    const online = useOnline();
-    const { needsRefresh, refresh } = usePwa();
-
+/** Under the header of the main screens. A session says for itself where its answers are. */
+export function OfflineNote() {
+    if (useOnline()) return null;
     return (
-        <>
-            <AnimatePresence>
-                {!online && (
-                    <motion.div
-                        initial={{ y: -40, opacity: 0 }}
-                        animate={{ y: 0, opacity: 1 }}
-                        exit={{ y: -40, opacity: 0 }}
-                        className="fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-2 bg-ink py-2 text-sm text-canvas"
-                    >
-                        <WifiOff className="h-3.5 w-3.5" />
-                        You're offline. Reconnect to load or submit your study data.
-                    </motion.div>
-                )}
-            </AnimatePresence>
-
-            <AnimatePresence>
-                {needsRefresh && (
-                    <motion.div
-                        initial={{ y: 60, opacity: 0 }}
-                        animate={{ y: 0, opacity: 1 }}
-                        exit={{ y: 60, opacity: 0 }}
-                        className="border border-line bg-surface fixed bottom-20 left-4 z-50 lg:bottom-4 flex items-center gap-3 rounded px-4 py-3"
-                    >
-                        <RefreshCw className="h-4 w-4 text-brand" />
-                        <span className="text-sm">A new version is ready.</span>
-                        <Button size="sm" onClick={refresh}>
-                            Reload
-                        </Button>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-        </>
+        <p role="status" className="flex items-center gap-2 bg-warn-soft px-4 py-2 text-[15px] text-warn lg:px-12">
+            <WifiOff className="h-[18px] w-[18px] shrink-0" />
+            You are offline. Answers you gave are kept on this phone.
+        </p>
     );
 }
 
-/** Offered on the main screens only, so it never covers a session or greets a first visit. */
-export function InstallBanner() {
-    const { installable, install } = usePwa();
-    const [dismissed, setDismissed] = useState(() => sessionStorage.getItem('mantra.installDismissed') === '1');
-    const showInstall = installable && !dismissed && !isStandalone();
+const DISMISSED = 'mantra.installDismissed';
 
+/** One offer at a time, above the tab bar. On the main screens only, so it never covers a session. */
+export function AppOffers() {
+    const { needsRefresh, refresh, installable, install } = usePwa();
+    const [dismissed, setDismissed] = useState(() => sessionStorage.getItem(DISMISSED) === '1');
+    const look =
+        'fixed inset-x-3 bottom-[calc(72px+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-md items-center gap-2 rounded border border-edge bg-surface py-1.5 pl-4 pr-1.5 lg:bottom-4 lg:left-auto lg:right-4 lg:mx-0';
+
+    if (needsRefresh) {
+        return (
+            <div role="status" className={look}>
+                <p className="flex-1 font-semibold">A new version is ready.</p>
+                <Button size="sm" onClick={refresh}>
+                    Reload
+                </Button>
+            </div>
+        );
+    }
+    if (!installable || dismissed || isStandalone()) return null;
     return (
-        <AnimatePresence>
-            {showInstall && (
-                <motion.div
-                    initial={{ y: 60, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    exit={{ y: 60, opacity: 0 }}
-                    className="border border-line bg-surface fixed inset-x-4 bottom-20 z-20 mx-auto flex max-w-md items-center gap-3 rounded px-4 py-3 lg:bottom-4 lg:left-auto"
-                >
-                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded bg-brand/15 text-brand">
-                        <Download className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium">Install BPSC Mantra</p>
-                        <p className="text-sm text-ink-muted">Open it full screen from your home screen.</p>
-                    </div>
-                    <Button size="sm" onClick={install}>
-                        Install
-                    </Button>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            sessionStorage.setItem('mantra.installDismissed', '1');
-                            setDismissed(true);
-                        }}
-                        className="rounded p-1 text-ink-muted hover:text-ink"
-                        aria-label="Dismiss"
-                    >
-                        <X className="h-3.5 w-3.5" />
-                    </button>
-                </motion.div>
-            )}
-        </AnimatePresence>
+        <div className={look}>
+            <p className="flex-1 leading-snug">
+                <b className="block">Install BPSC Mantra</b>
+                <span className="text-sm text-ink-muted">Opens full screen, like an app.</span>
+            </p>
+            <Button size="sm" onClick={install}>
+                <Download className="h-[18px] w-[18px]" /> Install
+            </Button>
+            <Button
+                variant="ghost"
+                size="icon"
+                className="text-ink-muted"
+                aria-label="Not now"
+                onClick={() => {
+                    sessionStorage.setItem(DISMISSED, '1');
+                    setDismissed(true);
+                }}
+            >
+                <X className="h-5 w-5" />
+            </Button>
+        </div>
     );
 }

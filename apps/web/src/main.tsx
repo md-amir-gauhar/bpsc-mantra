@@ -6,7 +6,6 @@ import { MotionConfig } from 'framer-motion';
 import { Toaster } from 'sonner';
 import { AuthProvider } from '@/auth/AuthProvider';
 import { App } from '@/App';
-import { PwaBanners } from '@/components/PwaBanners';
 import { ApiError } from '@/lib/api';
 import { initPwa } from '@/lib/pwa';
 import { useTheme } from '@/lib/theme';
@@ -57,7 +56,6 @@ createRoot(document.getElementById('root')!).render(
                 <BrowserRouter>
                     <MotionConfig reducedMotion="user">
                         <App />
-                        <PwaBanners />
                     </MotionConfig>
                     <Toasts />
                 </BrowserRouter>

@@ -1,4 +1,6 @@
-import { ArrowRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import { langOf } from '@/lib/utils';
+import { rowClass, RowText } from '@/components/ui';
 
 /** One tap starts it. An `empty` row stays readable and says why there is nothing to start. */
 export function DrillRow({
@@ -14,18 +16,17 @@ export function DrillRow({
     disabled?: boolean;
     empty?: boolean;
 }) {
+    if (empty) {
+        return (
+            <div className="flex min-h-15 items-center border-t border-line py-2 text-ink-muted">
+                <RowText title={title} note={detail} />
+            </div>
+        );
+    }
     return (
-        <button
-            type="button"
-            onClick={onClick}
-            disabled={disabled || empty}
-            className="group flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors enabled:hover:bg-raised"
-        >
-            <span>
-                <span className={empty ? 'block text-sm font-semibold text-ink-muted' : 'block text-sm font-semibold'}>{title}</span>
-                <span className="block text-sm text-ink-muted">{detail}</span>
-            </span>
-            {!empty && <ArrowRight className="h-4 w-4 shrink-0 text-ink-muted group-hover:text-brand" />}
+        <button type="button" onClick={onClick} disabled={disabled} className={rowClass}>
+            <RowText title={<span lang={langOf(title)}>{title}</span>} note={detail} />
+            <ChevronRight className="h-5 w-5 shrink-0 text-brand" />
         </button>
     );
 }

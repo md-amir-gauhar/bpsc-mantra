@@ -3,7 +3,7 @@ import { MONTH_NAMES } from '@mantra/shared';
 import type { MagazineSummary } from '@/lib/types';
 import { useQuickTest } from '@/lib/useQuickTest';
 import { plural } from '@/lib/utils';
-import { Badge, Button, Card } from '@/components/ui';
+import { Button, linkClass, Section } from '@/components/ui';
 
 /** Current-affairs months whose own schedule says it is time to go through them again. */
 export function DueMonths({ months }: { months: MagazineSummary[] }) {
@@ -12,48 +12,27 @@ export function DueMonths({ months }: { months: MagazineSummary[] }) {
     if (!due.length) return null;
 
     return (
-        <section>
-            <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-base font-semibold text-ink">Current affairs to revisit</h2>
-                <Link
-                    to="/practice/current-affairs"
-                    className="text-sm font-semibold text-brand underline-offset-4 hover:text-brand-strong hover:underline"
-                >
+        <Section
+            title="Current affairs to go over again"
+            action={
+                <Link to="/practice/current-affairs" className={linkClass}>
                     All months
                 </Link>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            }
+        >
+            <ul>
                 {due.map((magazine) => (
-                    <Card key={magazine.id} className="flex flex-col p-4">
-                        <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                                <p className="truncate text-base font-semibold">{magazine.title}</p>
-                                <p className="mt-0.5 text-sm text-ink-muted">
-                                    {MONTH_NAMES[magazine.month - 1]} {magazine.year},{' '}
-                                    {plural(magazine.questionCount, 'question')}
-                                </p>
-                            </div>
-                            <Badge tone="warn">Due</Badge>
+                    <li key={magazine.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line py-2.5">
+                        <div className="min-w-0">
+                            <p className="font-semibold leading-snug">{magazine.title}</p>
+                            <p className="text-sm text-ink-muted">
+                                {MONTH_NAMES[magazine.month - 1]} {magazine.year}, {plural(magazine.questionCount, 'question')}
+                            </p>
                         </div>
-                        <div className="mt-3 flex justify-end gap-2">
-                            {magazine.wrongCount > 0 && (
-                                <Button
-                                    size="sm"
-                                    variant="secondary"
-                                    disabled={quickTest.isPending}
-                                    onClick={() =>
-                                        quickTest.mutate({
-                                            title: `${magazine.title} · Missed`,
-                                            filter: { magazineIds: [magazine.id], status: 'wrong', limit: 300 },
-                                        })
-                                    }
-                                >
-                                    Missed only
-                                </Button>
-                            )}
+                        <div className="-ml-3 flex">
                             <Button
                                 size="sm"
-                                variant="secondary"
+                                variant="ghost"
                                 disabled={quickTest.isPending}
                                 onClick={() =>
                                     quickTest.mutate({
@@ -62,12 +41,27 @@ export function DueMonths({ months }: { months: MagazineSummary[] }) {
                                     })
                                 }
                             >
-                                Full month
+                                Practise all
                             </Button>
+                            {magazine.wrongCount > 0 && (
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    disabled={quickTest.isPending}
+                                    onClick={() =>
+                                        quickTest.mutate({
+                                            title: `${magazine.title} · Missed`,
+                                            filter: { magazineIds: [magazine.id], status: 'wrong', limit: 300 },
+                                        })
+                                    }
+                                >
+                                    Mistakes ({magazine.wrongCount})
+                                </Button>
+                            )}
                         </div>
-                    </Card>
+                    </li>
                 ))}
-            </div>
-        </section>
+            </ul>
+        </Section>
     );
 }
