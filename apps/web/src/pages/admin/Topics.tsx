@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import type { AdminTest, LabelGroupNode, MagazineSummary } from '@/lib/types';
 import { plural } from '@/lib/utils';
 import { Button, Card, EmptyState, Input, Label, Modal, Select, Skeleton, Switch, Textarea } from '@/components/ui';
+import { MagazineFiles } from './MagazineFiles';
 import { useAdminAction } from './shared';
 
 type LabelNode = LabelGroupNode['labels'][number];
@@ -100,7 +101,7 @@ export function AdminTopics() {
                         onEdit={() => setMagazine(item)}
                         busy={removeMagazine.isPending}
                         onDelete={() => {
-                            if (confirm(`Delete "${item.title}"? Its questions stay, but they no longer belong to a month.`)) {
+                            if (confirm(`Delete "${item.title}"${item.fileCount ? ' and its files' : ''}? Its questions stay, but they no longer belong to a month.`)) {
                                 removeMagazine.mutate(item);
                             }
                         }}
@@ -323,6 +324,7 @@ function MagazineEditor({ magazine, onClose }: { magazine: MagazineSummary; onCl
                     <Input id="month-year" type="number" min={2000} max={2100} required value={year} onChange={(event) => setYear(event.target.value)} />
                 </div>
             </div>
+            <MagazineFiles magazineId={magazine.id} />
         </EditModal>
     );
 }

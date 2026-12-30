@@ -4,6 +4,9 @@ build/
 .turbo/
 .vercel/
 *.log
+
+# copied from pdf.js by apps/web/vite.config.ts
+apps/web/public/pdfjs/
 .DS_Store
 
 # env

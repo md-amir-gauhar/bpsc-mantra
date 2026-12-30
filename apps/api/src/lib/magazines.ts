@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { Transaction } from '@mantra/db';
-import { magazineSrs, magazines, questions, reviewStates } from '@mantra/db';
+import { magazineFiles, magazineSrs, magazines, questions, reviewStates } from '@mantra/db';
 import { MONTH_NAMES, newMagazineSrs, scheduleMagazine, type MagazineCreate } from '@mantra/shared';
 import { CATALOG_OWNER_ID, visibleContent } from './catalog.ts';
 
@@ -21,6 +21,10 @@ export function magazineProgress(ownerId: string) {
                 AND ${reviewStates.ownerId} = ${ownerId}
             WHERE ${questions.magazineId} = ${magazines.id} AND ${questions.hiddenAt} IS NULL
               AND ${reviewStates.timesCorrect} < ${reviewStates.reps}
+        )`,
+        fileCount: sql<number>`(
+            SELECT COUNT(*)::int FROM ${magazineFiles}
+            WHERE ${magazineFiles.magazineId} = ${magazines.id} AND ${magazineFiles.readyAt} IS NOT NULL
         )`,
     };
 }

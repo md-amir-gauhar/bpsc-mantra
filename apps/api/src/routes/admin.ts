@@ -10,6 +10,7 @@ import { CATALOG_OWNER_ID } from '../lib/catalog.ts';
 import { escapeLike } from '../lib/questions.ts';
 import { router } from '../router.ts';
 import { adminContentRoute, isMissing } from './admin-content.ts';
+import { adminFilesRoute } from './magazine-files.ts';
 
 const PAGE_SIZE = 50;
 
@@ -126,4 +127,5 @@ export const adminRoute = router()
         return c.json({ ok: true });
     })
 
-    .route('/', adminContentRoute);
+    .route('/', adminContentRoute)
+    .route('/', adminFilesRoute);

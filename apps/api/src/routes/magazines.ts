@@ -2,13 +2,15 @@ import { zValidator } from '@hono/zod-validator';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
-import { magazineSrs, magazines } from '@mantra/db';
+import { magazineFiles, magazineSrs, magazines } from '@mantra/db';
 import { magazineCreateSchema, magazineUpdateSchema } from '@mantra/shared';
 import { db } from '../db.ts';
 import { createMagazine, magazineProgress, magazineReviewJoin } from '../lib/magazines.ts';
 import { requireAdmin } from '../auth.ts';
 import { CATALOG_OWNER_ID, visibleContent, writableContent } from '../lib/catalog.ts';
+import { removeStored } from '../lib/storage.ts';
 import { router } from '../router.ts';
+import { magazineFilesRoute } from './magazine-files.ts';
 
 const idParam = z.object({ id: z.string().uuid() });
 
@@ -59,6 +61,7 @@ export const magazinesRoute = router()
                     nextDueAt: null,
                     questionCount: 0,
                     wrongCount: 0,
+                    fileCount: 0,
                     due: true,
                 },
             },
@@ -112,11 +115,19 @@ export const magazinesRoute = router()
         const ownerId = c.get('user').id;
         const { id } = c.req.valid('param');
         const scope = await writableContent(magazines.ownerId, ownerId);
-        const deleted = await db
-            .delete(magazines)
-            .where(and(eq(magazines.id, id), scope))
-            .returning({ id: magazines.id });
-
-        if (!deleted.length) throw new HTTPException(404, { message: 'Magazine not found' });
+        const keys = await db.transaction(async (tx) => {
+            const [magazine] = await tx
+                .select({ id: magazines.id })
+                .from(magazines)
+                .where(and(eq(magazines.id, id), scope))
+                .for('update');
+            if (!magazine) throw new HTTPException(404, { message: 'Magazine not found' });
+            const files = await tx.delete(magazineFiles).where(eq(magazineFiles.magazineId, id)).returning({ key: magazineFiles.key });
+            await tx.delete(magazines).where(eq(magazines.id, id));
+            return files.map(({ key }) => key);
+        });
+        await removeStored(keys);
         return c.json({ ok: true });
-    });
+    })
+
+    .route('/', magazineFilesRoute);

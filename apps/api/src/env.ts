@@ -21,6 +21,12 @@ const envSchema = z.object({
         .optional()
         .transform((v) => v !== 'false'),
 
+    // Cloudflare R2, for magazine PDFs and images. Without all four, the rest of the app still works.
+    R2_ENDPOINT: z.string().optional(),
+    R2_BUCKET: z.string().optional(),
+    R2_ACCESS_KEY_ID: z.string().optional(),
+    R2_SECRET_ACCESS_KEY: z.string().optional(),
+
     /**
      * Local-only escape hatch so the app runs before Firebase is configured.
      * Refused outright when NODE_ENV is production.

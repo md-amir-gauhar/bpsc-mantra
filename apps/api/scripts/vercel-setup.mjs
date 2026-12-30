@@ -4,7 +4,8 @@
  *   node apps/api/scripts/vercel-setup.mjs
  *
  * Asks for the production database address (from the clipboard on a Mac, or typed and hidden), brings that database up to date, and
- * saves it with the Firebase service account from apps/api/.env as sensitive Vercel settings.
+ * saves it with the Firebase service account from apps/api/.env as sensitive Vercel settings. Also asks for the live R2 bucket,
+ * which can be skipped.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -75,6 +76,17 @@ const settings = {
     FIREBASE_CLIENT_EMAIL: account.client_email,
     FIREBASE_PRIVATE_KEY: account.private_key,
 };
+
+const endpoint = await ask('R2 endpoint of the live bucket, https://<account-id>.r2.cloudflarestorage.com (Enter to skip magazine files): ');
+if (endpoint) {
+    Object.assign(settings, {
+        R2_ENDPOINT: endpoint,
+        R2_BUCKET: await ask('R2 bucket name: '),
+        R2_ACCESS_KEY_ID: await ask('R2 access key ID (hidden): ', true),
+        R2_SECRET_ACCESS_KEY: await ask('R2 secret access key (hidden): ', true),
+    });
+    if (!Object.values(settings).every(Boolean)) stop('All four R2 settings are needed, so no settings were saved.');
+}
 for (const [name, value] of Object.entries(settings)) {
     const added = spawnSync('pnpm', ['dlx', 'vercel@69', 'env', 'add', name, '--environment', 'production', '--sensitive', '--force', '--yes'], {
         cwd: root,

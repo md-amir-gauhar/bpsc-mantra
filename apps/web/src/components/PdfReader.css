@@ -1,0 +1,29 @@
+/* The few rules pdf.js's viewer needs here. Its own stylesheet is 170 KB, mostly for editing and forms. */
+.pdfViewer {
+    --scale-factor: 1;
+}
+
+.pdfViewer .page {
+    --user-unit: 1;
+    --total-scale-factor: calc(var(--scale-factor) * var(--user-unit));
+    --scale-round-x: 1px;
+    --scale-round-y: 1px;
+    position: relative;
+    margin: 0 auto 12px;
+    overflow: hidden;
+    background: #fff;
+    box-shadow: var(--shadow-plate);
+}
+
+.pdfViewer .canvasWrapper {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+.pdfViewer .canvasWrapper canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}

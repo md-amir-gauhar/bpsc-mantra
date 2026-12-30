@@ -85,7 +85,10 @@ export const LIMITS = {
     stemMaxLength: 4000,
     optionMaxLength: 1500,
     explanationMaxLength: 8000,
+    magazineFileMaxBytes: 50 * 1024 * 1024,
 } as const;
+
+export const MAGAZINE_FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'] as const;
 
 export const DEFAULT_TEST_CONFIG = {
     durationMinutes: 30,
