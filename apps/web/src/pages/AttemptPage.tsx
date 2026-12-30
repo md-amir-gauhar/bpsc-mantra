@@ -328,7 +328,7 @@ export function AttemptPage() {
                         </div>
                     )}
 
-                    <Button variant="secondary" size="sm" onClick={() => setPaletteOpen(true)}>
+                    <Button variant="secondary" size="sm" aria-label="Question palette" onClick={() => setPaletteOpen(true)}>
                         <Grid3x3 className="h-4 w-4" />
                         <span className="hidden sm:inline">Palette</span>
                     </Button>

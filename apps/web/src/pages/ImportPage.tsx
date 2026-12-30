@@ -334,7 +334,11 @@ export function ImportPage() {
                         <div className="grid gap-4 sm:grid-cols-3">
                             <SummaryTile tone="good" value={summary.valid.length} label="Ready to import" />
                             <SummaryTile tone="warn" value={summary.duplicateCount} label="Duplicates skipped" />
-                            <SummaryTile tone="bad" value={summary.errorCount} label="Rows with errors" />
+                            <SummaryTile
+                                tone="bad"
+                                value={summary.rows.filter((row) => row.errors.length).length}
+                                label="Rows with errors"
+                            />
                         </div>
 
                         <Card>
