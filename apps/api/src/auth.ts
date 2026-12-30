@@ -84,7 +84,8 @@ async function upsertUser(identity: VerifiedIdentity): Promise<User> {
         .set({ firebaseUid: identity.uid })
         .where(and(eq(users.email, identity.email), ne(users.firebaseUid, identity.uid), ne(users.id, CATALOG_OWNER_ID)));
 
-    const [user] = await db
+    // The app's first requests arrive together, and only one of them can create the account.
+    await db
         .insert(users)
         .values({
             firebaseUid: identity.uid,
@@ -92,15 +93,17 @@ async function upsertUser(identity: VerifiedIdentity): Promise<User> {
             displayName: identity.name ?? identity.email.split('@')[0] ?? 'Aspirant',
             photoUrl: identity.picture ?? null,
         })
-        .onConflictDoUpdate({
-            target: users.firebaseUid,
-            set: {
-                email: identity.email,
-                ...(identity.name ? { displayName: identity.name } : {}),
-                ...(identity.picture ? { photoUrl: identity.picture } : {}),
-                updatedAt: new Date(),
-            },
+        .onConflictDoNothing();
+
+    const [user] = await db
+        .update(users)
+        .set({
+            email: identity.email,
+            ...(identity.name ? { displayName: identity.name } : {}),
+            ...(identity.picture ? { photoUrl: identity.picture } : {}),
+            updatedAt: new Date(),
         })
+        .where(eq(users.firebaseUid, identity.uid))
         .returning();
 
     if (!user) throw new HTTPException(500, { message: 'Could not resolve user' });
