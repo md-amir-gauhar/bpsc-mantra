@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { PlanLimits } from '@mantra/shared';
 import { useNavigate } from 'react-router-dom';
 import { useMe } from '@/lib/useMe';
-import { Button, Card, EmptyState, Skeleton } from '@/components/ui';
+import { Button, LoadError, Section, Skeleton } from '@/components/ui';
 
 const FEATURES = {
     mocks: {
@@ -25,22 +25,19 @@ type Feature = keyof typeof FEATURES;
 export function ProOnly({ feature, children }: { feature: Feature; children: ReactNode }) {
     const me = useMe();
     if (me.isPending) return <Skeleton className="h-64" />;
-    if (me.isError) return <EmptyState title="Could not load your account" description={me.error.message} />;
+    if (!me.data) return <LoadError title="Could not load your account" error={me.error} onRetry={() => void me.refetch()} />;
     return me.data.user.limits ? <ProNote {...FEATURES[feature]} /> : children;
 }
 
 export function ProNote({ title, body }: { title: string; body: string }) {
     const navigate = useNavigate();
     return (
-        <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-            <div className="max-w-xl">
-                <h2 className="text-base font-semibold text-ink">{title}</h2>
-                <p className="mt-1 text-sm text-ink-muted">{body}</p>
-            </div>
-            <Button variant="secondary" className="shrink-0" onClick={() => navigate('/plans')}>
+        <Section title={title} className="border-b pb-5">
+            <p className="max-w-[60ch] text-ink-muted">{body}</p>
+            <Button variant="secondary" className="mt-4 w-full sm:w-auto" onClick={() => navigate('/plans')}>
                 See what Pro includes
             </Button>
-        </Card>
+        </Section>
     );
 }
 

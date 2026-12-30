@@ -1,160 +1,100 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Clock, GraduationCap, Play, Sparkles, Target, Timer } from 'lucide-react';
 import type { AttemptMode } from '@mantra/shared';
 import { api } from '@/lib/api';
 import { useLimits } from '@/lib/useMe';
 import { useStartAttempt } from '@/lib/useStartAttempt';
-import { cn, formatMarks } from '@/lib/utils';
-import { Badge, Button, Card, CardBody, Skeleton } from '@/components/ui';
-
-const MODES: { value: AttemptMode; title: string; body: string; icon: typeof Play }[] = [
-    {
-        value: 'exam',
-        title: 'Exam mode',
-        body: 'Timed, no answers shown until you submit. Palette, marking, auto-submit.',
-        icon: Timer,
-    },
-    {
-        value: 'practice',
-        title: 'Practice mode',
-        body: 'Instant feedback and explanations after every question. No clock.',
-        icon: GraduationCap,
-    },
-];
+import { formatMarks, langOf, plural } from '@/lib/utils';
+import { BackLink, Badge, Button, Choices, Ledger, LoadError, PageTitle, Section, Skeleton } from '@/components/ui';
 
 export function TestDetailPage() {
     const { id = '' } = useParams();
-    const navigate = useNavigate();
     const limits = useLimits();
     const [chosen, setMode] = useState<AttemptMode | null>(null);
     const mode = chosen ?? (limits ? 'practice' : 'exam');
 
-    const { data, isLoading } = useQuery({ queryKey: ['test', id], queryFn: () => api.tests.get(id) });
-
+    const { data, isLoading, error, refetch } = useQuery({ queryKey: ['test', id], queryFn: () => api.tests.get(id) });
     const start = useStartAttempt();
 
-    if (isLoading) return <Skeleton className="h-96" />;
-    if (!data) return null;
+    if (isLoading) return <Skeleton className="h-96 max-w-[720px]" />;
+    if (!data) {
+        return (
+            <>
+                <BackLink to="/tests">Mocks</BackLink>
+                <LoadError title="Could not load this test" error={error} onRetry={() => void refetch()} />
+            </>
+        );
+    }
 
     const { test } = data;
+    const { durationMinutes, marksPerCorrect, negativeMarks, blankMarks } = test.config;
     const usable =
-        test.kind === 'smart'
-            ? Math.min(test.availableQuestions, test.filter?.limit ?? 25)
-            : test.questionCount;
+        test.kind === 'smart' ? Math.min(test.availableQuestions, test.filter?.limit ?? 25) : test.questionCount;
 
     return (
-        <div className="mx-auto max-w-3xl space-y-6">
-            <Button variant="ghost" size="sm" onClick={() => navigate('/tests')}>
-                <ArrowLeft className="h-4 w-4" /> All tests
-            </Button>
-
-            <Card className="overflow-hidden">
-                <div className="px-6 py-7">
-                    <Badge tone={test.kind === 'smart' ? 'brand' : 'neutral'}>
-                        {test.kind === 'smart' ? (
-                            <>
-                                <Sparkles className="h-3 w-3" /> Custom test
-                            </>
-                        ) : (
-                            'Fixed paper'
-                        )}
-                    </Badge>
-                    <h1 className="mt-3 text-[28px] font-semibold leading-tight text-ink">{test.title}</h1>
-                    {test.description && <p className="mt-2 text-sm text-ink-muted [overflow-wrap:anywhere]">{test.description}</p>}
-
-                    <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3">
-                        <Stat label="Questions" value={usable} />
-                        <Stat
-                            label="Duration"
-                            value={test.config.durationMinutes ? `${test.config.durationMinutes} min` : 'Untimed'}
-                        />
-                        <Stat label="Marks each" value={test.config.marksPerCorrect} />
-                        <Stat
-                            label="Wrong answer"
-                            value={test.config.negativeMarks ? `−${formatMarks(test.config.negativeMarks)}` : 'No loss'}
-                        />
-                        <Stat
-                            label="Left blank"
-                            value={test.config.blankMarks ? `−${formatMarks(test.config.blankMarks)}` : 'No loss'}
-                        />
-                        {test.bestPercentage !== null && (
-                            <Stat label="Best" value={`${Math.round(test.bestPercentage)}%`} tone="text-good" />
-                        )}
-                        <Stat label="Attempts" value={test.attemptCount} />
-                    </div>
-                </div>
-            </Card>
-
-            {test.kind === 'smart' && (
-                <Card className="flex items-center gap-3 border-brand/25 bg-brand/5 p-4">
-                    <Target className="h-4 w-4 shrink-0 text-brand" />
-                    <p className="text-sm text-ink-muted">
-                        Each attempt draws a fresh set.{' '}
-                        <span className="font-medium text-ink">{test.availableQuestions}</span> questions currently
-                        match its filter, and {usable} will be drawn.
-                    </p>
-                </Card>
-            )}
-
+        <div className="max-w-[720px] space-y-5">
             <div>
-                <h2 className="mb-3 text-sm font-semibold text-ink-muted">
-                    How do you want to practise?
-                </h2>
-                <div className="grid gap-3 sm:grid-cols-2">
-                    {MODES.map(({ value, title, body, icon: Icon }) => (
-                        <button
-                            key={value}
-                            type="button"
-                            onClick={() => setMode(value)}
-                            className={cn(
-                                'rounded border p-4 text-left transition-all',
-                                mode === value
-                                    ? 'border-brand bg-brand/8'
-                                    : 'border-line bg-surface hover:border-brand hover:bg-brand/5',
-                            )}
-                        >
-                            <div className="flex items-center gap-2.5">
-                                <span
-                                    className={cn(
-                                        'grid h-8 w-8 place-items-center rounded',
-                                        mode === value ? 'bg-brand/20 text-brand' : 'bg-ink/5 text-ink-muted',
-                                    )}
-                                >
-                                    <Icon className="h-4 w-4" />
-                                </span>
-                                <span className="text-base font-semibold">{title}</span>
-                                {limits && value === 'exam' && <Badge tone="brand">Pro</Badge>}
-                            </div>
-                            <p className="mt-2 text-sm leading-relaxed text-ink-muted">{body}</p>
-                        </button>
-                    ))}
-                </div>
+                <BackLink to="/tests">Mocks</BackLink>
+                <PageTitle note={test.description && <span className="[overflow-wrap:anywhere]">{test.description}</span>}>
+                    <span lang={langOf(test.title)}>{test.title}</span>
+                </PageTitle>
             </div>
 
-            <Card>
-                <CardBody className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="flex items-center gap-2 text-sm text-ink-muted">
-                        <Clock className="h-4 w-4" />
-                        {mode === 'exam' && test.config.durationMinutes
-                            ? `You'll have ${test.config.durationMinutes} minutes. The paper is submitted when time is up.${test.config.blankMarks ? ' To skip a question without losing marks, choose "Not attempted".' : ''}`
-                            : 'Take as long as you need — every answer still updates your revision schedule.'}
-                    </div>
-                    <Button loading={start.isPending} disabled={usable === 0} onClick={() => start.mutate({ testId: id, mode })}>
-                        <Play className="h-4 w-4" /> Start {mode === 'exam' ? 'exam' : 'practice'}
-                    </Button>
-                </CardBody>
-            </Card>
-        </div>
-    );
-}
+            <Section title="How do you want to take it?">
+                <Choices<AttemptMode>
+                    label="How do you want to take it?"
+                    value={mode}
+                    onChange={setMode}
+                    options={[
+                        {
+                            value: 'exam',
+                            title: (
+                                <>
+                                    As an exam {limits && <Badge tone="brand">Pro</Badge>}
+                                </>
+                            ),
+                            note: `${durationMinutes ? `${plural(durationMinutes, 'minute')}, and the paper is submitted when time is up. ` : 'No clock. '}Answers are shown at the end.`,
+                        },
+                        { value: 'practice', title: 'As practice', note: 'No clock. You see the answer after each question.' },
+                    ]}
+                />
+                {mode === 'exam' && Boolean(blankMarks) && (
+                    <p className="mt-3 rounded bg-warn-soft px-3 py-2.5 text-warn">
+                        <b>A blank loses marks. E does not.</b> If you cannot answer a question, choose E.
+                    </p>
+                )}
+                <Button
+                    className="mt-4 w-full sm:w-auto"
+                    loading={start.isPending}
+                    disabled={usable === 0}
+                    onClick={() => start.mutate({ testId: id, mode })}
+                >
+                    {mode === 'exam' ? 'Start the exam' : 'Start practice'}
+                </Button>
+                {usable === 0 && <p className="mt-2 text-ink-muted">No questions match this test right now.</p>}
+            </Section>
 
-function Stat({ label, value, tone }: { label: string; value: string | number; tone?: string }) {
-    return (
-        <div>
-            <p className={cn('num text-[20px] font-semibold leading-none', tone)}>{value}</p>
-            <p className="mt-1 text-sm text-ink-muted">{label}</p>
+            <Section title="About this test">
+                <Ledger
+                    rows={[
+                        { label: 'Questions', value: usable },
+                        { label: 'Time', value: durationMinutes ? plural(durationMinutes, 'minute') : 'No limit' },
+                        { label: 'Right answer', value: `+${formatMarks(marksPerCorrect)}` },
+                        { label: 'Wrong answer', value: negativeMarks ? `−${formatMarks(negativeMarks)}` : '0' },
+                        { label: 'Left blank', value: blankMarks ? `−${formatMarks(blankMarks)}` : '0' },
+                        { label: 'Times you took it', value: test.attemptCount },
+                        ...(test.bestPercentage !== null
+                            ? [{ label: 'Your best', value: `${Math.round(test.bestPercentage)}% of the marks` }]
+                            : []),
+                    ]}
+                />
+                {test.kind === 'smart' && (
+                    <p className="mt-2 text-ink-muted">
+                        Each time draws a new set of {usable} from the {plural(test.availableQuestions, 'question')} that match.
+                    </p>
+                )}
+            </Section>
         </div>
     );
 }

@@ -1,161 +1,149 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-    Clock,
-    Filter,
-    Layers,
-    Plus,
-    Sparkles,
-    Trash2,
-    Trophy,
-    Upload,
-} from 'lucide-react';
+import { ChevronRight, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { CCE_PATTERN, examMinutes, type SmartFilter } from '@mantra/shared';
 import { api } from '@/lib/api';
-import type { PracticeLabel } from '@/lib/types';
+import type { PracticeLabel, TestSummary } from '@/lib/types';
 import { useQuickTest } from '@/lib/useQuickTest';
-import { cn, formatMarks, pct, plural } from '@/lib/utils';
+import { cn, formatMarks, langOf, pct, plural } from '@/lib/utils';
 import { DrillRow } from '@/components/DrillRow';
 import { ProOnly } from '@/components/Pro';
 import { MockRules, type Mock } from '@/components/MockRules';
 import { relativeDay } from '@/components/Heatmap';
 import { useLimits, useMe } from '@/lib/useMe';
 import { FilterPanel } from '@/components/FilterPanel';
-import {
-    Badge,
-    Button,
-    Card,
-    CardBody,
-    EmptyState,
-    Input,
-    Label,
-    Modal,
-    Skeleton,
-    Switch,
-} from '@/components/ui';
+import { Button, Input, Label, LoadError, Modal, PageTitle, rowClass, RowText, Section, Skeleton, Switch } from '@/components/ui';
 
 export function TestsPage() {
     const navigate = useNavigate();
-    const queryClient = useQueryClient();
     const [builderOpen, setBuilderOpen] = useState(false);
-    const isAdmin = useMe().data?.user.isAdmin;
+    const me = useMe();
+    const isAdmin = me.data?.user.isAdmin;
     const limits = useLimits();
+    const tests = useQuery({ queryKey: ['tests'], queryFn: api.tests.list });
+    const mocks = useQuery({ queryKey: ['mocks'], queryFn: api.attempts.mocks, staleTime: 0 });
+    // One message when nothing at all could be loaded, instead of one for each part.
+    const nothing = !tests.data && !mocks.data && tests.isError && mocks.isError;
 
-    const { data, isLoading } = useQuery({ queryKey: ['tests'], queryFn: api.tests.list });
+    return (
+        <div className="space-y-6">
+            <PageTitle
+                note="Timed papers, marked the way BPSC marks them."
+                action={
+                    <div className="flex gap-2">
+                        {!limits && (
+                            <Button size="sm" variant="secondary" onClick={() => setBuilderOpen(true)}>
+                                Build your own
+                            </Button>
+                        )}
+                        {isAdmin && (
+                            <Button size="sm" variant="secondary" onClick={() => navigate('/import')}>
+                                Upload a paper
+                            </Button>
+                        )}
+                    </div>
+                }
+            >
+                Mocks
+            </PageTitle>
+
+            {nothing ? (
+                <LoadError
+                    title="Could not load mocks"
+                    error={tests.error}
+                    onRetry={() => void Promise.all([me.refetch(), tests.refetch(), mocks.refetch()])}
+                />
+            ) : (
+                <>
+                    <ProOnly feature="mocks">
+                        <Mocks />
+                    </ProOnly>
+                    <div className="grid items-start gap-x-14 gap-y-6 lg:grid-cols-2">
+                        <Results />
+                        <SavedTests />
+                    </div>
+                </>
+            )}
+
+            <SmartTestBuilder open={builderOpen} onClose={() => setBuilderOpen(false)} />
+        </div>
+    );
+}
+
+function SavedTests() {
+    const queryClient = useQueryClient();
+    const isAdmin = useMe().data?.user.isAdmin;
+    const [deleting, setDeleting] = useState<TestSummary | null>(null);
+    const { data, isLoading, error, refetch } = useQuery({ queryKey: ['tests'], queryFn: api.tests.list });
 
     const remove = useMutation({
         mutationFn: (id: string) => api.tests.remove(id),
         onSuccess: () => {
             void queryClient.invalidateQueries({ queryKey: ['tests'] });
+            setDeleting(null);
             toast.success('Test deleted');
         },
+        onError: () => toast.error('Could not delete it. Check your internet and try again.'),
     });
 
+    if (isLoading) return <Skeleton className="h-40" />;
+    if (!data) return <LoadError title="Could not load saved tests" error={error} onRetry={() => void refetch()} />;
+    if (!data.tests.length) return null;
+
     return (
-        <div className="space-y-6">
-            <header className="flex flex-wrap items-end justify-between gap-4">
-                <div>
-                    <h1 className="text-[26px] font-semibold text-ink">Mock Tests</h1>
-                    <p className="mt-1 text-ink-muted">Timed papers, marked the way BPSC marks them.</p>
+        <Section title="Saved papers and your own tests">
+            <ul>
+                {data.tests.map((test) => (
+                    <li key={test.id} className="flex items-center border-t border-line">
+                        <Link to={`/tests/${test.id}`} className={cn(rowClass, 'border-t-0')}>
+                            <RowText title={<span lang={langOf(test.title)}>{test.title}</span>} note={testNote(test)} />
+                            <ChevronRight className="h-5 w-5 shrink-0 text-brand" />
+                        </Link>
+                        {(!test.shared || isAdmin) && (
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="shrink-0 text-ink-muted"
+                                aria-label={`Delete ${test.title}`}
+                                onClick={() => setDeleting(test)}
+                            >
+                                <Trash2 className="h-5 w-5" />
+                            </Button>
+                        )}
+                    </li>
+                ))}
+            </ul>
+            <Modal
+                open={Boolean(deleting)}
+                onClose={() => setDeleting(null)}
+                title="Delete this test?"
+                description={deleting ? `${deleting.title}. Its questions stay in the question bank.` : undefined}
+            >
+                <div className="flex flex-col gap-2 sm:flex-row-reverse">
+                    <Button variant="danger" loading={remove.isPending} onClick={() => deleting && remove.mutate(deleting.id)}>
+                        Delete test
+                    </Button>
+                    <Button variant="secondary" onClick={() => setDeleting(null)}>
+                        Keep it
+                    </Button>
                 </div>
-                <div className="flex gap-2">
-                    {isAdmin && <Button variant="secondary" onClick={() => navigate('/import')}>
-                        <Upload className="h-4 w-4" /> Import
-                    </Button>}
-                    {!limits && <Button variant="secondary" onClick={() => setBuilderOpen(true)}>
-                        <Plus className="h-4 w-4" /> Custom test
-                    </Button>}
-                </div>
-            </header>
-
-            <ProOnly feature="mocks">
-                <Mocks />
-            </ProOnly>
-            <Results />
-
-            {(isLoading || Boolean(data?.tests.length)) && (
-                <h2 className="text-base font-semibold text-ink">Saved papers and custom tests</h2>
-            )}
-            {isLoading ? (
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    {Array.from({ length: 6 }).map((_, i) => (
-                        <Skeleton key={i} className="h-[168px]" />
-                    ))}
-                </div>
-            ) : data?.tests.length ? (
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    {data.tests.map((test) => (
-                        <Card key={test.id} className="flex h-full flex-col p-4">
-                            <div className="flex items-start justify-between gap-2">
-                                <Badge tone={test.kind === 'smart' ? 'brand' : 'neutral'}>
-                                    {test.kind === 'smart' ? (
-                                        <>
-                                            <Sparkles className="h-3 w-3" /> Custom
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Layers className="h-3 w-3" /> Paper
-                                        </>
-                                    )}
-                                </Badge>
-                                {(!test.shared || isAdmin) && <button
-                                    type="button"
-                                    onClick={() => {
-                                        if (confirm(`Delete "${test.title}"? Your questions stay in the library.`)) {
-                                            remove.mutate(test.id);
-                                        }
-                                    }}
-                                    className="-mr-1.5 -mt-1.5 grid h-9 w-9 place-items-center rounded text-ink-muted transition-colors hover:bg-bad/10 hover:text-bad"
-                                    aria-label="Delete test"
-                                >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                </button>}
-                            </div>
-
-                            <Link to={`/tests/${test.id}`} className="mt-3 flex-1">
-                                <p className="line-clamp-2 text-base font-semibold leading-snug">{test.title}</p>
-                                {test.description && (
-                                    <p className="mt-1 line-clamp-2 text-sm text-ink-muted">{test.description}</p>
-                                )}
-                            </Link>
-
-                            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-muted">
-                                <span className="num">{test.questionCount} questions</span>
-                                {test.config.durationMinutes && (
-                                    <span className="num flex items-center gap-1">
-                                        <Clock className="h-3 w-3" /> {test.config.durationMinutes}m
-                                    </span>
-                                )}
-                                {test.bestPercentage !== null && (
-                                    <span
-                                        className={cn(
-                                            'num flex items-center gap-1',
-                                            test.bestPercentage >= 75 ? 'text-good' : 'text-warn',
-                                        )}
-                                    >
-                                        <Trophy className="h-3 w-3" /> {Math.round(test.bestPercentage)}%
-                                    </span>
-                                )}
-                            </div>
-
-                            <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
-                                <span className="text-sm text-ink-muted">
-                                    {test.lastAttemptedAt ? relativeDay(test.lastAttemptedAt) : 'Never attempted'}
-                                </span>
-                                <Button size="sm" variant="secondary" onClick={() => navigate(`/tests/${test.id}`)}>
-                                    Open
-                                </Button>
-                            </div>
-                        </Card>
-                    ))}
-                </div>
-            ) : null}
-
-            <SmartTestBuilder open={builderOpen} onClose={() => setBuilderOpen(false)} />
-        </div>
+            </Modal>
+        </Section>
     );
+}
+
+function testNote(test: TestSummary): string {
+    return [
+        plural(test.questionCount, 'question'),
+        test.config.durationMinutes ? plural(test.config.durationMinutes, 'minute') : 'no clock',
+        test.kind === 'smart' && 'a new set each time',
+        test.bestPercentage !== null && `your best ${Math.round(test.bestPercentage)}%`,
+        test.lastAttemptedAt ? `last taken ${relativeDay(test.lastAttemptedAt)}` : 'not taken yet',
+    ]
+        .filter(Boolean)
+        .join(', ');
 }
 
 const SUBJECT_MOCK_SIZE = 50;
@@ -169,7 +157,9 @@ function Mocks() {
     const practice = useQuery({ queryKey: ['practice'], queryFn: api.practice, staleTime: 0 });
 
     if (practice.isLoading) return <Skeleton className="h-64" />;
-    if (!practice.data) return <EmptyState title="Could not load mock tests" description={practice.error?.message} />;
+    if (!practice.data) {
+        return <LoadError title="Could not load mocks" error={practice.error} onRetry={() => void practice.refetch()} />;
+    }
 
     const { total, subjects, papers } = practice.data;
     const paper = (title: string, labelIds: string[], questions: number): Mock => ({
@@ -182,34 +172,27 @@ function Mocks() {
 
     return (
         <>
-            <Card className="p-5 sm:p-6">
-                <h2 className="text-lg font-semibold text-ink">Full-length mock</h2>
-                <p className="mt-1 text-ink-muted">
-                    {CCE_PATTERN.questions} questions in {CCE_PATTERN.durationMinutes / 60} hours, as in the BPSC CCE
-                    prelims.
+            <Section title="Full mock">
+                <p className="max-w-[60ch] text-ink-muted">
+                    {CCE_PATTERN.questions} questions in {CCE_PATTERN.durationMinutes / 60} hours, as in the BPSC CCE prelims.
+                    {total < CCE_PATTERN.questions &&
+                        ` This opens once the question bank has ${CCE_PATTERN.questions} questions. It has ${total} now.`}
+                    {total >= CCE_PATTERN.questions &&
+                        subjects.length > 0 &&
+                        subjects.length < 3 &&
+                        ` The question bank covers ${subjects.map((subject) => subject.name).join(' and ')} so far. The real paper covers more subjects.`}
                 </p>
-                {total >= CCE_PATTERN.questions ? (
-                    <>
-                        {subjects.length > 0 && subjects.length < 3 && (
-                            <p className="mt-2 text-sm text-ink-muted">
-                                Your question bank covers {subjects.map((subject) => subject.name).join(' and ')} so far. The
-                                real paper covers more subjects.
-                            </p>
-                        )}
-                        <Button
-                            className="mt-4"
-                            onClick={() => setMock(paper('Full-length mock', [], CCE_PATTERN.questions))}
-                        >
-                            Take a full mock
-                        </Button>
-                    </>
-                ) : (
-                    <p className="mt-2 text-sm text-ink-muted">
-                        This opens once the question bank has {CCE_PATTERN.questions} questions. It has {total} now.
-                    </p>
+                {total >= CCE_PATTERN.questions && (
+                    <Button
+                        className="mt-4 w-full sm:w-auto"
+                        onClick={() => setMock(paper('Full-length mock', [], CCE_PATTERN.questions))}
+                    >
+                        Take a full mock
+                    </Button>
                 )}
-            </Card>
+            </Section>
 
+            <div className="grid items-start gap-x-14 gap-y-6 lg:grid-cols-2">
             <PaperList
                 title="Previous-year papers"
                 papers={usable(papers).map((label) => paper(label.name, [label.id], Math.min(label.total, CCE_PATTERN.questions)))}
@@ -222,6 +205,7 @@ function Mocks() {
                 )}
                 onPick={setMock}
             />
+            </div>
 
             <MockRules
                 mock={mock}
@@ -245,59 +229,54 @@ function Mocks() {
     );
 }
 
+const RESULTS_SHOWN = 5;
+
 /** Past mocks stay open on either plan. */
 function Results() {
-    const { data } = useQuery({ queryKey: ['mocks'], queryFn: api.attempts.mocks, staleTime: 0 });
+    const [all, setAll] = useState(false);
+    const { data, isError, error, refetch } = useQuery({ queryKey: ['mocks'], queryFn: api.attempts.mocks, staleTime: 0 });
+    if (isError && !data) return <LoadError title="Could not load your results" error={error} onRetry={() => void refetch()} />;
     const submitted = data?.attempts.filter((attempt) => attempt.state === 'submitted') ?? [];
     if (!submitted.length) return null;
 
     return (
-        <section>
-            <h2 className="mb-3 text-base font-semibold text-ink">Your results</h2>
-            <Card className="divide-y divide-line">
-                {submitted.slice(0, 5).map((attempt) => (
-                    <Link
-                        key={attempt.id}
-                        to={`/attempt/${attempt.id}/result`}
-                        className="group flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-raised"
-                    >
-                        <span className="min-w-0">
-                            <span className="block truncate text-sm font-semibold group-hover:text-brand">
-                                {attempt.testTitle}
-                            </span>
-                            <span className="block text-sm text-ink-muted">
-                                {relativeDay(attempt.submittedAt)},{' '}
-                                {attempt.correctCount + attempt.wrongCount
-                                    ? `${pct(attempt.accuracy)} accuracy`
-                                    : 'nothing answered'}
-                            </span>
-                        </span>
-                        <span className="num shrink-0 text-sm font-semibold text-ink">
-                            {formatMarks(attempt.score)} / {formatMarks(attempt.maxScore)}
-                        </span>
-                    </Link>
-                ))}
-            </Card>
-        </section>
+        <Section title="Your results">
+            {(all ? submitted : submitted.slice(0, RESULTS_SHOWN)).map((attempt) => (
+                <Link key={attempt.id} to={`/attempt/${attempt.id}/result`} className={rowClass}>
+                    <RowText
+                        title={<span lang={langOf(attempt.testTitle)}>{attempt.testTitle}</span>}
+                        note={`${relativeDay(attempt.submittedAt)}, ${
+                            attempt.correctCount + attempt.wrongCount ? `${pct(attempt.accuracy)} right` : 'nothing answered'
+                        }`}
+                    />
+                    <span className="num shrink-0">
+                        <b>{formatMarks(attempt.score)}</b>
+                        <span className="text-ink-muted"> of {formatMarks(attempt.maxScore)}</span>
+                    </span>
+                </Link>
+            ))}
+            {!all && submitted.length > RESULTS_SHOWN && (
+                <Button variant="ghost" size="sm" className="-ml-3" onClick={() => setAll(true)}>
+                    Show all {submitted.length}
+                </Button>
+            )}
+        </Section>
     );
 }
 
 function PaperList({ title, papers, onPick }: { title: string; papers: Mock[]; onPick: (mock: Mock) => void }) {
     if (!papers.length) return null;
     return (
-        <section>
-            <h2 className="mb-3 text-base font-semibold text-ink">{title}</h2>
-            <Card className="divide-y divide-line">
-                {papers.map((mock) => (
-                    <DrillRow
-                        key={mock.labelIds[0]}
-                        title={mock.title}
-                        detail={`${plural(mock.questions, 'question')}, ${plural(mock.minutes, 'minute')}`}
-                        onClick={() => onPick(mock)}
-                    />
-                ))}
-            </Card>
-        </section>
+        <Section title={title}>
+            {papers.map((mock) => (
+                <DrillRow
+                    key={mock.labelIds[0]}
+                    title={mock.title}
+                    detail={`${plural(mock.questions, 'question')}, ${plural(mock.minutes, 'minute')}`}
+                    onClick={() => onPick(mock)}
+                />
+            ))}
+        </Section>
     );
 }
 
@@ -319,7 +298,7 @@ function SmartTestBuilder({ open, onClose }: { open: boolean; onClose: () => voi
     const create = useMutation({
         mutationFn: () =>
             api.tests.create({
-                title: title.trim() || 'Custom test',
+                title: title.trim() || 'My test',
                 kind: 'smart',
                 filter,
                 config: {
@@ -344,44 +323,43 @@ function SmartTestBuilder({ open, onClose }: { open: boolean; onClose: () => voi
         <Modal
             open={open}
             onClose={onClose}
-            title="Build a custom test"
-            description="Choose what to include. Every attempt draws a fresh set."
-           
+            title="Build your own test"
+            description="Choose what to include. Each time you take it, you get a new set."
         >
             <div className="space-y-5">
                 <div>
-                    <Label>Test name</Label>
+                    <Label htmlFor="test-name">Name</Label>
                     <Input
+                        id="test-name"
                         value={title}
                         onChange={(event) => setTitle(event.target.value)}
                         placeholder="Polity weak areas"
-                        autoFocus
                     />
                 </div>
 
                 <FilterPanel value={filter} onChange={setFilter} />
 
-                <div className="flex flex-wrap gap-5 border-t border-line pt-4">
+                <div className="border-y border-line py-1">
                     <Switch checked={timed} onChange={setTimed} label="Timed at exam pace" />
-                    <Switch checked={negative} onChange={setNegative} label="Exam marking (−1/3 for a wrong answer or a blank)" />
+                    <Switch checked={negative} onChange={setNegative} label="Exam marking: −1/3 for a wrong answer or a blank" />
                 </div>
 
-                <div className="flex items-center justify-between rounded border border-line bg-raised px-4 py-3">
-                    <span className="flex items-center gap-2 text-sm text-ink-muted">
-                        <Filter className="h-3.5 w-3.5" />
-                        {preview.isFetching ? 'Counting…' : `${available} questions match`}
-                    </span>
-                    <span className="num text-sm font-semibold">{willUse} will be used</span>
-                </div>
-
-                <div className="flex justify-end gap-2">
-                    <Button variant="ghost" onClick={onClose}>
-                        Cancel
-                    </Button>
-                    <Button loading={create.isPending} disabled={available === 0} onClick={() => create.mutate()}>
-                        Create test
-                    </Button>
-                </div>
+                {preview.isError ? (
+                    <p role="alert" className="text-bad">
+                        Could not count the questions. Check your internet.
+                    </p>
+                ) : (
+                    <p role="status" className="num">
+                        {preview.isPending
+                            ? 'Counting…'
+                            : available === 0
+                              ? 'No questions match. Choose fewer filters.'
+                              : `${plural(available, 'question')} match${available === 1 ? 'es' : ''}. Your test will have ${willUse}.`}
+                    </p>
+                )}
+                <Button className="w-full" loading={create.isPending} disabled={available === 0} onClick={() => create.mutate()}>
+                    Create the test
+                </Button>
             </div>
         </Modal>
     );

@@ -1,22 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
-import { Check } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { QUESTION_STATUSES, type QuestionStatus, type SmartFilter } from '@mantra/shared';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/utils';
-import { Input, Label, Select } from '@/components/ui';
+import type { LabelGroupNode } from '@/lib/types';
+import { langOf } from '@/lib/utils';
+import { Button, Input, Label, Select } from '@/components/ui';
 
 const STATUS_LABELS: Record<QuestionStatus, string> = {
-    all: 'Everything',
-    unattempted: 'Never attempted',
+    all: 'All questions',
+    unattempted: 'Not tried yet',
     wrong: 'Got wrong before',
-    correct: 'Always correct',
+    correct: 'Always right',
     bookmarked: 'Bookmarked',
-    due: 'Due for review',
-    leech: 'Stubborn',
+    due: 'Due for revision',
+    leech: 'Stubborn (wrong 4 times or more)',
 };
 
 const ORDER_LABELS: Record<SmartFilter['order'], string> = {
-    random: 'Shuffle',
+    random: 'Mixed',
     due: 'Most overdue first',
     accuracy: 'Weakest first',
     newest: 'Newest first',
@@ -46,18 +47,21 @@ export function FilterPanel({
     return (
         <div className="space-y-5">
             <div>
-                <Label>Search</Label>
+                <Label htmlFor="filter-search">Words in the question</Label>
                 <Input
+                    id="filter-search"
+                    type="search"
                     value={value.search ?? ''}
                     onChange={(event) => onChange({ ...value, search: event.target.value })}
-                    placeholder="Find a question…"
+                    placeholder="Panchayat, पंचायत"
                 />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                    <Label>Status</Label>
+                    <Label htmlFor="filter-status">Which questions</Label>
                     <Select
+                        id="filter-status"
                         value={value.status ?? 'all'}
                         onChange={(event) => onChange({ ...value, status: event.target.value as QuestionStatus })}
                     >
@@ -70,8 +74,9 @@ export function FilterPanel({
                 </div>
 
                 <div>
-                    <Label>Order</Label>
+                    <Label htmlFor="filter-order">Order</Label>
                     <Select
+                        id="filter-order"
                         value={value.order ?? 'random'}
                         onChange={(event) => onChange({ ...value, order: event.target.value as SmartFilter['order'] })}
                     >
@@ -86,8 +91,9 @@ export function FilterPanel({
 
             {magazines.data?.magazines.length ? (
                 <div>
-                    <Label>Month</Label>
+                    <Label htmlFor="filter-month">Current affairs month</Label>
                     <Select
+                        id="filter-month"
                         value={value.magazineIds?.[0] ?? ''}
                         onChange={(event) =>
                             onChange({
@@ -108,86 +114,92 @@ export function FilterPanel({
 
             {showLimit && (
                 <div>
-                    <Label>Question count: {value.limit ?? 25}</Label>
+                    <Label htmlFor="filter-limit">How many: <span className="num">{value.limit ?? 25}</span></Label>
                     <input
+                        id="filter-limit"
                         type="range"
                         min={5}
                         max={200}
                         step={5}
                         value={value.limit ?? 25}
                         onChange={(event) => onChange({ ...value, limit: Number(event.target.value) })}
-                        className="w-full accent-brand"
+                        className="h-11 w-full accent-brand"
                     />
                 </div>
             )}
 
             {data?.groups.length ? (
-                <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                        <Label className="mb-0">Labels</Label>
+                <div>
+                    <div className="flex min-h-11 items-center justify-between">
+                        <p className="font-semibold">Subjects and topics</p>
                         {selected.size > 0 && (
-                            <button
-                                type="button"
-                                onClick={() => onChange({ ...value, labelIds: [] })}
-                                className="text-sm font-medium text-brand underline-offset-4 hover:text-brand-strong hover:underline"
-                            >
+                            <Button variant="ghost" size="sm" onClick={() => onChange({ ...value, labelIds: [] })}>
                                 Clear {selected.size}
-                            </button>
+                            </Button>
                         )}
                     </div>
-
                     {data.groups
                         .filter((group) => group.labels.length)
                         .map((group) => (
-                            <div key={group.id}>
-                                <p className="mb-2 flex items-center gap-1.5 text-sm font-medium text-ink-muted">
-                                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: group.color }} />
-                                    {group.name}
-                                </p>
-                                <div className="flex flex-wrap gap-1.5">
-                                    {group.labels.map((label) => {
-                                        const active = selected.has(label.id);
-                                        return (
-                                            <button
-                                                key={label.id}
-                                                type="button"
-                                                onClick={() => toggleLabel(label.id)}
-                                                className={cn(
-                                                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm transition-colors',
-                                                    active
-                                                        ? 'border-brand/45 bg-brand/12 text-brand-strong'
-                                                        : 'border-line text-ink-muted hover:border-edge hover:bg-raised hover:text-ink',
-                                                )}
-                                            >
-                                                {active && <Check className="h-3 w-3" />}
-                                                {label.name}
-                                                <span className="num text-sm text-ink-muted">{label.questionCount}</span>
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
+                            <LabelGroup key={group.id} group={group} selected={selected} onToggle={toggleLabel} />
                         ))}
-
                     {selected.size > 1 && (
-                        <label className="flex items-center gap-2 text-sm text-ink-muted">
+                        <label className="flex min-h-11 items-center gap-3 border-t border-line">
                             <input
                                 type="checkbox"
-                                className="accent-brand"
+                                className="h-5 w-5 accent-brand"
                                 checked={value.labelMode === 'all'}
                                 onChange={(event) =>
                                     onChange({ ...value, labelMode: event.target.checked ? 'all' : 'any' })
                                 }
                             />
-                            Question must have <span className="font-medium text-ink">all</span> selected labels
+                            Only questions with all {selected.size}
                         </label>
                     )}
                 </div>
-            ) : (
-                <p className="flex items-center gap-2 rounded border border-dashed border-line px-3 py-3 text-sm text-ink-muted">
-                    No subjects or topics have been added yet.
-                </p>
-            )}
+            ) : data ? (
+                <p className="text-ink-muted">No subjects or topics have been added yet.</p>
+            ) : null}
         </div>
+    );
+}
+
+/** Opens to a list of tick boxes, so a long group does not push everything else away. */
+function LabelGroup({
+    group,
+    selected,
+    onToggle,
+}: {
+    group: LabelGroupNode;
+    selected: Set<string>;
+    onToggle: (id: string) => void;
+}) {
+    const count = group.labels.filter((label) => selected.has(label.id)).length;
+    return (
+        <details className="group border-t border-line">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+                <span>
+                    {group.name}
+                    {count > 0 && <b className="num text-brand"> {count} chosen</b>}
+                </span>
+                <ChevronDown className="h-5 w-5 text-brand group-open:rotate-180" />
+            </summary>
+            <div className="max-h-72 overflow-y-auto pb-2">
+                {group.labels.map((label) => (
+                    <label key={label.id} className="flex min-h-11 cursor-pointer items-center gap-3 px-1 hover:bg-raised">
+                        <input
+                            type="checkbox"
+                            className="h-5 w-5 shrink-0 accent-brand"
+                            checked={selected.has(label.id)}
+                            onChange={() => onToggle(label.id)}
+                        />
+                        <span lang={langOf(label.name)} className="flex-1">
+                            {label.name}
+                        </span>
+                        <span className="num text-sm text-ink-muted">{label.questionCount}</span>
+                    </label>
+                ))}
+            </div>
+        </details>
     );
 }

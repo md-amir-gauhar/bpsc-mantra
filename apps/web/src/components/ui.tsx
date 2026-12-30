@@ -1,5 +1,6 @@
-import { X } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import {
     forwardRef,
     useEffect,
@@ -121,6 +122,82 @@ export function PageTitle({ children, note, action }: { children: ReactNode; not
             </div>
             {action}
         </header>
+    );
+}
+
+export function BackLink({ to, children }: { to: string; children: ReactNode }) {
+    return (
+        <Link to={to} className={cn(linkClass, 'gap-1.5')}>
+            <ArrowLeft className="h-5 w-5" /> {children}
+        </Link>
+    );
+}
+
+/* ---------------------------------------------------------------- Ledger */
+
+const ledgerTones = { good: 'text-good', bad: 'text-bad', warn: 'text-warn' } as const;
+
+/** Names on the left, figures on the right. `total` closes the sum under a heavier rule. */
+export function Ledger({
+    rows,
+    total,
+    className,
+}: {
+    rows: { label: ReactNode; value: ReactNode; tone?: keyof typeof ledgerTones }[];
+    total?: { label: ReactNode; value: ReactNode };
+    className?: string;
+}) {
+    return (
+        <dl className={cn('num', className)}>
+            {rows.map(({ label, value, tone }, i) => (
+                <div key={i} className="flex min-h-11 items-center justify-between gap-4 border-t border-line py-1.5">
+                    <dt className={cn(tone === 'warn' && 'text-warn')}>{label}</dt>
+                    <dd className={cn('shrink-0 font-semibold', tone && ledgerTones[tone])}>{value}</dd>
+                </div>
+            ))}
+            {total && (
+                <div className="flex min-h-11 items-center justify-between gap-4 border-t-2 border-ink py-1.5 font-semibold">
+                    <dt>{total.label}</dt>
+                    <dd>{total.value}</dd>
+                </div>
+            )}
+        </dl>
+    );
+}
+
+/* --------------------------------------------------------------- Choices */
+
+/** Pick one, when each answer needs a line of explanation. */
+export function Choices<T extends string>({
+    label,
+    value,
+    onChange,
+    options,
+}: {
+    label: string;
+    value: T | null;
+    onChange: (value: T) => void;
+    options: { value: T; title: ReactNode; note?: ReactNode }[];
+}) {
+    return (
+        <fieldset className="border-b border-line">
+            <legend className="sr-only">{label}</legend>
+            {options.map((option) => (
+                <label
+                    key={option.value}
+                    className="flex min-h-15 cursor-pointer items-center gap-3 border-t border-line px-1 py-2.5 hover:bg-raised has-[:checked]:bg-pick has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
+                >
+                    <input
+                        type="radio"
+                        name={label}
+                        checked={value === option.value}
+                        onChange={() => onChange(option.value)}
+                        className="h-5 w-5 shrink-0 accent-brand outline-none"
+                    />
+                    <RowText title={option.title} note={option.note} />
+                </label>
+            ))}
+        </fieldset>
     );
 }
 
