@@ -11,7 +11,8 @@
         "dev": "tsx watch src/index.ts",
         "start": "node --experimental-strip-types src/index.ts",
         "build": "tsc --noEmit",
-        "typecheck": "tsc --noEmit"
+        "typecheck": "tsc --noEmit",
+        "test": "tsx scripts/run-tests.ts"
     },
     "dependencies": {
         "@hono/node-server": "^1.13.8",

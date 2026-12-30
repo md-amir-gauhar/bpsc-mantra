@@ -13,6 +13,7 @@
         "build": "pnpm -r build",
         "build:vercel": "node apps/api/scripts/vercel-build.mjs",
         "typecheck": "pnpm -r typecheck",
+        "test": "pnpm -r test",
         "db:generate": "pnpm --filter @mantra/db generate",
         "db:push": "pnpm --filter @mantra/db push",
         "db:studio": "pnpm --filter @mantra/db studio"

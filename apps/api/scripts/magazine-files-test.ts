@@ -5,16 +5,17 @@ import { LIMITS } from '@mantra/shared';
 import { app } from '../src/app.ts';
 import { db } from '../src/db.ts';
 import { devBypassEnabled, env } from '../src/env.ts';
+import { isTestDatabase } from './test-database.ts';
 import { startR2StandIn } from './r2-stand-in.ts';
 
 const storage = new URL(env.R2_ENDPOINT || 'http://unset');
 if (
     env.NODE_ENV !== 'test' ||
     !devBypassEnabled ||
-    new URL(env.DATABASE_URL).hostname !== 'localhost' ||
+    !isTestDatabase(env.DATABASE_URL) ||
     storage.hostname !== 'localhost'
 ) {
-    throw new Error('Use dev auth, a disposable localhost database and a localhost R2_ENDPOINT with NODE_ENV=test');
+    throw new Error('Run this with `pnpm test`, which sets up its own database and storage');
 }
 const r2 = await startR2StandIn(Number(storage.port));
 

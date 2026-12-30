@@ -6,9 +6,10 @@ import { app } from '../src/app.ts';
 import { invalidateUser } from '../src/auth.ts';
 import { db } from '../src/db.ts';
 import { devBypassEnabled, env } from '../src/env.ts';
+import { isTestDatabase } from './test-database.ts';
 
-if (env.NODE_ENV !== 'test' || !devBypassEnabled || new URL(env.DATABASE_URL).hostname !== 'localhost') {
-    throw new Error('Use dev auth and a disposable localhost database with NODE_ENV=test');
+if (env.NODE_ENV !== 'test' || !devBypassEnabled || !isTestDatabase(env.DATABASE_URL)) {
+    throw new Error('Run this with `pnpm test`, which sets up its own database');
 }
 
 const admin = 'plans-admin@mantra.test';

@@ -20,10 +20,12 @@ cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
 ```
 
-Put your Neon connection string in `apps/api/.env`, then run the migrations. They create the
-shared catalog owner and preserve existing private content and review history.
+Development uses a PostgreSQL database on your computer, never the live Neon one. Create it, check
+`DATABASE_URL` in `apps/api/.env`, then run the migrations. They create the shared catalog owner and
+preserve existing private content and review history.
 
 ```bash
+createdb mantra_dev
 pnpm --filter @mantra/db migrate
 pnpm dev            # web on :5173, api on :8787
 ```
@@ -91,15 +93,16 @@ UPDATE users SET is_admin = TRUE WHERE firebase_uid = '<first-admin-firebase-uid
 
 In **Admin → Users**, that admin can then make other users admins, once they have signed in.
 
-To check publishing, admin permissions and learner isolation, migrate a fresh disposable
-PostgreSQL database on `localhost` for each of these, then run (the last one uses its own stand-in for R2):
+### Databases
 
-```bash
-NODE_ENV=test AUTH_DEV_BYPASS=true pnpm --filter @mantra/api exec tsx scripts/catalog-test.ts
-NODE_ENV=test AUTH_DEV_BYPASS=true pnpm --filter @mantra/api exec tsx scripts/admin-test.ts
-NODE_ENV=test AUTH_DEV_BYPASS=true R2_ENDPOINT=http://localhost:55450 R2_BUCKET=test R2_ACCESS_KEY_ID=test \
-  R2_SECRET_ACCESS_KEY=test pnpm --filter @mantra/api exec tsx scripts/magazine-files-test.ts
-```
+| Database | Used for |
+| --- | --- |
+| Neon | The live site only. Its address is saved in Vercel, never in this folder. |
+| `mantra_dev` on `localhost` | `pnpm dev`, through `DATABASE_URL` in `apps/api/.env` |
+| `mantra_test` on `localhost` | `pnpm test`. Rebuilt on every run, so keep nothing in it. |
+
+`pnpm test` creates `mantra_test` itself and gives each API test its own copy. The tests refuse to run on any
+other database, and use a stand-in for R2.
 
 ## Commands
 
@@ -107,7 +110,7 @@ NODE_ENV=test AUTH_DEV_BYPASS=true R2_ENDPOINT=http://localhost:55450 R2_BUCKET=
 | --- | --- |
 | `pnpm dev` | Runs web and api together |
 | `pnpm typecheck` | Typechecks every package |
-| `pnpm --filter @mantra/shared test` | Unit tests for the SRS engine, CSV parser and scoring |
+| `pnpm test` | Runs the unit tests, then the API tests on `mantra_test` |
 | `pnpm db:generate` | Creates a migration from schema changes |
 | `pnpm db:push` | Pushes the schema straight to the database |
 | `pnpm db:studio` | Opens Drizzle Studio |
