@@ -33,13 +33,13 @@ export function Pager({
     const pages = Math.ceil(total / pageSize);
     return (
         <nav aria-label="Pages" className="flex items-center justify-between gap-3">
-            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+            <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
                 Previous
             </Button>
-            <span className="num text-[13px] text-ink-muted">
+            <span className="num text-sm text-ink-muted">
                 Page {page} of {pages}
             </span>
-            <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>
+            <Button variant="secondary" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>
                 Next
             </Button>
         </nav>

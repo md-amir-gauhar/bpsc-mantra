@@ -14,10 +14,10 @@ export function DueMonths({ months }: { months: MagazineSummary[] }) {
     return (
         <section>
             <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-[15px] font-semibold text-navy">Current affairs to revisit</h2>
+                <h2 className="text-base font-semibold text-ink">Current affairs to revisit</h2>
                 <Link
                     to="/practice/current-affairs"
-                    className="text-[13px] font-semibold text-brand underline-offset-4 hover:text-brand-strong hover:underline"
+                    className="text-sm font-semibold text-brand underline-offset-4 hover:text-brand-strong hover:underline"
                 >
                     All months
                 </Link>
@@ -27,8 +27,8 @@ export function DueMonths({ months }: { months: MagazineSummary[] }) {
                     <Card key={magazine.id} className="flex flex-col p-4">
                         <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                                <p className="truncate text-[14px] font-semibold">{magazine.title}</p>
-                                <p className="mt-0.5 text-[12px] text-ink-faint">
+                                <p className="truncate text-base font-semibold">{magazine.title}</p>
+                                <p className="mt-0.5 text-sm text-ink-muted">
                                     {MONTH_NAMES[magazine.month - 1]} {magazine.year},{' '}
                                     {plural(magazine.questionCount, 'question')}
                                 </p>

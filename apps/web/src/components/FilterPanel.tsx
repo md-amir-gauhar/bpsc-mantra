@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Check, Filter as FilterIcon } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { QUESTION_STATUSES, type QuestionStatus, type SmartFilter } from '@mantra/shared';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -129,7 +129,7 @@ export function FilterPanel({
                             <button
                                 type="button"
                                 onClick={() => onChange({ ...value, labelIds: [] })}
-                                className="text-[12px] font-medium text-brand underline-offset-4 hover:text-brand-strong hover:underline"
+                                className="text-sm font-medium text-brand underline-offset-4 hover:text-brand-strong hover:underline"
                             >
                                 Clear {selected.size}
                             </button>
@@ -140,7 +140,7 @@ export function FilterPanel({
                         .filter((group) => group.labels.length)
                         .map((group) => (
                             <div key={group.id}>
-                                <p className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-ink-faint">
+                                <p className="mb-2 flex items-center gap-1.5 text-sm font-medium text-ink-muted">
                                     <span className="h-2 w-2 rounded-full" style={{ backgroundColor: group.color }} />
                                     {group.name}
                                 </p>
@@ -153,15 +153,15 @@ export function FilterPanel({
                                                 type="button"
                                                 onClick={() => toggleLabel(label.id)}
                                                 className={cn(
-                                                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] transition-colors',
+                                                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm transition-colors',
                                                     active
                                                         ? 'border-brand/45 bg-brand/12 text-brand-strong'
-                                                        : 'border-line text-ink-muted hover:border-ink-faint/50 hover:bg-raised hover:text-ink',
+                                                        : 'border-line text-ink-muted hover:border-edge hover:bg-raised hover:text-ink',
                                                 )}
                                             >
                                                 {active && <Check className="h-3 w-3" />}
                                                 {label.name}
-                                                <span className="num text-[12px] text-ink-faint">{label.questionCount}</span>
+                                                <span className="num text-sm text-ink-muted">{label.questionCount}</span>
                                             </button>
                                         );
                                     })}
@@ -170,7 +170,7 @@ export function FilterPanel({
                         ))}
 
                     {selected.size > 1 && (
-                        <label className="flex items-center gap-2 text-[12px] text-ink-muted">
+                        <label className="flex items-center gap-2 text-sm text-ink-muted">
                             <input
                                 type="checkbox"
                                 className="accent-brand"
@@ -184,8 +184,7 @@ export function FilterPanel({
                     )}
                 </div>
             ) : (
-                <p className="flex items-center gap-2 rounded-xl border border-dashed border-line px-3 py-3 text-[12px] text-ink-faint">
-                    <FilterIcon className="h-3.5 w-3.5" />
+                <p className="flex items-center gap-2 rounded border border-dashed border-line px-3 py-3 text-sm text-ink-muted">
                     No subjects or topics have been added yet.
                 </p>
             )}

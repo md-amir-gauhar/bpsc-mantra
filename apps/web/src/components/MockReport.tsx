@@ -23,14 +23,14 @@ export function MarksLost({ attempt, questions }: { attempt: AttemptRecord; ques
     ];
     return (
         <Section title="How the score adds up">
-            <dl className="divide-y divide-line-soft text-sm">
+            <dl className="divide-y divide-line text-sm">
                 {rows.map(({ label, marks }) => (
                     <div key={label} className="flex justify-between gap-4 py-2.5">
                         <dt className="text-ink-muted">{label}</dt>
                         <dd className="num font-medium">{signed(marks)}</dd>
                     </div>
                 ))}
-                <div className="flex justify-between gap-4 pt-2.5 font-semibold text-navy">
+                <div className="flex justify-between gap-4 pt-2.5 font-semibold text-ink">
                     <dt>Score</dt>
                     <dd className="num">{formatMarks(attempt.score)}</dd>
                 </div>
@@ -136,7 +136,7 @@ export function TimeReport({ attempt, questions }: { attempt: AttemptRecord; que
     const slowest = [...opened].sort((a, b) => b.timeSpentMs - a.timeSpentMs).slice(0, 3);
     return (
         <Section title="Where the time went">
-            <dl className="divide-y divide-line-soft text-sm">
+            <dl className="divide-y divide-line text-sm">
                 {rows.map(({ label, value }) => (
                     <div key={label} className="flex justify-between gap-4 py-2.5 first:pt-0">
                         <dt className="text-ink-muted">{label}</dt>
@@ -146,8 +146,8 @@ export function TimeReport({ attempt, questions }: { attempt: AttemptRecord; que
             </dl>
             {opened.length > 3 && (
                 <>
-                    <h3 className="mt-4 text-[13px] font-semibold">Took you longest</h3>
-                    <ul className="mt-2 space-y-2 text-[13px]">
+                    <h3 className="mt-4 text-sm font-semibold">Took you longest</h3>
+                    <ul className="mt-2 space-y-2 text-sm">
                         {slowest.map((q) => (
                             <li key={q.id} className="flex justify-between gap-4">
                                 <span className="truncate text-ink-muted">{q.stem}</span>
@@ -186,7 +186,7 @@ const signed = (marks: number) => (marks > 0 ? `+${formatMarks(marks)}` : format
 function Section({ title, children }: { title: string; children: ReactNode }) {
     return (
         <Card className="p-5">
-            <h2 className="mb-3 text-[15px] font-semibold text-navy">{title}</h2>
+            <h2 className="mb-3 text-base font-semibold text-ink">{title}</h2>
             {children}
         </Card>
     );
@@ -195,7 +195,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Bar({ value, strong }: { value: number; strong?: boolean }) {
     return (
         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink/8">
-            <div className={cn('h-full rounded-full', strong ? 'bg-brand' : 'bg-ink-faint')} style={{ width: `${value * 100}%` }} />
+            <div className={cn('h-full rounded-full', strong ? 'bg-brand' : 'bg-ink-muted')} style={{ width: `${value * 100}%` }} />
         </div>
     );
 }

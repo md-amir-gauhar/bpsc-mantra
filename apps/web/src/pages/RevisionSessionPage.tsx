@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, CalendarCheck, Check, X } from 'lucide-react';
+import { ArrowRight, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { CONFIDENCES } from '@mantra/shared';
 import { api, ApiError } from '@/lib/api';
@@ -58,12 +58,12 @@ export function RevisionSessionPage() {
 
     return (
         <div className="flex min-h-dvh flex-col">
-            <header className="border-b border-line-soft bg-surface">
+            <header className="border-b border-line bg-surface">
                 <div className="mx-auto flex max-w-2xl items-center justify-between px-3 py-2.5">
                     <Button variant="ghost" size="sm" onClick={close}>
                         <X className="h-4 w-4" /> Close
                     </Button>
-                    <p className="num pr-3 text-[13px] text-ink-muted">
+                    <p className="num pr-3 text-sm text-ink-muted">
                         {queue.length > 0 && !finished && `${index + 1} of ${queue.length}`}
                     </p>
                 </div>
@@ -83,7 +83,6 @@ export function RevisionSessionPage() {
                     />
                 ) : !queue.length ? (
                     <EmptyState
-                        icon={<CalendarCheck className="h-5 w-5" />}
                         title="Nothing is due"
                         description="You are up to date here."
                         action={<Button onClick={close}>Back to Smart Revision</Button>}
@@ -191,11 +190,11 @@ function Question({
         <>
             <div className="flex-1 pb-8">
                 {(question.topic || question.subject) && (
-                    <p className="mb-2 text-[13px] text-ink-muted">
+                    <p className="mb-2 text-sm text-ink-muted">
                         {[...new Set([question.subject, question.topic])].filter(Boolean).join(', ')}
                     </p>
                 )}
-                <h1 className="whitespace-pre-line text-[18px] font-semibold leading-[1.55] text-navy">{question.stem}</h1>
+                <h1 className="whitespace-pre-line text-[18px] font-semibold leading-[1.55] text-ink">{question.stem}</h1>
 
                 <div className="mt-5 space-y-2.5">
                     {question.options.map((option) => {
@@ -208,16 +207,16 @@ function Question({
                                 disabled={selected !== null}
                                 onClick={() => answer(option.key)}
                                 className={cn(
-                                    'group flex w-full items-start gap-3 rounded-xl border bg-surface p-3.5 text-left transition-colors',
+                                    'group flex w-full items-start gap-3 rounded border bg-surface p-3.5 text-left transition-colors',
                                     selected === null && 'border-line hover:border-brand hover:bg-brand/5',
                                     correct && 'border-good/45 bg-good/8',
                                     wrongPick && 'border-bad/45 bg-bad/8',
-                                    selected !== null && !correct && !wrongPick && 'border-line-soft',
+                                    selected !== null && !correct && !wrongPick && 'border-line',
                                 )}
                             >
                                 <span
                                     className={cn(
-                                        'num grid h-6 w-6 shrink-0 place-items-center rounded-md text-[12px] font-bold',
+                                        'num grid h-6 w-6 shrink-0 place-items-center rounded text-sm font-semibold',
                                         correct && 'bg-good text-white',
                                         wrongPick && 'bg-bad text-white',
                                         !correct && !wrongPick && 'bg-ink/5 text-ink-muted',
@@ -226,7 +225,7 @@ function Question({
                                 >
                                     {option.key}
                                 </span>
-                                <span className="min-w-0 flex-1 text-[15px] leading-relaxed">{option.text}</span>
+                                <span className="min-w-0 flex-1 text-base leading-relaxed">{option.text}</span>
                                 {correct && <Check className="mt-0.5 h-5 w-5 shrink-0 text-good" aria-label="Right answer" />}
                                 {wrongPick && <X className="mt-0.5 h-5 w-5 shrink-0 text-bad" aria-label="Your answer" />}
                             </button>
@@ -239,14 +238,14 @@ function Question({
                 </p>
 
                 {selected && (
-                    <div className="mt-5 space-y-4 text-[15px] leading-relaxed">
+                    <div className="mt-5 space-y-4 text-base leading-relaxed">
                         {question.explanation && (
                             <p>
                                 <b>Why:</b> {question.explanation}
                             </p>
                         )}
                         <Note question={question} />
-                        <p className="border-t border-line-soft pt-4 text-[13px] text-ink-muted">
+                        <p className="border-t border-line pt-4 text-sm text-ink-muted">
                             Why you are seeing this: {question.reason}
                         </p>
                     </div>
@@ -264,10 +263,10 @@ function Question({
                                         key={confidence}
                                         type="button"
                                         onClick={() => rate(confidence)}
-                                        className="rounded-xl border border-line bg-surface px-2 py-2.5 text-center text-[15px] font-semibold transition-colors hover:border-brand hover:bg-brand/5 disabled:opacity-45"
+                                        className="rounded border border-line bg-surface px-2 py-2.5 text-center text-base font-semibold transition-colors hover:border-brand hover:bg-brand/5 disabled:opacity-45"
                                     >
                                         {RATING_LABEL[confidence]}
-                                        <span className="num mt-0.5 block text-[12px] font-normal text-ink-muted">
+                                        <span className="num mt-0.5 block text-sm font-normal text-ink-muted">
                                             {returnsIn(question.nextDays[confidence])}
                                         </span>
                                     </button>
@@ -276,7 +275,7 @@ function Question({
                         </fieldset>
                     ) : (
                         <div className="flex items-center justify-between gap-4">
-                            <p className="text-[13px] text-ink-muted">
+                            <p className="text-sm text-ink-muted">
                                 {isError ? 'This answer is not saved yet.' : 'This one comes back tomorrow.'}
                             </p>
                             <Button onClick={next} loading={isPending} className="shrink-0">
@@ -288,7 +287,7 @@ function Question({
             )}
 
             {!selected && (
-                <p className="hidden pb-8 text-center text-[12px] text-ink-faint lg:block">
+                <p className="hidden pb-8 text-center text-sm text-ink-muted lg:block">
                     Press 1 to {question.options.length} to answer, then 1 to 3 to say how sure you were.
                 </p>
             )}
@@ -346,7 +345,7 @@ function Note({ question }: { question: RevisionQuestion }) {
                 </p>
             )}
             <div className={cn('flex gap-2', note && 'mt-2')}>
-                <Button size="sm" variant="outline" onClick={() => setDraft(note ?? '')}>
+                <Button size="sm" variant="secondary" onClick={() => setDraft(note ?? '')}>
                     {note ? 'Edit note' : 'Add a note'}
                 </Button>
                 <BookmarkButton question={question} />
@@ -380,13 +379,13 @@ function Finished({
     const left = freeDone ? 0 : due;
 
     return (
-        <div className="plate rounded-2xl px-6 py-8">
-            <h1 className="text-xl font-bold tracking-tight text-navy">Revision done</h1>
+        <div className="border border-line bg-surface rounded px-6 py-8">
+            <h1 className="text-xl font-semibold text-ink">Revision done</h1>
             <p className="mt-1 text-ink-muted">
                 You got {tally.correct} of {total} right.
                 {tally.tomorrow > 0 && ` ${tally.tomorrow} ${tally.tomorrow === 1 ? 'comes' : 'come'} back tomorrow.`}
             </p>
-            <Progress value={total ? tally.correct / total : 0} tone="good" className="mt-5" />
+            <Progress value={total ? tally.correct / total : 0} className="mt-5" />
             {freeDone && (
                 <p className="mt-5 text-sm text-ink-muted">
                     That is today's free revision. {FREE_DONE}{' '}
@@ -397,7 +396,7 @@ function Finished({
             )}
             <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
                 {left > 0 && (
-                    <Button variant="accent" onClick={onContinue}>
+                    <Button onClick={onContinue}>
                         Continue, {left} more due
                     </Button>
                 )}

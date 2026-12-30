@@ -1,9 +1,9 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import {
     forwardRef,
     useEffect,
+    useRef,
     type ButtonHTMLAttributes,
     type HTMLAttributes,
     type InputHTMLAttributes,
@@ -12,27 +12,25 @@ import {
     type SelectHTMLAttributes,
     type TextareaHTMLAttributes,
 } from 'react';
+import { ApiError } from '@/lib/api';
+import { useOnline } from '@/lib/pwa';
 import { cn } from '@/lib/utils';
 
 /* ---------------------------------------------------------------- Button */
 
 const buttonVariants = {
-    primary: 'bg-brand text-white hover:bg-brand-strong',
     /** At most one per screen: the next action. */
-    accent: 'bg-accent text-navy hover:bg-accent-strong',
-    secondary: 'bg-surface text-navy border border-line hover:border-ink-faint/50 hover:bg-raised',
-    outline: 'bg-surface text-ink-muted border border-line hover:border-ink-faint/50 hover:bg-raised hover:text-ink',
-    onNavy: 'border border-white/30 text-white hover:border-white/60 hover:bg-white/10',
-    ghost: 'text-ink-muted hover:text-ink hover:bg-ink/5',
-    danger: 'bg-surface text-bad border border-bad/30 hover:border-bad/50 hover:bg-bad/10',
-    success: 'bg-good/15 text-good border border-good/30 hover:bg-good/25',
+    primary: 'bg-brand text-on-brand hover:bg-brand-strong',
+    secondary: 'bg-surface text-ink border border-edge hover:bg-raised',
+    ghost: 'text-brand hover:bg-raised',
+    danger: 'bg-surface text-bad border border-bad hover:bg-bad-soft',
 } as const;
 
 const buttonSizes = {
-    sm: 'h-9 px-3 text-[13px] gap-1.5 rounded-lg',
-    md: 'h-11 px-4 text-sm gap-2 rounded-xl',
-    lg: 'h-12 px-6 text-[15px] gap-2.5 rounded-xl',
-    icon: 'h-10 w-10 rounded-lg justify-center',
+    /** 44px for a thumb, less where there is a mouse. */
+    sm: 'min-h-11 px-3 gap-1.5 lg:min-h-9',
+    md: 'min-h-12 px-5 gap-2',
+    icon: 'h-11 w-11',
 } as const;
 
 interface ButtonLook {
@@ -43,7 +41,7 @@ interface ButtonLook {
 /** For links that should look like buttons. */
 export function buttonClass({ variant = 'primary', size = 'md' }: ButtonLook, className?: string) {
     return cn(
-        'inline-flex items-center justify-center font-semibold transition-colors duration-150',
+        'inline-flex items-center justify-center rounded text-base font-semibold',
         'disabled:pointer-events-none disabled:opacity-45',
         buttonVariants[variant],
         buttonSizes[size],
@@ -74,32 +72,62 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     );
 });
 
-/* ------------------------------------------------------------------ Card */
+/* --------------------------------------------------------------- Section */
 
-export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-    return <div className={cn('plate rounded-card', className)} {...props} />;
+/** A ruled part of a page. */
+export function Section({
+    title,
+    action,
+    className,
+    children,
+    ...props
+}: Omit<HTMLAttributes<HTMLElement>, 'title'> & { title?: ReactNode; action?: ReactNode }) {
+    return (
+        <section className={cn('border-t border-line pt-4', className)} {...props}>
+            {title && (
+                <div className="mb-2 flex items-center justify-between gap-4">
+                    <h2 className="text-[17px] font-semibold leading-snug">{title}</h2>
+                    {action}
+                </div>
+            )}
+            {children}
+        </section>
+    );
 }
 
-export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-    return <div className={cn('flex items-start justify-between gap-4 px-5 pt-5', className)} {...props} />;
+/** The look of a tappable row in a ruled list. Works on a link or a button. */
+export const rowClass =
+    'flex min-h-15 w-full items-center justify-between gap-3 border-t border-line py-2 text-left hover:bg-raised disabled:opacity-45';
+
+export function RowText({ title, note, lang }: { title: ReactNode; note?: ReactNode; lang?: string }) {
+    return (
+        <span className="min-w-0" lang={lang}>
+            <span className="block font-semibold leading-snug">{title}</span>
+            {note && <span className="block text-sm text-ink-muted">{note}</span>}
+        </span>
+    );
 }
 
-export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-    return <h3 className={cn('text-[15px] font-semibold tracking-tight text-navy', className)} {...props} />;
-}
-
-export function CardBody({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-    return <div className={cn('p-5', className)} {...props} />;
+export function PageTitle({ children, note, action }: { children: ReactNode; note?: ReactNode; action?: ReactNode }) {
+    return (
+        <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+            <div>
+                <h1 className="text-[30px] font-semibold leading-[1.15]">{children}</h1>
+                {note && <p className="mt-1.5 max-w-[60ch] text-ink-muted">{note}</p>}
+            </div>
+            {action}
+        </header>
+    );
 }
 
 /* ----------------------------------------------------------------- Badge */
 
 const badgeTones = {
-    neutral: 'bg-ink/5 text-ink-muted border-line-soft',
-    brand: 'bg-brand/12 text-brand-strong border-brand/25',
-    good: 'bg-good/12 text-good border-good/25',
-    warn: 'bg-accent/12 text-warn border-accent/25',
-    bad: 'bg-bad/12 text-bad border-bad/25',
+    neutral: 'bg-raised text-ink-muted',
+    brand: 'bg-pick text-brand',
+    good: 'bg-good-soft text-good',
+    warn: 'bg-warn-soft text-warn',
+    bad: 'bg-bad-soft text-bad',
 } as const;
 
 export function Badge({
@@ -110,7 +138,7 @@ export function Badge({
     return (
         <span
             className={cn(
-                'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] font-medium',
+                'inline-flex shrink-0 items-center gap-1 rounded px-2 py-0.5 text-sm',
                 badgeTones[tone],
                 className,
             )}
@@ -121,52 +149,25 @@ export function Badge({
 
 /* ----------------------------------------------------------------- Input */
 
+const fieldClass =
+    'w-full rounded border border-edge bg-surface px-3.5 text-base text-ink placeholder:text-ink-muted disabled:opacity-45';
+
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
     function Input({ className, ...props }, ref) {
-        return (
-            <input
-                ref={ref}
-                className={cn(
-                    'h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink',
-                    'placeholder:text-ink-faint transition-colors',
-                    'hover:border-ink-faint/50 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/20',
-                    className,
-                )}
-                {...props}
-            />
-        );
+        return <input ref={ref} className={cn(fieldClass, 'h-12', className)} {...props} />;
     },
 );
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
     function Textarea({ className, ...props }, ref) {
-        return (
-            <textarea
-                ref={ref}
-                className={cn(
-                    'w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink',
-                    'placeholder:text-ink-faint transition-colors resize-y',
-                    'hover:border-ink-faint/50 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/20',
-                    className,
-                )}
-                {...props}
-            />
-        );
+        return <textarea ref={ref} className={cn(fieldClass, 'resize-y py-2.5', className)} {...props} />;
     },
 );
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(
     function Select({ className, ...props }, ref) {
         return (
-            <select
-                ref={ref}
-                className={cn(
-                    'select-arrow h-11 w-full appearance-none rounded-xl border border-line px-3.5 pr-9 text-sm text-ink',
-                    'hover:border-ink-faint/50 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/20',
-                    className,
-                )}
-                {...props}
-            />
+            <select ref={ref} className={cn(fieldClass, 'select-arrow h-12 appearance-none pr-9', className)} {...props} />
         );
     },
 );
@@ -174,7 +175,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
 export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElement>) {
     return (
         <label
-            className={cn('mb-1.5 block text-[13px] font-medium text-ink-muted', className)}
+            className={cn('mb-1.5 block font-semibold', className)}
             {...props}
         />
     );
@@ -182,68 +183,47 @@ export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElem
 
 /* -------------------------------------------------------------- Progress */
 
-export function Progress({
-    value,
-    className,
-    tone = 'brand',
-}: {
-    value: number;
-    className?: string;
-    tone?: 'brand' | 'good' | 'warn' | 'bad';
-}) {
-    const tones = {
-        brand: 'bg-brand',
-        good: 'bg-good',
-        warn: 'bg-accent',
-        bad: 'bg-bad',
-    } as const;
-
+export function Progress({ value, className }: { value: number; className?: string }) {
     return (
-        <div className={cn('h-1.5 w-full overflow-hidden rounded-full bg-line-soft', className)}>
-            <motion.div
-                className={cn('h-full rounded-full', tones[tone])}
-                initial={{ width: 0 }}
-                animate={{ width: `${Math.min(100, Math.max(0, value * 100))}%` }}
-                transition={{ type: 'spring', stiffness: 120, damping: 20 }}
-            />
+        <div className={cn('h-1 w-full overflow-hidden bg-line', className)}>
+            <div className="h-full bg-brand" style={{ width: `${Math.min(100, Math.max(0, value * 100))}%` }} />
         </div>
     );
 }
 
-/* ------------------------------------------------------------- Segmented */
+/* ------------------------------------------------------------------ Tabs */
 
-export function Segmented<T extends string>({
+export const tabClass = (active: boolean) =>
+    cn(
+        '-mb-px flex min-h-11 shrink-0 items-center border-b-[3px] font-semibold',
+        active ? 'border-brand text-ink' : 'border-transparent text-ink-muted hover:text-ink',
+    );
+
+/** Switches what one part of a page shows. */
+export function Tabs<T extends string>({
     value,
     onChange,
     options,
+    label,
     className,
 }: {
     value: T;
     onChange: (value: T) => void;
     options: { value: T; label: ReactNode }[];
+    label: string;
     className?: string;
 }) {
     return (
-        <div className={cn('inline-flex rounded-xl border border-line-soft bg-elevated p-1', className)}>
+        <div role="group" aria-label={label} className={cn('flex gap-5 overflow-x-auto border-b border-line', className)}>
             {options.map((option) => (
                 <button
                     key={option.value}
                     type="button"
                     aria-pressed={value === option.value}
                     onClick={() => onChange(option.value)}
-                    className={cn(
-                        'relative rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors',
-                        value === option.value ? 'text-white' : 'text-ink-muted hover:bg-raised hover:text-ink',
-                    )}
+                    className={tabClass(value === option.value)}
                 >
-                    {value === option.value && (
-                        <motion.span
-                            layoutId={`segmented-${options.map((o) => o.value).join('-')}`}
-                            className="absolute inset-0 rounded-lg bg-brand"
-                            transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-                        />
-                    )}
-                    <span className="relative z-10">{option.label}</span>
+                    {option.label}
                 </button>
             ))}
         </div>
@@ -253,34 +233,39 @@ export function Segmented<T extends string>({
 /* -------------------------------------------------------------- Skeleton */
 
 export function Skeleton({ className }: { className?: string }) {
-    return <div className={cn('skeleton rounded-lg', className)} />;
+    return <div role="status" aria-label="Loading" className={cn('rounded bg-raised', className)} />;
 }
 
-/* ------------------------------------------------------------ EmptyState */
+/* ------------------------------------------------- Nothing here, or failed */
 
-export function EmptyState({
-    icon,
-    title,
-    description,
-    action,
-}: {
-    icon?: ReactNode;
-    title: string;
-    description?: string;
-    action?: ReactNode;
-}) {
+export function EmptyState({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
     return (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-card border border-dashed border-line px-6 py-14 text-center">
-            {icon && (
-                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-brand/10 text-brand">
-                    {icon}
-                </div>
-            )}
-            <div>
-                <p className="font-semibold">{title}</p>
-                {description && <p className="mt-1 max-w-sm text-sm text-ink-muted">{description}</p>}
-            </div>
-            {action}
+        <div className="border-y border-line py-8">
+            <p className="text-[17px] font-semibold">{title}</p>
+            {description && <p className="mt-1 max-w-[60ch] text-ink-muted">{description}</p>}
+            {action && <div className="mt-5">{action}</div>}
+        </div>
+    );
+}
+
+/** `title` says what is missing, such as "Could not load your plan". */
+export function LoadError({ title, error, onRetry }: { title: string; error?: unknown; onRetry: () => void }) {
+    const online = useOnline();
+    // A refusal explains itself. Anything else is the network or the server, and its text means nothing to a learner.
+    const refused = error instanceof ApiError && error.status >= 400 && error.status < 500;
+    return (
+        <div role="alert" className="border-y border-line py-8">
+            <p className="text-[17px] font-semibold">{online ? title : 'You are offline'}</p>
+            <p className="mt-1 max-w-[60ch] text-ink-muted">
+                {refused
+                    ? error.message
+                    : online
+                      ? 'Check your internet, then try again.'
+                      : 'This page needs the internet. Connect, then try again.'}
+            </p>
+            <Button variant="secondary" className="mt-5" onClick={onRetry}>
+                Try again
+            </Button>
         </div>
     );
 }
@@ -302,59 +287,62 @@ export function Modal({
     children: ReactNode;
     size?: 'md' | 'lg' | 'xl';
 }) {
+    const panel = useRef<HTMLDivElement>(null);
+
+    // The page behind cannot be reached or scrolled, and gets the focus back afterwards.
+    useEffect(() => {
+        if (!open) return;
+        const root = document.getElementById('root')!;
+        const before = document.activeElement as HTMLElement | null;
+        root.inert = true;
+        document.body.style.overflow = 'hidden';
+        if (!panel.current?.contains(document.activeElement)) panel.current?.focus();
+        return () => {
+            root.inert = false;
+            document.body.style.overflow = '';
+            before?.focus();
+        };
+    }, [open]);
+
     useEffect(() => {
         if (!open) return;
         const onKey = (event: KeyboardEvent) => {
             if (event.key === 'Escape') onClose();
         };
         document.addEventListener('keydown', onKey);
-        document.body.style.overflow = 'hidden';
-        return () => {
-            document.removeEventListener('keydown', onKey);
-            document.body.style.overflow = '';
-        };
+        return () => document.removeEventListener('keydown', onKey);
     }, [open, onClose]);
 
-    const widths = { md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' } as const;
+    if (!open) return null;
+
+    const widths = { md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-4xl' } as const;
 
     return createPortal(
-        <AnimatePresence>
-            {open && (
-                <div className="fixed inset-0 z-50 grid place-items-center p-4">
-                    <motion.div
-                        className="absolute inset-0 bg-navy/45"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        onClick={onClose}
-                    />
-                    <motion.div
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label={title}
-                        className={cn(
-                            'plate relative max-h-[88vh] w-full overflow-y-auto rounded-2xl',
-                            widths[size],
-                        )}
-                        initial={{ opacity: 0, scale: 0.96, y: 12 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.97, y: 8 }}
-                        transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-                    >
-                        <div className="flex items-start justify-between gap-4 border-b border-line-soft px-6 py-5">
-                            <div>
-                                <h2 className="text-lg font-semibold tracking-tight text-navy">{title}</h2>
-                                {description && <p className="mt-1 text-sm text-ink-muted">{description}</p>}
-                            </div>
-                            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
-                                <X className="h-4 w-4" />
-                            </Button>
-                        </div>
-                        <div className="px-6 py-5">{children}</div>
-                    </motion.div>
+        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+            <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+            <div
+                ref={panel}
+                role="dialog"
+                aria-modal="true"
+                aria-label={title}
+                tabIndex={-1}
+                className={cn(
+                    'relative flex max-h-[90dvh] w-full flex-col rounded-t border-edge bg-surface outline-none sm:rounded sm:border',
+                    widths[size],
+                )}
+            >
+                <div className="flex items-start justify-between gap-4 border-b border-line py-2 pl-4 pr-1 sm:pl-6 sm:pr-3">
+                    <div className="py-2">
+                        <h2 className="text-[19px] font-semibold leading-snug">{title}</h2>
+                        {description && <p className="mt-0.5 text-ink-muted">{description}</p>}
+                    </div>
+                    <Button variant="ghost" size="icon" className="shrink-0 text-ink" onClick={onClose} aria-label="Close">
+                        <X className="h-5 w-5" />
+                    </Button>
                 </div>
-            )}
-        </AnimatePresence>,
+                <div className="overflow-y-auto px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-6">{children}</div>
+            </div>
+        </div>,
         document.body,
     );
 }
@@ -376,24 +364,40 @@ export function Switch({
             role="switch"
             aria-checked={checked}
             onClick={() => onChange(!checked)}
-            className="group flex items-center gap-2.5 text-sm text-ink-muted transition-colors hover:text-ink"
+            className="flex min-h-11 w-full items-center justify-between gap-4 text-left"
         >
+            {label}
             <span
                 className={cn(
-                    'relative h-5 w-9 rounded-full transition-colors',
-                    checked ? 'bg-brand' : 'bg-line',
+                    'relative h-7 w-12 shrink-0 rounded-full border',
+                    checked ? 'border-brand bg-brand' : 'border-edge bg-raised',
                 )}
             >
-                <motion.span
-                    layout
-                    transition={{ type: 'spring', stiffness: 500, damping: 32 }}
+                <span
                     className={cn(
-                        'absolute top-0.5 h-4 w-4 rounded-full bg-white shadow',
-                        checked ? 'left-[1.125rem]' : 'left-0.5',
+                        'absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full',
+                        checked ? 'right-[3px] bg-on-brand' : 'left-[3px] bg-edge',
                     )}
                 />
             </span>
-            {label}
         </button>
     );
+}
+
+/* ----------------------------------------- Old names, until every page moves over */
+
+export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+    return <div className={cn('rounded border border-line bg-surface', className)} {...props} />;
+}
+
+export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+    return <div className={cn('flex items-start justify-between gap-4 px-5 pt-5', className)} {...props} />;
+}
+
+export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
+    return <h3 className={cn('text-[17px] font-semibold', className)} {...props} />;
+}
+
+export function CardBody({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+    return <div className={cn('p-5', className)} {...props} />;
 }

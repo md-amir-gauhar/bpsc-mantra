@@ -28,12 +28,12 @@ export function PlanCards({ price }: { price?: string }) {
         <div className="grid gap-5 md:grid-cols-2">
             {(['free', 'pro'] as const).map((plan) => (
                 <Card key={plan} className="p-5 sm:p-6">
-                    <h2 className="text-lg font-semibold text-navy">{plan === 'free' ? 'Free' : 'Pro'}</h2>
+                    <h2 className="text-lg font-semibold text-ink">{plan === 'free' ? 'Free' : 'Pro'}</h2>
                     {plan === 'pro' && price && <p className="mt-1 text-ink-muted">{price}</p>}
-                    <dl className="mt-4 divide-y divide-line-soft">
+                    <dl className="mt-4 divide-y divide-line">
                         {ROWS.map((row) => (
                             <div key={row.name} className="py-3 last:pb-0">
-                                <dt className="text-[13px] text-ink-muted">{row.name}</dt>
+                                <dt className="text-sm text-ink-muted">{row.name}</dt>
                                 <dd className={row[plan] ? 'mt-0.5 text-sm font-medium' : 'mt-0.5 text-sm text-ink-muted'}>
                                     {row[plan] ?? 'Not included'}
                                 </dd>

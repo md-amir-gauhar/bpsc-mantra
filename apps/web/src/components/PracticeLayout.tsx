@@ -10,7 +10,7 @@ const TABS = [
 export function PracticeLayout() {
     return (
         <div className="space-y-6">
-            <nav aria-label="Practice" className="flex gap-5 border-b sm:gap-6 border-line-soft">
+            <nav aria-label="Practice" className="flex gap-5 border-b sm:gap-6 border-line">
                 {TABS.map(({ to, label }) => (
                     <NavLink
                         key={to}

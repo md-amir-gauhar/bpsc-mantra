@@ -26,7 +26,7 @@ export function AdminArea() {
 
     return (
         <div className="space-y-6">
-            <nav aria-label="Admin" className="-mx-5 flex gap-5 overflow-x-auto border-b border-line-soft px-5 sm:mx-0 sm:gap-6 sm:px-0">
+            <nav aria-label="Admin" className="-mx-5 flex gap-5 overflow-x-auto border-b border-line px-5 sm:mx-0 sm:gap-6 sm:px-0">
                 {TABS.map(({ to, label }) => (
                     <NavLink
                         key={to}

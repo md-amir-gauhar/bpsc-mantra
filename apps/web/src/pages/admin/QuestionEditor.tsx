@@ -85,7 +85,7 @@ export function QuestionEditor({
         <Modal
             open
             onClose={close}
-            size="lg"
+           
             title={question ? 'Edit question' : 'Add a question'}
             description={question?.learners ? 'Changes apply from now on. Past scores stay as they are.' : undefined}
         >
@@ -103,11 +103,11 @@ export function QuestionEditor({
                 </div>
 
                 <fieldset>
-                    <legend className="mb-1.5 text-[13px] font-medium text-ink-muted">Options. Select the correct one.</legend>
+                    <legend className="mb-1.5 text-sm font-medium text-ink-muted">Options. Select the correct one.</legend>
                     <div className="space-y-2">
                         {options.map((text, index) => (
                             <div key={index} className="flex items-center gap-3">
-                                <label className="flex h-11 items-center gap-2 text-sm font-semibold text-navy">
+                                <label className="flex h-11 items-center gap-2 text-sm font-semibold text-ink">
                                     <input
                                         type="radio"
                                         name="correct"
@@ -139,7 +139,7 @@ export function QuestionEditor({
                 </div>
 
                 <fieldset>
-                    <legend className="mb-1.5 text-[13px] font-medium text-ink-muted">Labels</legend>
+                    <legend className="mb-1.5 text-sm font-medium text-ink-muted">Labels</legend>
                     <div className="space-y-2">
                         {labels.map((label, index) => {
                             const update = (change: Partial<typeof label>) =>
@@ -221,7 +221,7 @@ export function QuestionEditor({
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line-soft pt-4">
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
                     {problem && (
                         <p role="alert" className="mr-auto text-sm text-bad">
                             {problem}

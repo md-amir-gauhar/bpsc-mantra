@@ -57,11 +57,11 @@ export function TestsPage() {
         <div className="space-y-6">
             <header className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                    <h1 className="text-[26px] font-bold tracking-tight text-navy">Mock Tests</h1>
+                    <h1 className="text-[26px] font-semibold text-ink">Mock Tests</h1>
                     <p className="mt-1 text-ink-muted">Timed papers, marked the way BPSC marks them.</p>
                 </div>
                 <div className="flex gap-2">
-                    {isAdmin && <Button variant="outline" onClick={() => navigate('/import')}>
+                    {isAdmin && <Button variant="secondary" onClick={() => navigate('/import')}>
                         <Upload className="h-4 w-4" /> Import
                     </Button>}
                     {!limits && <Button variant="secondary" onClick={() => setBuilderOpen(true)}>
@@ -76,7 +76,7 @@ export function TestsPage() {
             <Results />
 
             {(isLoading || Boolean(data?.tests.length)) && (
-                <h2 className="text-[15px] font-semibold text-navy">Saved papers and custom tests</h2>
+                <h2 className="text-base font-semibold text-ink">Saved papers and custom tests</h2>
             )}
             {isLoading ? (
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -107,7 +107,7 @@ export function TestsPage() {
                                             remove.mutate(test.id);
                                         }
                                     }}
-                                    className="-mr-1.5 -mt-1.5 grid h-9 w-9 place-items-center rounded-lg text-ink-faint transition-colors hover:bg-bad/10 hover:text-bad"
+                                    className="-mr-1.5 -mt-1.5 grid h-9 w-9 place-items-center rounded text-ink-muted transition-colors hover:bg-bad/10 hover:text-bad"
                                     aria-label="Delete test"
                                 >
                                     <Trash2 className="h-3.5 w-3.5" />
@@ -115,13 +115,13 @@ export function TestsPage() {
                             </div>
 
                             <Link to={`/tests/${test.id}`} className="mt-3 flex-1">
-                                <p className="line-clamp-2 text-[15px] font-semibold leading-snug">{test.title}</p>
+                                <p className="line-clamp-2 text-base font-semibold leading-snug">{test.title}</p>
                                 {test.description && (
-                                    <p className="mt-1 line-clamp-2 text-[12px] text-ink-faint">{test.description}</p>
+                                    <p className="mt-1 line-clamp-2 text-sm text-ink-muted">{test.description}</p>
                                 )}
                             </Link>
 
-                            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-ink-faint">
+                            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-muted">
                                 <span className="num">{test.questionCount} questions</span>
                                 {test.config.durationMinutes && (
                                     <span className="num flex items-center gap-1">
@@ -140,8 +140,8 @@ export function TestsPage() {
                                 )}
                             </div>
 
-                            <div className="mt-3 flex items-center justify-between border-t border-line-soft pt-3">
-                                <span className="text-[12px] text-ink-faint">
+                            <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
+                                <span className="text-sm text-ink-muted">
                                     {test.lastAttemptedAt ? relativeDay(test.lastAttemptedAt) : 'Never attempted'}
                                 </span>
                                 <Button size="sm" variant="secondary" onClick={() => navigate(`/tests/${test.id}`)}>
@@ -183,7 +183,7 @@ function Mocks() {
     return (
         <>
             <Card className="p-5 sm:p-6">
-                <h2 className="text-lg font-semibold text-navy">Full-length mock</h2>
+                <h2 className="text-lg font-semibold text-ink">Full-length mock</h2>
                 <p className="mt-1 text-ink-muted">
                     {CCE_PATTERN.questions} questions in {CCE_PATTERN.durationMinutes / 60} hours, as in the BPSC CCE
                     prelims.
@@ -191,13 +191,12 @@ function Mocks() {
                 {total >= CCE_PATTERN.questions ? (
                     <>
                         {subjects.length > 0 && subjects.length < 3 && (
-                            <p className="mt-2 text-[13px] text-ink-muted">
+                            <p className="mt-2 text-sm text-ink-muted">
                                 Your question bank covers {subjects.map((subject) => subject.name).join(' and ')} so far. The
                                 real paper covers more subjects.
                             </p>
                         )}
                         <Button
-                            variant="accent"
                             className="mt-4"
                             onClick={() => setMock(paper('Full-length mock', [], CCE_PATTERN.questions))}
                         >
@@ -205,7 +204,7 @@ function Mocks() {
                         </Button>
                     </>
                 ) : (
-                    <p className="mt-2 text-[13px] text-ink-muted">
+                    <p className="mt-2 text-sm text-ink-muted">
                         This opens once the question bank has {CCE_PATTERN.questions} questions. It has {total} now.
                     </p>
                 )}
@@ -254,8 +253,8 @@ function Results() {
 
     return (
         <section>
-            <h2 className="mb-3 text-[15px] font-semibold text-navy">Your results</h2>
-            <Card className="divide-y divide-line-soft">
+            <h2 className="mb-3 text-base font-semibold text-ink">Your results</h2>
+            <Card className="divide-y divide-line">
                 {submitted.slice(0, 5).map((attempt) => (
                     <Link
                         key={attempt.id}
@@ -266,14 +265,14 @@ function Results() {
                             <span className="block truncate text-sm font-semibold group-hover:text-brand">
                                 {attempt.testTitle}
                             </span>
-                            <span className="block text-[13px] text-ink-muted">
+                            <span className="block text-sm text-ink-muted">
                                 {relativeDay(attempt.submittedAt)},{' '}
                                 {attempt.correctCount + attempt.wrongCount
                                     ? `${pct(attempt.accuracy)} accuracy`
                                     : 'nothing answered'}
                             </span>
                         </span>
-                        <span className="num shrink-0 text-sm font-semibold text-navy">
+                        <span className="num shrink-0 text-sm font-semibold text-ink">
                             {formatMarks(attempt.score)} / {formatMarks(attempt.maxScore)}
                         </span>
                     </Link>
@@ -287,8 +286,8 @@ function PaperList({ title, papers, onPick }: { title: string; papers: Mock[]; o
     if (!papers.length) return null;
     return (
         <section>
-            <h2 className="mb-3 text-[15px] font-semibold text-navy">{title}</h2>
-            <Card className="divide-y divide-line-soft">
+            <h2 className="mb-3 text-base font-semibold text-ink">{title}</h2>
+            <Card className="divide-y divide-line">
                 {papers.map((mock) => (
                     <DrillRow
                         key={mock.labelIds[0]}
@@ -347,7 +346,7 @@ function SmartTestBuilder({ open, onClose }: { open: boolean; onClose: () => voi
             onClose={onClose}
             title="Build a custom test"
             description="Choose what to include. Every attempt draws a fresh set."
-            size="lg"
+           
         >
             <div className="space-y-5">
                 <div>
@@ -362,17 +361,17 @@ function SmartTestBuilder({ open, onClose }: { open: boolean; onClose: () => voi
 
                 <FilterPanel value={filter} onChange={setFilter} />
 
-                <div className="flex flex-wrap gap-5 border-t border-line-soft pt-4">
+                <div className="flex flex-wrap gap-5 border-t border-line pt-4">
                     <Switch checked={timed} onChange={setTimed} label="Timed at exam pace" />
                     <Switch checked={negative} onChange={setNegative} label="Exam marking (−1/3 for a wrong answer or a blank)" />
                 </div>
 
-                <div className="flex items-center justify-between rounded-xl border border-line-soft bg-elevated/60 px-4 py-3">
-                    <span className="flex items-center gap-2 text-[13px] text-ink-muted">
+                <div className="flex items-center justify-between rounded border border-line bg-raised px-4 py-3">
+                    <span className="flex items-center gap-2 text-sm text-ink-muted">
                         <Filter className="h-3.5 w-3.5" />
                         {preview.isFetching ? 'Counting…' : `${available} questions match`}
                     </span>
-                    <span className="num text-[13px] font-semibold">{willUse} will be used</span>
+                    <span className="num text-sm font-semibold">{willUse} will be used</span>
                 </div>
 
                 <div className="flex justify-end gap-2">

@@ -29,7 +29,7 @@ export function MockRules({
             title={mock.title}
             description={`${plural(mock.questions, 'question')} in ${plural(mock.minutes, 'minute')}`}
         >
-            <dl className="divide-y divide-line-soft text-sm">
+            <dl className="divide-y divide-line text-sm">
                 <Rule term="Right answer" value={`+${formatMarks(CCE_PATTERN.marksPerCorrect)}`} />
                 <Rule term="Wrong answer" value={`−${formatMarks(CCE_PATTERN.negativeMarks)}`} />
                 <Rule term="Left blank" value={`−${formatMarks(CCE_PATTERN.blankMarks)}`} />
@@ -39,7 +39,7 @@ export function MockRules({
                 To skip a question without losing marks, choose E. The clock keeps running if you leave, and the paper
                 is submitted when time is up.
             </p>
-            <p className="mt-3 text-[13px] leading-relaxed text-ink-muted">
+            <p className="mt-3 text-sm leading-relaxed text-ink-muted">
                 This is the BPSC CCE prelims pattern, with the option E rule BPSC announced in May 2026. Check the
                 notification for your own exam.
             </p>
@@ -47,7 +47,7 @@ export function MockRules({
                 <Button variant="ghost" onClick={onClose}>
                     Not now
                 </Button>
-                <Button variant="accent" loading={starting} onClick={() => onStart(mock)}>
+                <Button loading={starting} onClick={() => onStart(mock)}>
                     Start the clock
                 </Button>
             </div>

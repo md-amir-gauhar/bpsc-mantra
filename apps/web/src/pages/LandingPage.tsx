@@ -122,7 +122,7 @@ export function LandingPage() {
 
     return (
         <>
-            <header className="border-b border-line-soft bg-surface">
+            <header className="border-b border-line bg-surface">
                 <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-5 py-3 lg:px-8">
                     <Logo />
                     <nav aria-label="Page" className="ml-auto hidden gap-6 text-sm font-medium text-ink-muted md:flex">
@@ -139,7 +139,7 @@ export function LandingPage() {
             <main>
                 <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-12 lg:grid-cols-[1.1fr_1fr] lg:px-8 lg:py-20">
                     <div>
-                        <h1 className="text-[min(32px,6.8vw)] font-bold leading-[1.15] tracking-tight text-navy sm:text-[40px]">
+                        <h1 className="text-[min(32px,6.8vw)] font-semibold leading-[1.15] text-ink sm:text-[40px]">
                             {/* Each promise on its own line, sized to fit one on a phone. */}
                             <span className="block">Prepare for BPSC. </span>
                             <span className="block">Remember What You Study. </span>
@@ -151,14 +151,14 @@ export function LandingPage() {
                             examinations.
                         </p>
                         <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-                            <Link to="/login" className={buttonClass({ variant: 'accent', size: 'lg' })}>
+                            <Link to="/login" className={buttonClass({})}>
                                 Start Your Preparation
                             </Link>
-                            <a href="#how-it-works" className={buttonClass({ variant: 'secondary', size: 'lg' })}>
+                            <a href="#how-it-works" className={buttonClass({ variant: 'secondary' })}>
                                 Explore How It Works
                             </a>
                         </div>
-                        <p className="mt-6 text-[13px] text-ink-muted">
+                        <p className="mt-6 text-sm text-ink-muted">
                             For BPSC CCE, BPSC TRE, BSSC and Bihar Police aspirants.
                         </p>
                     </div>
@@ -175,15 +175,15 @@ export function LandingPage() {
                     </div>
                 </section>
 
-                <section className="border-y border-line-soft bg-surface">
+                <section className="border-y border-line bg-surface">
                     <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 lg:grid-cols-[1fr_1.6fr] lg:px-8 lg:py-20">
                         <Heading title="Where months of study slip away">
                             Most aspirants work hard. These are the gaps that hard work alone does not close.
                         </Heading>
-                        <dl className="divide-y divide-line-soft">
+                        <dl className="divide-y divide-line">
                             {PROBLEMS.map(({ title, body }) => (
                                 <div key={title} className="grid gap-1 py-4 first:pt-0 last:pb-0 sm:grid-cols-[15rem_1fr] sm:gap-6">
-                                    <dt className="font-semibold text-navy">{title}</dt>
+                                    <dt className="font-semibold text-ink">{title}</dt>
                                     <dd className="text-ink-muted">{body}</dd>
                                 </div>
                             ))}
@@ -196,16 +196,16 @@ export function LandingPage() {
                     <dl className="mt-10 grid gap-8 md:grid-cols-3">
                         {PILLARS.map(({ title, body }) => (
                             <div key={title} className="border-t-2 border-brand pt-5">
-                                <dt className="text-xl font-semibold text-navy">{title}</dt>
+                                <dt className="text-xl font-semibold text-ink">{title}</dt>
                                 <dd className="mt-2 leading-relaxed text-ink-muted">{body}</dd>
                             </div>
                         ))}
                     </dl>
                 </Section>
 
-                <section id="how-it-works" className="scroll-mt-4 bg-navy text-white">
+                <section id="how-it-works" className="scroll-mt-4 bg-raised">
                     <div className="mx-auto max-w-6xl px-5 py-16 lg:px-8 lg:py-20">
-                        <h2 className="text-balance text-[26px] font-bold tracking-tight sm:text-[32px]">
+                        <h2 className="text-balance text-[26px] font-semibold sm:text-[32px]">
                             How Smart Revision works
                         </h2>
                         <p className="mt-3 max-w-[60ch] text-[17px] text-white/80">
@@ -234,14 +234,14 @@ export function LandingPage() {
                     <ul className="mt-10 grid gap-x-6 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
                         {FEATURES.map(({ title, body, image, alt }) => (
                             <li key={title} className="flex flex-col">
-                                <h3 className="font-semibold text-navy">{title}</h3>
+                                <h3 className="font-semibold text-ink">{title}</h3>
                                 <p className="mb-4 mt-1 text-ink-muted">{body}</p>
-                                <div className="mt-auto h-64 overflow-hidden rounded-card border border-line bg-canvas px-5 pt-5">
+                                <div className="mt-auto h-64 overflow-hidden rounded border border-line bg-canvas px-5 pt-5">
                                     <img
                                         src={`/landing/${image}.webp`}
                                         alt={alt}
                                         loading="lazy"
-                                        className="mx-auto h-auto w-full max-w-[350px] rounded-xl"
+                                        className="mx-auto h-auto w-full max-w-[350px] rounded"
                                     />
                                 </div>
                             </li>
@@ -250,7 +250,7 @@ export function LandingPage() {
                     <SampleNote />
                 </Section>
 
-                <section className="border-y border-line-soft bg-surface">
+                <section className="border-y border-line bg-surface">
                     <div className="mx-auto max-w-6xl px-5 py-16 lg:px-8 lg:py-20">
                         <Heading title="From first question to steady routine" />
                         <ol className="mt-10 grid gap-7 lg:grid-cols-5 lg:gap-6">
@@ -258,7 +258,7 @@ export function LandingPage() {
                                 <li key={title} className="flex gap-4 lg:block">
                                     <Step number={i + 1} />
                                     <div className="lg:mt-4">
-                                        <h3 className="font-semibold text-navy">{title}</h3>
+                                        <h3 className="font-semibold text-ink">{title}</h3>
                                         <p className="mt-1 text-ink-muted">{body}</p>
                                     </div>
                                 </li>
@@ -275,7 +275,7 @@ export function LandingPage() {
                     <SampleNote />
                 </Section>
 
-                <section id="plans" className="scroll-mt-4 border-y border-line-soft bg-surface">
+                <section id="plans" className="scroll-mt-4 border-y border-line bg-surface">
                     <div className="mx-auto max-w-6xl px-5 py-16 lg:px-8 lg:py-20">
                         <Heading title="Free and Pro">
                             {earlyAccess
@@ -293,9 +293,9 @@ export function LandingPage() {
                     <div className="mt-6 divide-y divide-line border-y border-line">
                         {questions(earlyAccess).map(({ q, a }) => (
                             <details key={q} className="group">
-                                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold text-navy hover:text-brand [&::-webkit-details-marker]:hidden">
+                                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold text-ink hover:text-brand [&::-webkit-details-marker]:hidden">
                                     {q}
-                                    <ChevronDown className="h-5 w-5 shrink-0 text-ink-faint group-open:rotate-180" aria-hidden="true" />
+                                    <ChevronDown className="h-5 w-5 shrink-0 text-ink-muted group-open:rotate-180" aria-hidden="true" />
                                 </summary>
                                 <p className="pb-5 leading-relaxed text-ink-muted">{a}</p>
                             </details>
@@ -303,19 +303,19 @@ export function LandingPage() {
                     </div>
                 </section>
 
-                <section className="bg-navy text-white">
+                <section className="bg-raised">
                     <div className="mx-auto max-w-3xl px-5 py-16 text-center lg:py-20">
-                        <h2 className="text-balance text-[28px] font-bold leading-tight tracking-tight sm:text-[36px]">
+                        <h2 className="text-balance text-[28px] font-semibold leading-tight sm:text-[36px]">
                             Your Next Attempt Deserves a Better Preparation Strategy.
                         </h2>
-                        <Link to="/login" className={buttonClass({ variant: 'accent', size: 'lg' }, 'mt-8')}>
+                        <Link to="/login" className={buttonClass({}, 'mt-8')}>
                             Start Preparing Smarter
                         </Link>
                     </div>
                 </section>
             </main>
 
-            <footer className="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-8 text-[13px] text-ink-muted sm:flex-row sm:items-center sm:justify-between lg:px-8">
+            <footer className="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-8 text-sm text-ink-muted sm:flex-row sm:items-center sm:justify-between lg:px-8">
                 <Logo className="text-sm" />
                 <p>An independent preparation app, not connected with the Bihar Public Service Commission.</p>
             </footer>
@@ -330,7 +330,7 @@ function Section({ children }: { children: ReactNode }) {
 function Heading({ title, children }: { title: string; children?: ReactNode }) {
     return (
         <div>
-            <h2 className="text-balance text-[26px] font-bold leading-tight tracking-tight text-navy sm:text-[32px]">{title}</h2>
+            <h2 className="text-balance text-[26px] font-semibold leading-tight text-ink sm:text-[32px]">{title}</h2>
             {children && <p className="mt-3 max-w-[60ch] text-[17px] text-ink-muted">{children}</p>}
         </div>
     );
@@ -363,5 +363,5 @@ function Phone({ image, alt, className }: { image: string; alt: string; classNam
 }
 
 function SampleNote({ className }: { className?: string }) {
-    return <p className={cn('mt-5 text-[13px] text-ink-muted', className)}>Real screens from the app, with a sample learner.</p>;
+    return <p className={cn('mt-5 text-sm text-ink-muted', className)}>Real screens from the app, with a sample learner.</p>;
 }

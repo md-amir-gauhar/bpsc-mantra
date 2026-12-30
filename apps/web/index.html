@@ -14,11 +14,17 @@
     <meta name="description"
         content="Daily MCQ practice and spaced revision for BPSC and other Bihar government exams." />
     <title>BPSC Mantra</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
-        rel="stylesheet" />
+    <link rel="preload" href="/fonts/hind-latin-400.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+        // Before the first paint, so a dark screen never flashes white. Kept in step with src/lib/theme.ts.
+        (function () {
+            var choice = null;
+            try { choice = localStorage.getItem('mantra.theme'); } catch (e) {}
+            var dark = choice ? choice === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+            document.querySelector('meta[name="theme-color"]').content = dark ? '#101317' : '#ffffff';
+        })();
+    </script>
 </head>
 
 <body>

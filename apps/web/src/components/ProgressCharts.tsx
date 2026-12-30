@@ -114,7 +114,7 @@ function Frame({ children }: { children: ReactElement }) {
 
 function Readout({ value, children }: { value: string; children: ReactNode }) {
     return (
-        <div className="plate rounded-lg px-3 py-2 text-[12px]">
+        <div className="border border-line bg-surface rounded px-3 py-2 text-sm">
             <p className="num font-semibold">{value}</p>
             <p className="text-ink-muted">{children}</p>
         </div>

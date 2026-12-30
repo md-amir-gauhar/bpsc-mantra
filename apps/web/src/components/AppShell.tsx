@@ -56,7 +56,7 @@ export function AppShell() {
 
     return (
         <div className="flex min-h-dvh">
-            <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line-soft bg-surface px-3 py-6 lg:flex">
+            <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface px-3 py-6 lg:flex">
                 <Logo className="px-3 pb-6" />
                 <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
                     {[...MAIN, ...more].map(({ to, label, icon: Icon }) => (
@@ -66,7 +66,7 @@ export function AppShell() {
                             end={to === '/'}
                             className={({ isActive }) =>
                                 cn(
-                                    'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors',
+                                    'flex items-center gap-3 rounded px-3 py-2.5 text-sm transition-colors',
                                     isActive
                                         ? 'bg-brand/10 font-semibold text-brand'
                                         : 'font-medium text-ink-muted hover:bg-raised hover:text-ink',
@@ -86,13 +86,13 @@ export function AppShell() {
 
             <div className="flex min-w-0 flex-1 flex-col">
                 {devMode && (
-                    <div className="border-b border-accent/40 bg-accent/10 px-6 py-2 text-center text-[12px] text-warn">
+                    <div className="border-b border-warn/40 bg-warn/10 px-6 py-2 text-center text-sm text-warn">
                         Dev sign-in is active. Add your <span className="font-mono">VITE_FIREBASE_*</span> keys to enable
                         Google login.
                     </div>
                 )}
 
-                <header className="border-b border-line-soft bg-surface px-5 py-3 lg:hidden">
+                <header className="border-b border-line bg-surface px-5 py-3 lg:hidden">
                     <Logo />
                 </header>
 
@@ -109,8 +109,8 @@ export function AppShell() {
 
 export function Logo({ className }: { className?: string }) {
     return (
-        <div className={cn('flex items-center gap-2.5 font-bold text-navy', className)}>
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-navy text-[15px] text-white" aria-hidden="true">
+        <div className={cn('flex items-center gap-2.5 font-semibold text-ink', className)}>
+            <span className="grid h-8 w-8 place-items-center rounded bg-brand text-base text-on-brand" aria-hidden="true">
                 म
             </span>
             BPSC Mantra
@@ -121,7 +121,7 @@ export function Logo({ className }: { className?: string }) {
 function DueCount({ count, className }: { count: number; className?: string }) {
     if (count === 0) return null;
     return (
-        <span className={cn('num rounded-md bg-accent/20 px-1.5 py-0.5 text-[12px] font-semibold leading-4 text-warn', className)}>
+        <span className={cn('num rounded bg-warn/20 px-1.5 py-0.5 text-sm font-semibold leading-4 text-warn', className)}>
             {count > 99 ? '99+' : count}
             <span className="sr-only"> due</span>
         </span>
@@ -144,20 +144,20 @@ function TabBar({ dueNow, more }: { dueNow: number; more: NavItem[] }) {
 
     const tab = (active: boolean) =>
         cn(
-            'relative flex min-h-14 w-full flex-col items-center justify-center gap-1 text-[12px]',
+            'relative flex min-h-14 w-full flex-col items-center justify-center gap-1 text-sm',
             active ? 'font-semibold text-brand' : 'font-medium text-ink-muted',
         );
 
     return (
         <div className="lg:hidden">
-            {open && <div className="fixed inset-0 z-30 bg-navy/30" onClick={() => setOpen(false)} />}
+            {open && <div className="fixed inset-0 z-30 bg-black/50" onClick={() => setOpen(false)} />}
 
             <nav
                 aria-label="Main"
-                className="fixed inset-x-0 bottom-0 z-40 border-t border-line-soft bg-surface pb-[env(safe-area-inset-bottom)]"
+                className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]"
             >
                 {open && (
-                    <div id="more-menu" className="border-b border-line-soft p-2">
+                    <div id="more-menu" className="border-b border-line p-2">
                         {more.map(({ to, label, icon: Icon }) => (
                             <NavLink
                                 key={to}
@@ -165,7 +165,7 @@ function TabBar({ dueNow, more }: { dueNow: number; more: NavItem[] }) {
                                 onClick={() => setOpen(false)}
                                 className={({ isActive }) =>
                                     cn(
-                                        'flex min-h-12 items-center gap-3 rounded-lg px-4 text-[15px]',
+                                        'flex min-h-12 items-center gap-3 rounded px-4 text-base',
                                         isActive ? 'bg-brand/10 font-semibold text-brand' : 'font-medium text-ink',
                                     )
                                 }

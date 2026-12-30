@@ -3,7 +3,7 @@ import { compareAccuracy, WEAK_TOPIC } from '@mantra/shared';
 import type { TopicProgress as Topic } from '@/lib/types';
 import { useQuickTest } from '@/lib/useQuickTest';
 import { pct, plural } from '@/lib/utils';
-import { Badge, Button, Progress, Segmented } from '@/components/ui';
+import { Badge, Button, Progress, Tabs } from '@/components/ui';
 
 const SHOWN = 6;
 
@@ -26,7 +26,7 @@ export function TopicProgress({ topics }: { topics: Topic[] }) {
 
     if (!topics.length) {
         return (
-            <p className="text-[13px] text-ink-muted">
+            <p className="text-sm text-ink-muted">
                 The questions you have tried have no subject or topic yet, so they cannot be grouped here.
             </p>
         );
@@ -35,7 +35,7 @@ export function TopicProgress({ topics }: { topics: Topic[] }) {
     return (
         <div className="space-y-4">
             {kinds.length > 1 && (
-                <Segmented
+                <Tabs label="Show"
                     value={kind}
                     onChange={(next) => {
                         setChosen(next);
@@ -48,7 +48,7 @@ export function TopicProgress({ topics }: { topics: Topic[] }) {
                 />
             )}
             {shown.length > 0 && (
-                <ul className="divide-y divide-line-soft">
+                <ul className="divide-y divide-line">
                     {shown.map((topic) => (
                         <TopicRow key={topic.id} topic={topic} />
                     ))}
@@ -60,7 +60,7 @@ export function TopicProgress({ topics }: { topics: Topic[] }) {
                 </Button>
             )}
             {waiting.length > 0 && (
-                <p className="text-[13px] text-ink-muted">
+                <p className="text-sm text-ink-muted">
                     Not enough answers yet to judge ({WEAK_TOPIC.minAnswers} needed):{' '}
                     {waiting.map((topic) => `${topic.name} (${topic.answers})`).join(', ')}.
                 </p>
@@ -83,15 +83,15 @@ function TopicRow({ topic }: { topic: Topic }) {
                 <div>
                     <div className="my-1.5 flex items-center gap-3 sm:mt-0">
                         <Progress value={accuracy(topic)} />
-                        <span className="num w-10 shrink-0 text-right text-[13px] font-semibold">{pct(accuracy(topic))}</span>
+                        <span className="num w-10 shrink-0 text-right text-sm font-semibold">{pct(accuracy(topic))}</span>
                     </div>
-                    <p className="text-[13px] text-ink-muted">
+                    <p className="text-sm text-ink-muted">
                         {topic.correct} of {plural(topic.answers, 'answer')} right{change && `. ${change}`}
                     </p>
                 </div>
             </div>
             <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="shrink-0"
                 disabled={quickTest.isPending}

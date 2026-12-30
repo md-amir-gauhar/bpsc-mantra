@@ -9,13 +9,18 @@ import { App } from '@/App';
 import { PwaBanners } from '@/components/PwaBanners';
 import { ApiError } from '@/lib/api';
 import { initPwa } from '@/lib/pwa';
+import { useTheme } from '@/lib/theme';
 import '@/index.css';
 
 initPwa();
 
 const queryClient = new QueryClient({
     defaultOptions: {
+        // On a patchy connection, fail and offer "Try again" instead of waiting without a word.
+        mutations: { networkMode: 'always' },
         queries: {
+            networkMode: 'always',
+            refetchOnReconnect: true,
             staleTime: 30_000,
             refetchOnWindowFocus: false,
             retry: (failureCount, error) =>
@@ -24,6 +29,26 @@ const queryClient = new QueryClient({
         },
     },
 });
+
+function Toasts() {
+    return (
+        <Toaster
+            theme={useTheme()}
+            position="top-center"
+            toastOptions={{
+                style: {
+                    background: 'var(--color-surface)',
+                    color: 'var(--color-ink)',
+                    borderColor: 'var(--color-edge)',
+                    borderRadius: 4,
+                    fontFamily: 'var(--font-sans)',
+                    fontSize: 16,
+                },
+                actionButtonStyle: { background: 'var(--color-brand)', color: 'var(--color-on-brand)', minHeight: 44 },
+            }}
+        />
+    );
+}
 
 createRoot(document.getElementById('root')!).render(
     <StrictMode>
@@ -34,11 +59,7 @@ createRoot(document.getElementById('root')!).render(
                         <App />
                         <PwaBanners />
                     </MotionConfig>
-                    <Toaster
-                        theme="light"
-                        position="top-center"
-                        toastOptions={{ actionButtonStyle: { background: 'var(--color-brand)' } }}
-                    />
+                    <Toasts />
                 </BrowserRouter>
             </AuthProvider>
         </QueryClientProvider>

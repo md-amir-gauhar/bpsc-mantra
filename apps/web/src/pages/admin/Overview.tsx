@@ -13,7 +13,7 @@ export function AdminOverview() {
     const { users, questions } = data;
     return (
         <>
-            <h1 className="text-[26px] font-bold tracking-tight text-navy">Overview</h1>
+            <h1 className="text-[26px] font-semibold text-ink">Overview</h1>
             <Group
                 title="Users"
                 items={[
@@ -32,7 +32,7 @@ export function AdminOverview() {
                     { label: 'No explanation', value: questions.noExplanation, to: '/admin/questions?show=no-explanation', gap: true },
                 ]}
             />
-            <p className="text-[13px] text-ink-muted">
+            <p className="text-sm text-ink-muted">
                 {questions.live + questions.hidden === 0 ? (
                     <>
                         There are no questions yet.{' '}
@@ -60,21 +60,21 @@ interface Item {
 function Group({ title, items }: { title: string; items: Item[] }) {
     return (
         <section>
-            <h2 className="mb-3 text-[15px] font-semibold text-navy">{title}</h2>
+            <h2 className="mb-3 text-base font-semibold text-ink">{title}</h2>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 {items.map(({ label, value, to, gap }) => {
                     const body = (
                         <>
-                            <span className={cn('num block text-2xl font-bold', gap && value > 0 ? 'text-warn' : 'text-navy')}>
+                            <span className={cn('num block text-2xl font-semibold', gap && value > 0 ? 'text-warn' : 'text-ink')}>
                                 {value.toLocaleString('en-IN')}
                             </span>
-                            <span className="mt-1 block text-[13px] text-ink-muted">{label}</span>
+                            <span className="mt-1 block text-sm text-ink-muted">{label}</span>
                         </>
                     );
                     return (
                         <Card key={label}>
                             {to ? (
-                                <Link to={to} className="block rounded-card p-4 transition-colors hover:bg-raised">
+                                <Link to={to} className="block rounded p-4 transition-colors hover:bg-raised">
                                     {body}
                                 </Link>
                             ) : (

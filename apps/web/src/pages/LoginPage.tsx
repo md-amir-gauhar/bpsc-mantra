@@ -31,41 +31,41 @@ export function LoginPage() {
 
     return (
         <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-            <div className="hidden flex-col justify-between bg-navy p-12 text-white lg:flex">
+            <div className="hidden flex-col justify-between bg-raised p-12 lg:flex">
                 <Link to="/" className="self-start">
-                    <Logo className="text-lg text-white [&>span]:bg-white [&>span]:text-navy" />
+                    <Logo className="text-lg text-white [&>span]:bg-white [&>span]:text-ink" />
                 </Link>
 
                 <div className="max-w-md">
-                    <h1 className="text-[40px] font-bold leading-[1.12] tracking-tight">
+                    <h1 className="text-[40px] font-semibold leading-[1.12]">
                         Prepare for BPSC. Remember what you study.
                     </h1>
                     <dl className="mt-10 space-y-5">
                         {POINTS.map(({ title, body }) => (
                             <div key={title}>
                                 <dt className="font-semibold">{title}</dt>
-                                <dd className="mt-0.5 text-white/75">{body}</dd>
+                                <dd className="mt-0.5 text-ink-muted">{body}</dd>
                             </div>
                         ))}
                     </dl>
                 </div>
 
-                <p className="text-[13px] text-white/75">For BPSC and other Bihar government recruitment exams.</p>
+                <p className="text-sm text-ink-muted">For BPSC and other Bihar government recruitment exams.</p>
             </div>
 
             <div className="grid place-items-center px-6 py-16">
-                <div className="plate w-full max-w-sm rounded-2xl p-8">
+                <div className="border border-line bg-surface w-full max-w-sm rounded p-8">
                     <Link to="/" className="mb-7 inline-block lg:hidden">
                         <Logo />
                     </Link>
 
-                    <h2 className="text-xl font-semibold tracking-tight text-navy">Sign in</h2>
+                    <h2 className="text-xl font-semibold text-ink">Sign in</h2>
                     <p className="mt-1.5 text-sm text-ink-muted">
                         New here? This also creates your account, where your plan and progress are saved.
                     </p>
 
                     {!devMode ? (
-                        <Button size="lg" className="mt-7 w-full" loading={busy} onClick={handleGoogle}>
+                        <Button className="mt-7 w-full" loading={busy} onClick={handleGoogle}>
                             <GoogleMark /> Continue with Google
                         </Button>
                     ) : (
@@ -87,16 +87,16 @@ export function LoginPage() {
                                 onChange={(event) => setEmail(event.target.value)}
                                 autoFocus
                             />
-                            <Button size="lg" type="submit" className="w-full">
+                            <Button type="submit" className="w-full">
                                 Continue in dev mode
                             </Button>
-                            <p className="text-center text-[12px] leading-relaxed text-ink-faint">
+                            <p className="text-center text-sm leading-relaxed text-ink-muted">
                                 Firebase isn't configured yet, so this uses the API's local dev token.
                             </p>
                         </form>
                     )}
 
-                    <p className="mt-6 text-center text-[12px] leading-relaxed text-ink-faint">
+                    <p className="mt-6 text-center text-sm leading-relaxed text-ink-muted">
                         Your answers and progress are visible only to you.
                     </p>
                 </div>

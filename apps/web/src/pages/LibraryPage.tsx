@@ -2,14 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import {
-    ChevronDown,
-    Library as LibraryIcon,
-    Play,
-    SlidersHorizontal,
-    Trash2,
-    Upload,
-} from 'lucide-react';
+import { ChevronDown, Play, SlidersHorizontal, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import type { SmartFilter } from '@mantra/shared';
 import { api } from '@/lib/api';
@@ -51,13 +44,13 @@ export function LibraryPage() {
         <div className="space-y-6">
             <header className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                    <h1 className="text-[26px] font-bold tracking-tight text-navy">All questions</h1>
+                    <h1 className="text-[26px] font-semibold text-ink">All questions</h1>
                     <p className="mt-1 text-sm text-ink-muted">
                         {data ? `${data.total} match. Practise a set of up to 50.` : 'Filter, then practise the result.'}
                     </p>
                 </div>
                 <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => setPanelOpen((open) => !open)}>
+                    <Button variant="secondary" onClick={() => setPanelOpen((open) => !open)}>
                         <SlidersHorizontal className="h-4 w-4" /> Filters
                     </Button>
                     <Button
@@ -103,14 +96,14 @@ export function LibraryPage() {
                                         className="flex w-full items-start gap-3 p-4 text-left"
                                     >
                                         <div className="min-w-0 flex-1">
-                                            <p className={cn('text-[14px] leading-relaxed', !open && 'line-clamp-2')}>
+                                            <p className={cn('text-base leading-relaxed', !open && 'line-clamp-2')}>
                                                 {question.stem}
                                             </p>
                                             <div className="mt-2 flex flex-wrap items-center gap-1.5">
                                                 {question.labels.map((label) => (
                                                     <span
                                                         key={label.id}
-                                                        className="rounded-full bg-raised px-2 py-0.5 text-[12px] text-ink-muted"
+                                                        className="rounded-full bg-raised px-2 py-0.5 text-sm text-ink-muted"
                                                     >
                                                         {label.name}
                                                     </span>
@@ -123,7 +116,7 @@ export function LibraryPage() {
                                                 {accuracy !== null && (
                                                     <span
                                                         className={cn(
-                                                            'num text-[12px]',
+                                                            'num text-sm',
                                                             accuracy >= 0.75 ? 'text-good' : accuracy >= 0.5 ? 'text-warn' : 'text-bad',
                                                         )}
                                                     >
@@ -134,7 +127,7 @@ export function LibraryPage() {
                                         </div>
                                         <ChevronDown
                                             className={cn(
-                                                'mt-1 h-4 w-4 shrink-0 text-ink-faint transition-transform',
+                                                'mt-1 h-4 w-4 shrink-0 text-ink-muted transition-transform',
                                                 open && 'rotate-180',
                                             )}
                                         />
@@ -144,27 +137,27 @@ export function LibraryPage() {
                                         <motion.div
                                             initial={{ opacity: 0, height: 0 }}
                                             animate={{ opacity: 1, height: 'auto' }}
-                                            className="border-t border-line-soft px-4 py-4"
+                                            className="border-t border-line px-4 py-4"
                                         >
                                             <div className="grid gap-2 sm:grid-cols-2">
                                                 {question.options.map((option) => (
                                                     <div
                                                         key={option.key}
                                                         className={cn(
-                                                            'flex items-start gap-2.5 rounded-lg border px-3 py-2 text-[13px]',
+                                                            'flex items-start gap-2.5 rounded border px-3 py-2 text-sm',
                                                             option.key === question.correctKey
                                                                 ? 'border-good/35 bg-good/8 text-good'
-                                                                : 'border-line-soft text-ink-muted',
+                                                                : 'border-line text-ink-muted',
                                                         )}
                                                     >
-                                                        <span className="num font-bold">{option.key}</span>
+                                                        <span className="num font-semibold">{option.key}</span>
                                                         <span className="min-w-0 flex-1 leading-relaxed">{option.text}</span>
                                                     </div>
                                                 ))}
                                             </div>
 
                                             {question.explanation && (
-                                                <p className="mt-3 rounded-lg border border-line-soft bg-elevated/50 px-3.5 py-3 text-[13px] leading-relaxed text-ink-muted">
+                                                <p className="mt-3 rounded border border-line bg-raised px-3.5 py-3 text-sm leading-relaxed text-ink-muted">
                                                     {question.explanation}
                                                 </p>
                                             )}
@@ -172,7 +165,7 @@ export function LibraryPage() {
                                             <div className="mt-4 flex flex-wrap items-center gap-2">
                                                 <BookmarkButton question={question} />
                                                 {question.sourceRef && (
-                                                    <span className="text-[12px] text-ink-faint">source: {question.sourceRef}</span>
+                                                    <span className="text-sm text-ink-muted">source: {question.sourceRef}</span>
                                                 )}
                                                 {(!question.shared || isAdmin) && <Button
                                                     variant="ghost"
@@ -194,7 +187,6 @@ export function LibraryPage() {
                         })
                     ) : (
                         <EmptyState
-                            icon={<LibraryIcon className="h-5 w-5" />}
                             title="No questions match"
                             description={isAdmin ? 'Loosen the filters, or upload a CSV to the catalog.' : 'Try loosening the filters or check back when questions are added.'}
                             action={
@@ -206,7 +198,7 @@ export function LibraryPage() {
                     )}
 
                     {data && data.total > data.questions.length && (
-                        <p className="py-4 text-center text-[12px] text-ink-faint">
+                        <p className="py-4 text-center text-sm text-ink-muted">
                             Showing {data.questions.length} of {data.total}. Narrow the filters to see the rest.
                         </p>
                     )}

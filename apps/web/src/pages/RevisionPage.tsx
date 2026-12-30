@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { differenceInCalendarDays, format, parseISO, startOfToday } from 'date-fns';
-import { CalendarCheck, RotateCcw, Target } from 'lucide-react';
 import { WEAK_TOPIC } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { RevisionSummary, RevisionTopic } from '@/lib/types';
@@ -12,7 +11,7 @@ import { pct, plural, revisionMinutes } from '@/lib/utils';
 import { DueMonths } from '@/components/DueMonths';
 import { ProNote } from '@/components/Pro';
 import { RevisionTrack } from '@/components/RevisionTrack';
-import { Badge, Button, Card, EmptyState, Progress, Segmented, Skeleton } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, Progress, Tabs, Skeleton } from '@/components/ui';
 
 type Tab = 'due' | 'upcoming' | 'weak';
 
@@ -38,7 +37,7 @@ export function RevisionPage() {
         <div className="space-y-6">
             <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                    <h1 className="text-[26px] font-bold tracking-tight text-navy">Smart Revision</h1>
+                    <h1 className="text-[26px] font-semibold text-ink">Smart Revision</h1>
                     <p className="mt-1 text-ink-muted">
                         {data.due > 0
                             ? `${data.due} due now, about ${plural(revisionMinutes(data, data.due), 'minute')}${data.overdue > 0 ? `. ${data.overdue} overdue.` : ''}`
@@ -46,7 +45,7 @@ export function RevisionPage() {
                     </p>
                 </div>
                 {data.nextSession > 0 && (
-                    <Button variant="accent" className="shrink-0" onClick={() => navigate('/review/session')}>
+                    <Button className="shrink-0" onClick={() => navigate('/review/session')}>
                         {data.nextSession < data.due ? `Revise the first ${data.nextSession}` : `Revise all ${data.due}`}
                     </Button>
                 )}
@@ -60,7 +59,7 @@ export function RevisionPage() {
             )}
 
             {data.nextSession > 0 && data.doneToday >= data.dailyLimit && (
-                <p className="rounded-xl border border-line bg-surface px-4 py-3 text-[13px] text-ink-muted">
+                <p className="rounded border border-line bg-surface px-4 py-3 text-sm text-ink-muted">
                     You have revised {data.doneToday} questions today, which reaches your daily limit of {data.dailyLimit}. You
                     can stop here or carry on.
                 </p>
@@ -68,14 +67,13 @@ export function RevisionPage() {
 
             {data.practised === 0 ? (
                 <EmptyState
-                    icon={<RotateCcw className="h-5 w-5" />}
                     title="Nothing to revise yet"
                     description="Practise some questions first. Each one gets a revision date based on how you answered."
                     action={<Button onClick={() => navigate('/practice')}>Go to Practice</Button>}
                 />
             ) : (
                 <>
-                    <Segmented
+                    <Tabs label="Revise"
                         value={tab}
                         onChange={setTab}
                         options={[
@@ -103,7 +101,6 @@ function Due({ data, next }: { data: RevisionSummary; next?: UpcomingDay }) {
     if (!topics.length) {
         return (
             <EmptyState
-                icon={<CalendarCheck className="h-5 w-5" />}
                 title="Nothing is due"
                 description={next ? `Next revision: ${next.label}, ${plural(next.count, 'question')}.` : undefined}
                 action={
@@ -120,8 +117,8 @@ function Due({ data, next }: { data: RevisionSummary; next?: UpcomingDay }) {
             {data.nextSession > 0 && data.priority > 0 && data.priority < data.due && (
                 <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <h2 className="text-[15px] font-semibold text-navy">Short on time?</h2>
-                        <p className="mt-0.5 text-[13px] text-ink-muted">
+                        <h2 className="text-base font-semibold text-ink">Short on time?</h2>
+                        <p className="mt-0.5 text-sm text-ink-muted">
                             Start with the {plural(data.priority, 'question')} you missed or guessed last time, or keep missing.
                             About {plural(revisionMinutes(data, data.priority), 'minute')}.
                         </p>
@@ -147,19 +144,19 @@ function DueTopic({ topic, disabled }: { topic: RevisionTopic; disabled: boolean
     return (
         <Card className="flex flex-col p-4">
             <div className="flex items-start justify-between gap-3">
-                <h2 className="text-[15px] font-semibold text-navy">{topic.name}</h2>
+                <h2 className="text-base font-semibold text-ink">{topic.name}</h2>
                 <Badge tone={late > 0 ? 'warn' : 'neutral'} className="shrink-0">
                     {late > 0 ? `${plural(late, 'day')} late` : 'Due today'}
                 </Badge>
             </div>
-            <p className="mt-0.5 text-[13px] text-ink-muted">
+            <p className="mt-0.5 text-sm text-ink-muted">
                 {topic.subject && `${topic.subject}, `}
                 {plural(topic.due, 'question')} due
             </p>
             {late > 0 && topic.oldestReviewedAt && (
                 <RevisionTrack practisedAt={topic.oldestReviewedAt} dueAt={topic.oldestDueAt} />
             )}
-            <p className="mb-4 mt-1 text-[13px] text-ink-muted">
+            <p className="mb-4 mt-1 text-sm text-ink-muted">
                 {topic.lastReviewedAt && `Last practised ${format(parseISO(topic.lastReviewedAt), 'd MMM')}.`}
                 {topic.missed > 0 && ` You missed ${topic.missed} of these last time.`}
             </p>
@@ -177,11 +174,11 @@ function DueTopic({ topic, disabled }: { topic: RevisionTopic; disabled: boolean
 
 function Upcoming({ days }: { days: UpcomingDay[] }) {
     if (!days.length) {
-        return <EmptyState icon={<CalendarCheck className="h-5 w-5" />} title="Nothing is scheduled in the next 30 days" />;
+        return <EmptyState title="Nothing is scheduled in the next 30 days" />;
     }
     const most = Math.max(...days.map((day) => day.count));
     return (
-        <Card className="divide-y divide-line-soft">
+        <Card className="divide-y divide-line">
             {days.map((day) => (
                 <div key={day.label} className="flex items-center gap-4 px-5 py-3 text-sm">
                     <span className="w-24 shrink-0 font-medium">{day.label}</span>
@@ -200,7 +197,6 @@ function Weak({ topics }: { topics: RevisionTopic[] }) {
     if (!topics.length) {
         return (
             <EmptyState
-                icon={<Target className="h-5 w-5" />}
                 title="No weak topics so far"
                 description={`A topic appears here once you have given at least ${WEAK_TOPIC.minAnswers} answers in it and fewer than ${pct(WEAK_TOPIC.maxAccuracy)} were right.`}
             />
@@ -210,8 +206,8 @@ function Weak({ topics }: { topics: RevisionTopic[] }) {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {topics.map((topic) => (
                 <Card key={topic.id ?? 'none'} className="flex flex-col p-4">
-                    <h2 className="text-[15px] font-semibold text-navy">{topic.name}</h2>
-                    <p className="mb-4 mt-0.5 text-[13px] text-ink-muted">
+                    <h2 className="text-base font-semibold text-ink">{topic.name}</h2>
+                    <p className="mb-4 mt-0.5 text-sm text-ink-muted">
                         {topic.subject && `${topic.subject}. `}
                         {topic.correct} of {topic.answers} answers right ({pct(topic.correct / topic.answers)})
                     </p>

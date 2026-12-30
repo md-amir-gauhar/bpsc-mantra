@@ -12,7 +12,7 @@
     margin: 0 auto 12px;
     overflow: hidden;
     background: #fff;
-    box-shadow: var(--shadow-plate);
+    outline: 1px solid var(--color-line);
 }
 
 .pdfViewer .canvasWrapper {

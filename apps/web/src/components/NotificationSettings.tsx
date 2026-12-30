@@ -71,7 +71,7 @@ export function NotificationSettings({ user }: { user: Me }) {
                     <CardTitle>
                         <Bell className="mr-1.5 inline h-4 w-4" /> Reminders
                     </CardTitle>
-                    <p className="mt-0.5 text-[13px] text-ink-muted">
+                    <p className="mt-0.5 text-sm text-ink-muted">
                         A reminder on days when questions are due for revision.
                     </p>
                 </div>
@@ -79,24 +79,24 @@ export function NotificationSettings({ user }: { user: Me }) {
 
             <CardBody className="space-y-5 pt-4">
                 {unsupported ? (
-                    <p className="rounded-xl border border-line-soft bg-elevated/60 px-3.5 py-3 text-[13px] text-ink-muted">
+                    <p className="rounded border border-line bg-raised px-3.5 py-3 text-sm text-ink-muted">
                         This browser can't do push notifications. On iPhone, add BPSC Mantra to your home screen
                         first — Safari only allows push for installed apps.
                     </p>
                 ) : !serverReady ? (
-                    <p className="rounded-xl border border-accent/25 bg-accent/8 px-3.5 py-3 text-[13px] text-warn">
+                    <p className="rounded border border-warn/25 bg-warn/8 px-3.5 py-3 text-sm text-warn">
                         Push isn't configured on the server. Add <span className="font-mono">VAPID_PUBLIC_KEY</span>{' '}
                         and <span className="font-mono">VAPID_PRIVATE_KEY</span> to the API environment.
                     </p>
                 ) : (
-                    <div className="flex items-center justify-between gap-4 rounded-xl border border-line-soft bg-elevated/60 px-4 py-3">
+                    <div className="flex items-center justify-between gap-4 rounded border border-line bg-raised px-4 py-3">
                         <div className="flex items-center gap-3">
-                            <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand/12 text-brand">
+                            <span className="grid h-9 w-9 place-items-center rounded bg-brand/12 text-brand">
                                 {subscribed ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
                             </span>
                             <div>
-                                <p className="text-[13px] font-medium">This device</p>
-                                <p className="text-[12px] text-ink-faint">
+                                <p className="text-sm font-medium">This device</p>
+                                <p className="text-sm text-ink-muted">
                                     {permission === 'denied'
                                         ? 'Blocked in browser settings'
                                         : subscribed
@@ -137,7 +137,7 @@ export function NotificationSettings({ user }: { user: Me }) {
                                 </option>
                             ))}
                         </Select>
-                        <p className="mt-1.5 text-[12px] text-ink-faint">
+                        <p className="mt-1.5 text-sm text-ink-muted">
                             Your local time ({user.timezone}).
                         </p>
                     </div>
@@ -150,8 +150,8 @@ export function NotificationSettings({ user }: { user: Me }) {
                 </div>
 
                 {subscribed && (
-                    <div className="flex items-center justify-between border-t border-line-soft pt-4">
-                        <span className="flex items-center gap-2 text-[12px] text-ink-faint">
+                    <div className="flex items-center justify-between border-t border-line pt-4">
+                        <span className="flex items-center gap-2 text-sm text-ink-muted">
                             <Smartphone className="h-3.5 w-3.5" /> Enable this on every device you study on.
                         </span>
                         <Button variant="ghost" size="sm" loading={sendTest.isPending} onClick={() => sendTest.mutate()}>

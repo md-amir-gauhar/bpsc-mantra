@@ -297,15 +297,15 @@ export function AttemptPage() {
 
     return (
         <div className="flex min-h-dvh flex-col">
-            <header className="sticky top-0 z-30 border-b border-line-soft bg-surface">
+            <header className="sticky top-0 z-30 border-b border-line bg-surface">
                 <div className="mx-auto flex w-full max-w-5xl items-center gap-3 px-4 py-3">
                     <Button variant="ghost" size="icon" onClick={() => setConfirmOpen(true)} aria-label="Exit">
                         <LogOut className="h-4 w-4" />
                     </Button>
 
                     <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13px] font-semibold">{attempt.testTitle}</p>
-                        <p className="num truncate text-[12px] text-ink-faint">
+                        <p className="truncate text-sm font-semibold">{attempt.testTitle}</p>
+                        <p className="num truncate text-sm text-ink-muted">
                             {answered}/{questions.length}
                             <span className={cn(remaining !== null && 'hidden sm:inline')}> answered</span>
                             {marked > 0 && <span className="hidden sm:inline"> · {marked} marked</span>}
@@ -315,12 +315,12 @@ export function AttemptPage() {
                     {remaining !== null && (
                         <div
                             className={cn(
-                                'num flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[13px] font-semibold tabular-nums',
+                                'num flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-sm font-semibold tabular-nums',
                                 remaining < 60_000
                                     ? 'animate-pulse border-bad/40 bg-bad/10 text-bad'
                                     : remaining < 300_000
-                                        ? 'border-accent/30 bg-accent/10 text-warn'
-                                        : 'border-line-soft bg-elevated text-ink-muted',
+                                        ? 'border-warn/30 bg-warn/10 text-warn'
+                                        : 'border-line bg-raised text-ink-muted',
                             )}
                         >
                             <Clock className="h-3.5 w-3.5" />
@@ -350,9 +350,9 @@ export function AttemptPage() {
                         className="flex-1"
                     >
                         <div className="mb-4 flex items-center justify-between">
-                            <span className="num shrink-0 text-[13px] font-semibold text-ink-faint">
+                            <span className="num shrink-0 text-sm font-semibold text-ink-muted">
                                 Question {index + 1}
-                                <span className="text-ink-faint"> / {questions.length}</span>
+                                <span className="text-ink-muted"> / {questions.length}</span>
                             </span>
                             <div className="flex gap-2">
                                 {!practiceMode && (
@@ -360,10 +360,10 @@ export function AttemptPage() {
                                         type="button"
                                         onClick={toggleMark}
                                         className={cn(
-                                            'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12px] transition-colors',
+                                            'inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-sm transition-colors',
                                             answer.markedForReview
-                                                ? 'border-accent/40 bg-accent/10 text-warn'
-                                                : 'border-line bg-surface text-ink-muted hover:border-ink-faint/50 hover:bg-raised hover:text-ink',
+                                                ? 'border-warn/40 bg-warn/10 text-warn'
+                                                : 'border-line bg-surface text-ink-muted hover:border-edge hover:bg-raised hover:text-ink',
                                         )}
                                     >
                                         <Flag className="h-3.5 w-3.5" />
@@ -403,13 +403,13 @@ export function AttemptPage() {
                                 initial={{ opacity: 0, y: 8 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 className={cn(
-                                    'mt-5 rounded-xl border p-4',
+                                    'mt-5 rounded border p-4',
                                     answer.selectedKey === current.correctKey
                                         ? 'border-good/25 bg-good/8'
                                         : 'border-bad/25 bg-bad/8',
                                 )}
                             >
-                                <p className="flex items-center gap-2 text-[13px] font-semibold">
+                                <p className="flex items-center gap-2 text-sm font-semibold">
                                     {answer.selectedKey === current.correctKey ? (
                                         <>
                                             <Check className="h-4 w-4 text-good" /> Correct
@@ -421,19 +421,19 @@ export function AttemptPage() {
                                     )}
                                 </p>
                                 {current.explanation && (
-                                    <p className="mt-2 text-[13px] leading-relaxed text-ink-muted">{current.explanation}</p>
+                                    <p className="mt-2 text-sm leading-relaxed text-ink-muted">{current.explanation}</p>
                                 )}
                             </motion.div>
                         )}
                     </motion.div>
                 </AnimatePresence>
 
-                <div className="mt-8 flex items-center justify-between gap-3 border-t border-line-soft pt-5">
+                <div className="mt-8 flex items-center justify-between gap-3 border-t border-line pt-5">
                     <Button variant="secondary" onClick={() => goTo(index - 1)} disabled={index === 0}>
                         <ArrowLeft className="h-4 w-4" /> Previous
                     </Button>
 
-                    <span className="hidden text-[12px] text-ink-faint sm:block">
+                    <span className="hidden text-sm text-ink-muted sm:block">
                         Keys <Kbd>1-4</Kbd> answer · <Kbd>N</Kbd>/<Kbd>P</Kbd> move ·{' '}
                         {!practiceMode && (
                             <>
@@ -455,11 +455,11 @@ export function AttemptPage() {
                 </div>
             </main>
 
-            <Modal open={paletteOpen} onClose={() => setPaletteOpen(false)} title="Question palette" size="lg">
-                <div className="mb-4 flex flex-wrap gap-3 text-[12px] text-ink-muted">
+            <Modal open={paletteOpen} onClose={() => setPaletteOpen(false)} title="Question palette">
+                <div className="mb-4 flex flex-wrap gap-3 text-sm text-ink-muted">
                     <LegendDot className="bg-good/25 border-good/50" label="Answered" />
-                    {!practiceMode && <LegendDot className="rounded-full border-accent bg-accent" label="Marked" />}
-                    {blankMarks > 0 && <LegendDot className="bg-ink/20 border-ink-faint" label="Not attempted" />}
+                    {!practiceMode && <LegendDot className="rounded-full border-warn bg-warn" label="Marked" />}
+                    {blankMarks > 0 && <LegendDot className="bg-ink/20 border-ink-muted" label="Not attempted" />}
                     <LegendDot className="bg-ink/5 border-line" label={blankMarks > 0 ? 'Blank' : 'Not answered'} />
                 </div>
                 <div className="grid grid-cols-8 gap-2 sm:grid-cols-10">
@@ -471,10 +471,10 @@ export function AttemptPage() {
                                 type="button"
                                 onClick={() => goTo(questionIndex)}
                                 className={cn(
-                                    'num relative grid h-10 place-items-center rounded-lg border text-[13px] font-semibold transition-colors hover:border-brand',
+                                    'num relative grid h-10 place-items-center rounded border text-sm font-semibold transition-colors hover:border-brand',
                                     questionIndex === index && 'ring-2 ring-brand ring-offset-2 ring-offset-surface',
                                     state?.selectedKey === NOT_ATTEMPTED
-                                        ? 'border-ink-faint bg-ink/20 text-ink'
+                                        ? 'border-ink-muted bg-ink/20 text-ink'
                                         : state?.selectedKey
                                             ? 'border-good/50 bg-good/20 text-good'
                                             : 'border-line bg-ink/5 text-ink-muted',
@@ -482,7 +482,7 @@ export function AttemptPage() {
                             >
                                 {questionIndex + 1}
                                 {state?.markedForReview && (
-                                    <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-surface bg-accent">
+                                    <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-surface bg-warn">
                                         <span className="sr-only">, marked for review</span>
                                     </span>
                                 )}
@@ -567,7 +567,7 @@ function OptionRow({
             type="button"
             onClick={onSelect}
             className={cn(
-                'group flex w-full items-start gap-3 rounded-xl border p-3.5 text-left transition-all',
+                'group flex w-full items-start gap-3 rounded border p-3.5 text-left transition-all',
                 state === 'correct' && 'border-good/45 bg-good/8',
                 state === 'wrong' && 'border-bad/45 bg-bad/8',
                 state === 'idle' && selected && 'border-brand/60 bg-brand/10',
@@ -576,7 +576,7 @@ function OptionRow({
         >
             <span
                 className={cn(
-                    'num grid h-6 w-6 shrink-0 place-items-center rounded-md text-[12px] font-bold transition-colors',
+                    'num grid h-6 w-6 shrink-0 place-items-center rounded text-sm font-semibold transition-colors',
                     state === 'correct' && 'bg-good text-white',
                     state === 'wrong' && 'bg-bad text-white',
                     state === 'idle' && selected && 'bg-brand text-white',
@@ -585,15 +585,15 @@ function OptionRow({
             >
                 {letterOf(option)}
             </span>
-            <span className="min-w-0 flex-1 text-[14px] leading-relaxed">{option.text}</span>
-            <span className="mt-0.5 hidden shrink-0 text-[12px] text-ink-faint sm:block">{index + 1}</span>
+            <span className="min-w-0 flex-1 text-base leading-relaxed">{option.text}</span>
+            <span className="mt-0.5 hidden shrink-0 text-sm text-ink-muted sm:block">{index + 1}</span>
         </button>
     );
 }
 
 function Kbd({ children }: { children: React.ReactNode }) {
     return (
-        <kbd className="rounded border border-line-soft bg-elevated px-1 py-0.5 font-mono text-[12px] text-ink-muted">
+        <kbd className="rounded border border-line bg-raised px-1 py-0.5 font-mono text-sm text-ink-muted">
             {children}
         </kbd>
     );
@@ -610,9 +610,9 @@ function LegendDot({ className, label }: { className: string; label: string }) {
 
 function MiniStat({ value, label, tone }: { value: number; label: string; tone: string }) {
     return (
-        <div className="rounded-xl border border-line-soft bg-elevated/60 py-3">
-            <p className={cn('num text-2xl font-bold', tone)}>{value}</p>
-            <p className="mt-0.5 text-[12px] text-ink-faint">{label}</p>
+        <div className="rounded border border-line bg-raised py-3">
+            <p className={cn('num text-2xl font-semibold', tone)}>{value}</p>
+            <p className="mt-0.5 text-sm text-ink-muted">{label}</p>
         </div>
     );
 }

@@ -8,7 +8,7 @@ interface HeatmapProps {
 }
 
 const LEVELS = [
-    'bg-line-soft',
+    'bg-line',
     'bg-brand/25',
     'bg-brand/50',
     'bg-brand/75',
@@ -64,7 +64,7 @@ export function Heatmap({ data, days = 133 }: HeatmapProps) {
                     </div>
                 ))}
             </div>
-            <div className="flex items-center justify-end gap-1.5 text-[12px] text-ink-faint">
+            <div className="flex items-center justify-end gap-1.5 text-sm text-ink-muted">
                 Less
                 {LEVELS.map((cls, i) => (
                     <span key={i} className={cn('h-[10px] w-[10px] rounded-[3px]', cls)} />

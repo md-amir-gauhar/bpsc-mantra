@@ -19,7 +19,7 @@ export function WelcomePage() {
 
     return (
         <div className="min-h-dvh">
-            <header className="border-b border-line-soft bg-surface px-5 py-3">
+            <header className="border-b border-line bg-surface px-5 py-3">
                 <Logo className="mx-auto max-w-xl" />
             </header>
             <main className="mx-auto max-w-xl px-5 py-8">
@@ -62,12 +62,12 @@ function SetupForm({ user }: { user: Me }) {
             }}
         >
             <div>
-                <h1 className="text-[26px] font-bold tracking-tight text-navy">Set up your plan</h1>
+                <h1 className="text-[26px] font-semibold text-ink">Set up your plan</h1>
                 <p className="mt-1 text-ink-muted">Three quick answers. You can change them later in Profile.</p>
             </div>
 
             <fieldset>
-                <legend className="mb-3 font-semibold text-navy">Which exam are you preparing for?</legend>
+                <legend className="mb-3 font-semibold text-ink">Which exam are you preparing for?</legend>
                 <div className="space-y-2.5">
                     {EXAM_IDS.map((id) => (
                         <Choice key={id} name="exam" checked={exam === id} onChange={() => setExam(id)}>
@@ -78,10 +78,10 @@ function SetupForm({ user }: { user: Me }) {
             </fieldset>
 
             <div>
-                <label htmlFor="exam-date" className="mb-1 block font-semibold text-navy">
+                <label htmlFor="exam-date" className="mb-1 block font-semibold text-ink">
                     When is it?
                 </label>
-                <p id="exam-date-help" className="mb-3 text-[13px] text-ink-muted">
+                <p id="exam-date-help" className="mb-3 text-sm text-ink-muted">
                     Leave this empty if the date is not announced yet.
                 </p>
                 <Input
@@ -95,15 +95,15 @@ function SetupForm({ user }: { user: Me }) {
             </div>
 
             <fieldset>
-                <legend className="mb-1 font-semibold text-navy">How many questions a day?</legend>
-                <p className="mb-3 text-[13px] text-ink-muted">Due revision comes first, then new questions up to this number.</p>
+                <legend className="mb-1 font-semibold text-ink">How many questions a day?</legend>
+                <p className="mb-3 text-sm text-ink-muted">Due revision comes first, then new questions up to this number.</p>
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                     {[...new Set([...TARGETS, user.dailyGoal])]
                         .sort((a, b) => a - b)
                         .map((count) => (
                             <Choice key={count} name="target" checked={target === count} onChange={() => setTarget(count)}>
                                 <span className="num font-semibold">{count}</span>
-                                <span className="block text-[12px] text-ink-muted">
+                                <span className="block text-sm text-ink-muted">
                                     about {plural(Math.round((count * DEFAULT_MEDIAN_MS) / 60_000), 'minute')}
                                 </span>
                             </Choice>
@@ -112,7 +112,7 @@ function SetupForm({ user }: { user: Me }) {
                 <FreeTargetNote limits={user.limits} target={target} />
             </fieldset>
 
-            <Button type="submit" variant="accent" className="w-full" loading={save.isPending}>
+            <Button type="submit" className="w-full" loading={save.isPending}>
                 Create my plan
             </Button>
         </form>
@@ -133,7 +133,7 @@ function Choice({
     return (
         <label
             className={cn(
-                'flex cursor-pointer items-center gap-3 rounded-xl border bg-surface p-3.5 text-[15px] transition-colors hover:border-brand hover:bg-brand/5',
+                'flex cursor-pointer items-center gap-3 rounded border bg-surface p-3.5 text-base transition-colors hover:border-brand hover:bg-brand/5',
                 checked ? 'border-brand bg-brand/5' : 'border-line',
             )}
         >

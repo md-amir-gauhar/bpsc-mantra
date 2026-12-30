@@ -27,7 +27,7 @@ export function AdminUsers({ me }: { me: Me }) {
     return (
         <>
             <header>
-                <h1 className="text-[26px] font-bold tracking-tight text-navy">Users</h1>
+                <h1 className="text-[26px] font-semibold text-ink">Users</h1>
                 <p className="mt-1 text-sm text-ink-muted">
                     {data ? `${plural(data.total, 'user')}. ` : ''}Their answers and scores stay private to them.
                     {me.earlyAccess && ' Pro makes no difference while everything is free for everyone.'}
@@ -56,7 +56,7 @@ export function AdminUsers({ me }: { me: Me }) {
             ) : !data.users.length ? (
                 <EmptyState title="No users match" description="Try another name, email or filter." />
             ) : (
-                <Card className="divide-y divide-line-soft">
+                <Card className="divide-y divide-line">
                     {data.users.map((user) => (
                         <UserRow
                             key={user.id}
@@ -95,25 +95,25 @@ function UserRow({
                     {user.plan === 'pro' && <Badge tone="good">Pro</Badge>}
                     {user.blockedAt && <Badge tone="bad">Blocked</Badge>}
                 </p>
-                <p className="mt-0.5 break-all text-[13px] text-ink-muted">{user.email}</p>
-                <p className="mt-0.5 text-[13px] text-ink-muted">
+                <p className="mt-0.5 break-all text-sm text-ink-muted">{user.email}</p>
+                <p className="mt-0.5 text-sm text-ink-muted">
                     Joined {shortDate(user.createdAt)}. Last seen {relativeDay(user.lastSeenAt)}.
                 </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
                 {user.plan === 'pro' ? (
-                    <Button variant="outline" size="sm" disabled={busy} onClick={() => onChange({ plan: 'free' }, `${name} is on the free plan`)}>
+                    <Button variant="secondary" size="sm" disabled={busy} onClick={() => onChange({ plan: 'free' }, `${name} is on the free plan`)}>
                         Remove Pro
                     </Button>
                 ) : (
-                    <Button variant="outline" size="sm" disabled={busy} onClick={() => onChange({ plan: 'pro' }, `${name} has Pro`)}>
+                    <Button variant="secondary" size="sm" disabled={busy} onClick={() => onChange({ plan: 'pro' }, `${name} has Pro`)}>
                         Give Pro
                     </Button>
                 )}
                 {!isMe && (
                     <>
                         <Button
-                            variant="outline"
+                            variant="secondary"
                             size="sm"
                             disabled={busy}
                             onClick={() => {
@@ -126,7 +126,7 @@ function UserRow({
                             {user.isAdmin ? 'Remove admin' : 'Make admin'}
                         </Button>
                         <Button
-                            variant={user.blockedAt ? 'outline' : 'danger'}
+                            variant={user.blockedAt ? 'secondary' : 'danger'}
                             size="sm"
                             disabled={busy}
                             onClick={() => {

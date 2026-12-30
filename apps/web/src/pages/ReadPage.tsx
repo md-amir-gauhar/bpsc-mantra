@@ -23,15 +23,15 @@ export function ReadPage() {
 
     return (
         <main className="flex h-dvh flex-col bg-raised">
-            <header className="flex items-center gap-3 border-b border-line-soft bg-surface px-3 py-2">
+            <header className="flex items-center gap-3 border-b border-line bg-surface px-3 py-2">
                 <Link
                     to="/practice/current-affairs"
                     aria-label="Back to current affairs"
-                    className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ink-muted hover:bg-raised"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded text-ink-muted hover:bg-raised"
                 >
                     <ArrowLeft className="h-5 w-5" />
                 </Link>
-                <h1 className="truncate text-[15px] font-semibold text-navy">{opened.data?.file.name}</h1>
+                <h1 className="truncate text-base font-semibold text-ink">{opened.data?.file.name}</h1>
             </header>
             {problem ? (
                 <div className="grid flex-1 place-items-center p-5">

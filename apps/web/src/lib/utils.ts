@@ -54,3 +54,9 @@ export function plural(count: number, noun: string): string {
 export function revisionMinutes({ msPerQuestion }: { msPerQuestion: number }, questions: number): number {
     return Math.max(1, Math.round((msPerQuestion * questions) / 60_000));
 }
+
+
+/** Marks Hindi text, so it gets the right letter shapes, line height and screen-reader voice. */
+export function langOf(text: string): 'hi' | undefined {
+    return /[\u0900-\u097F]/.test(text) ? 'hi' : undefined;
+}

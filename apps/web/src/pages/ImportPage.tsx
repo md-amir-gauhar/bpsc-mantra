@@ -164,7 +164,7 @@ export function ImportPage() {
     return (
         <div className="space-y-6">
             <header>
-                <h1 className="text-[26px] font-bold tracking-tight">Import questions</h1>
+                <h1 className="text-[26px] font-semibold">Import questions</h1>
                 <p className="mt-1 text-sm text-ink-muted">
                     Any CSV with a question, its options and an answer key. Mantra figures out the rest.
                 </p>
@@ -189,7 +189,7 @@ export function ImportPage() {
                             }}
                             onClick={() => fileInput.current?.click()}
                             className={cn(
-                                'grid cursor-pointer place-items-center rounded-card border-2 border-dashed px-6 py-20 text-center transition-all',
+                                'grid cursor-pointer place-items-center rounded border-2 border-dashed px-6 py-20 text-center transition-all',
                                 dragging
                                     ? 'border-brand-500 bg-brand-500/8 scale-[1.01]'
                                     : 'border-line hover:border-brand-500/50 hover:bg-white/2',
@@ -206,12 +206,12 @@ export function ImportPage() {
                                     event.target.value = '';
                                 }}
                             />
-                            <div className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-500/12 text-brand-300">
+                            <div className="grid h-14 w-14 place-items-center rounded bg-brand-500/12 text-brand-300">
                                 <Upload className="h-6 w-6" />
                             </div>
-                            <p className="mt-4 text-[15px] font-semibold">Drop your CSV here</p>
+                            <p className="mt-4 text-base font-semibold">Drop your CSV here</p>
                             <p className="mt-1 text-sm text-ink-muted">or click to browse · up to {LIMITS.csvMaxRows} rows</p>
-                            <code className="mt-5 rounded-lg border border-line-soft bg-elevated px-3 py-2 text-[11px] text-ink-faint">
+                            <code className="mt-5 rounded border border-line bg-raised px-3 py-2 text-sm text-ink-muted">
                                 Question, Option A, Option B, Option C, Option D, Correct Option
                             </code>
                         </div>
@@ -232,7 +232,7 @@ export function ImportPage() {
                             <CardHeader>
                                 <div>
                                     <CardTitle>Match your columns</CardTitle>
-                                    <p className="mt-0.5 text-[13px] text-ink-muted">
+                                    <p className="mt-0.5 text-sm text-ink-muted">
                                         {fileName} · {rows.length} rows · auto-detected, change anything that looks wrong
                                     </p>
                                 </div>
@@ -271,7 +271,7 @@ export function ImportPage() {
                             <CardHeader>
                                 <div>
                                     <CardTitle>Turn columns into labels</CardTitle>
-                                    <p className="mt-0.5 text-[13px] text-ink-muted">
+                                    <p className="mt-0.5 text-sm text-ink-muted">
                                         Each selected column becomes a filter group you can build smart tests from.
                                     </p>
                                 </div>
@@ -291,10 +291,10 @@ export function ImportPage() {
                                                     )
                                                 }
                                                 className={cn(
-                                                    'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-colors',
+                                                    'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors',
                                                     active
                                                         ? 'border-brand-500/40 bg-brand-500/12 text-brand-200'
-                                                        : 'border-line-soft text-ink-muted hover:border-line hover:text-ink',
+                                                        : 'border-line text-ink-muted hover:border-line hover:text-ink',
                                                 )}
                                             >
                                                 {active ? <Check className="h-3.5 w-3.5" /> : <Tag className="h-3.5 w-3.5" />}
@@ -303,7 +303,7 @@ export function ImportPage() {
                                         );
                                     })}
                                 {headers.filter((h) => !Object.values(mapping).includes(h)).length === 0 && (
-                                    <p className="text-[13px] text-ink-faint">
+                                    <p className="text-sm text-ink-muted">
                                         Every column is mapped to a field. Unmap one to use it as a label.
                                     </p>
                                 )}
@@ -353,11 +353,11 @@ export function ImportPage() {
                                         onChange={(event) => setTestTitle(event.target.value)}
                                         placeholder="June 2026 Current Affairs"
                                     />
-                                    <p className="mt-1.5 text-[12px] text-ink-faint">
+                                    <p className="mt-1.5 text-sm text-ink-muted">
                                         Leave blank to add the questions to your library without creating a test.
                                     </p>
                                     {testTitle.trim() && summary.valid.length > LIMITS.maxQuestionsPerTest && (
-                                        <p className="mt-1.5 text-[12px] text-warn">
+                                        <p className="mt-1.5 text-sm text-warn">
                                             A test holds up to {LIMITS.maxQuestionsPerTest} questions, so this one gets the first{' '}
                                             {LIMITS.maxQuestionsPerTest}. All {summary.valid.length} are added to the library.
                                         </p>
@@ -371,14 +371,14 @@ export function ImportPage() {
                                         onChange={(event) => setBulkLabels(event.target.value)}
                                         placeholder="Subject:Current Affairs, Exam:BPSC, Month:June 2026"
                                     />
-                                    <p className="mt-1.5 text-[12px] text-ink-faint">
+                                    <p className="mt-1.5 text-sm text-ink-muted">
                                         Comma separated, each as <span className="font-mono">Group:Label</span>.
                                     </p>
                                 </div>
 
                                 {labelColumns.length > 0 && (
-                                    <div className="rounded-xl border border-line-soft bg-elevated/60 p-3">
-                                        <p className="text-[12px] text-ink-muted">
+                                    <div className="rounded border border-line bg-raised p-3">
+                                        <p className="text-sm text-ink-muted">
                                             Label groups from your file:{' '}
                                             {labelColumns.map((column) => (
                                                 <span key={column} className="mr-1.5 font-medium text-brand-300">
@@ -395,7 +395,7 @@ export function ImportPage() {
                             <CardHeader>
                                 <div>
                                     <CardTitle>Attach to a magazine</CardTitle>
-                                    <p className="mt-0.5 text-[13px] text-ink-muted">
+                                    <p className="mt-0.5 text-sm text-ink-muted">
                                         Optional. Pick an existing month or create one — not both.
                                     </p>
                                 </div>
@@ -498,15 +498,15 @@ function Stepper({ step }: { step: Step }) {
                     <div className="flex items-center gap-2">
                         <span
                             className={cn(
-                                'grid h-6 w-6 place-items-center rounded-full text-[11px] font-semibold transition-colors',
+                                'grid h-6 w-6 place-items-center rounded-full text-sm font-semibold transition-colors',
                                 index < activeIndex && 'bg-good/15 text-good',
                                 index === activeIndex && 'bg-brand-600 text-white',
-                                index > activeIndex && 'bg-white/5 text-ink-faint',
+                                index > activeIndex && 'bg-white/5 text-ink-muted',
                             )}
                         >
                             {index < activeIndex ? <Check className="h-3 w-3" /> : index + 1}
                         </span>
-                        <span className={cn('text-[13px]', index === activeIndex ? 'font-medium text-ink' : 'text-ink-faint')}>
+                        <span className={cn('text-sm', index === activeIndex ? 'font-medium text-ink' : 'text-ink-muted')}>
                             {item.label}
                         </span>
                     </div>
@@ -524,9 +524,9 @@ function SummaryTile({ tone, value, label }: { tone: 'good' | 'warn' | 'bad'; va
         bad: 'bg-bad/10 text-bad border-bad/25',
     } as const;
     return (
-        <div className={cn('rounded-card border p-4', tones[tone])}>
-            <p className="num text-[28px] font-bold leading-none">{value}</p>
-            <p className="mt-1.5 text-[13px] opacity-80">{label}</p>
+        <div className={cn('rounded border p-4', tones[tone])}>
+            <p className="num text-[28px] font-semibold leading-none">{value}</p>
+            <p className="mt-1.5 text-sm opacity-80">{label}</p>
         </div>
     );
 }
@@ -539,7 +539,7 @@ function PreviewTable({ summary }: { summary: ParseSummary }) {
             <CardHeader>
                 <div>
                     <CardTitle>Preview</CardTitle>
-                    <p className="mt-0.5 text-[13px] text-ink-muted">
+                    <p className="mt-0.5 text-sm text-ink-muted">
                         {summary.valid.length} valid · {summary.errorCount} errors · {summary.warningCount} warnings
                     </p>
                 </div>
@@ -550,14 +550,14 @@ function PreviewTable({ summary }: { summary: ParseSummary }) {
                         .filter((row) => row.question)
                         .slice(0, 3)
                         .map((row) => (
-                            <div key={row.rowNumber} className="rounded-xl border border-line-soft bg-elevated/50 p-3.5">
-                                <p className="text-[13px] font-medium leading-relaxed">{row.question!.stem}</p>
+                            <div key={row.rowNumber} className="rounded border border-line bg-raised p-3.5">
+                                <p className="text-sm font-medium leading-relaxed">{row.question!.stem}</p>
                                 <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
                                     {row.question!.options.map((option) => (
                                         <div
                                             key={option.key}
                                             className={cn(
-                                                'flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-[12px]',
+                                                'flex items-start gap-2 rounded px-2.5 py-1.5 text-sm',
                                                 option.key === row.question!.correctKey
                                                     ? 'bg-good/10 text-good'
                                                     : 'text-ink-muted',
@@ -576,17 +576,17 @@ function PreviewTable({ summary }: { summary: ParseSummary }) {
                 </div>
 
                 {problemRows.length > 0 && (
-                    <div className="max-h-64 space-y-1.5 overflow-y-auto rounded-xl border border-line-soft bg-elevated/40 p-3">
+                    <div className="max-h-64 space-y-1.5 overflow-y-auto rounded border border-line bg-raised p-3">
                         {problemRows.slice(0, 60).map((row) =>
                             [...row.errors.map((e) => ({ ...e, level: 'error' as const })), ...row.warnings.map((w) => ({ ...w, level: 'warning' as const }))].map(
                                 (issue, index) => (
-                                    <div key={`${row.rowNumber}-${index}`} className="flex items-start gap-2 text-[12px]">
+                                    <div key={`${row.rowNumber}-${index}`} className="flex items-start gap-2 text-sm">
                                         {issue.level === 'error' ? (
                                             <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0 text-bad" />
                                         ) : (
                                             <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0 text-warn" />
                                         )}
-                                        <span className="num shrink-0 text-ink-faint">Row {issue.rowNumber}</span>
+                                        <span className="num shrink-0 text-ink-muted">Row {issue.rowNumber}</span>
                                         <span className="text-ink-muted">{issue.message}</span>
                                     </div>
                                 ),

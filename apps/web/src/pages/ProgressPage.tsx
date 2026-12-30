@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { ChartNoAxesColumn } from 'lucide-react';
 import {
     accuracyByWeek,
     activityTotals,
@@ -43,7 +42,7 @@ export function ProgressPage() {
     return (
         <div className="space-y-6">
             <header>
-                <h1 className="text-[26px] font-bold tracking-tight text-navy">My Progress</h1>
+                <h1 className="text-[26px] font-semibold text-ink">My Progress</h1>
                 {data.bank.attempted > 0 && (
                     <p className="mt-1 text-ink-muted">
                         You have tried {data.bank.attempted} of {plural(data.bank.totalQuestions, 'question')}.
@@ -53,7 +52,6 @@ export function ProgressPage() {
 
             {data.bank.attempted === 0 ? (
                 <EmptyState
-                    icon={<ChartNoAxesColumn className="h-5 w-5" />}
                     title="Nothing to show yet"
                     description="Answer a few questions and your accuracy, weak topics and revision will appear here."
                     action={<Button onClick={() => navigate('/')}>Go to today's plan</Button>}
@@ -123,7 +121,7 @@ function Accuracy({ data, today }: { data: Dashboard; today: string }) {
             {weeks.filter((week) => week.accuracy !== null).length > 1 ? (
                 <>
                     <AccuracyChart weeks={weeks} />
-                    <p className="mt-3 text-[12px] text-ink-muted">
+                    <p className="mt-3 text-sm text-ink-muted">
                         Counts every answer, including questions you had seen before. Weeks with fewer than{' '}
                         {MIN_ACCURACY_ANSWERS} answers are left out.
                     </p>
@@ -153,7 +151,7 @@ function Consistency({ data, today }: { data: Dashboard; today: string }) {
             }
         >
             <Heatmap data={heatmap} />
-            <dl className="mt-4 divide-y divide-line-soft text-[13px]">
+            <dl className="mt-4 divide-y divide-line text-sm">
                 <Fact name={`Reached your target of ${user.dailyGoal} questions`} value={plural(goalDays, 'day')} />
                 <Fact name="Current streak" value={plural(user.streak, 'day')} />
                 <Fact name="Longest streak" value={plural(user.longestStreak, 'day')} />
@@ -202,7 +200,7 @@ function Backlog({
             )}
             {summary.nextSession > 0 && (
                 <Button
-                    variant={overdue > 0 ? 'accent' : 'secondary'}
+                    variant={overdue > 0 ? 'primary' : 'secondary'}
                     className="mt-4 w-full sm:w-auto"
                     onClick={() => navigate('/review/session')}
                 >
@@ -245,7 +243,7 @@ function RecallPanel({ curve }: { curve: { bucket: string; reviews: number; reca
                 <ul className="space-y-4">
                     {gaps.map((gap) => (
                         <li key={gap.bucket}>
-                            <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13px]">
+                            <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
                                 <span className="font-medium">{GAP_NAMES[gap.bucket]}</span>
                                 <span className="num text-ink-muted">
                                     {gap.reviews >= WEAK_TOPIC.minAnswers
@@ -268,18 +266,18 @@ function RecentSessions({ attempts }: { attempts: Dashboard['recentAttempts'] })
     return (
         <Panel title="Recent sessions">
             {attempts.length ? (
-                <ul className="-my-1 divide-y divide-line-soft">
+                <ul className="-my-1 divide-y divide-line">
                     {attempts.map((attempt) => (
                         <li key={attempt.id}>
                             <Link
                                 to={`/attempt/${attempt.id}/result`}
-                                className="-mx-2 flex items-center justify-between gap-4 rounded-lg px-2 py-3 hover:bg-raised"
+                                className="-mx-2 flex items-center justify-between gap-4 rounded px-2 py-3 hover:bg-raised"
                             >
                                 <span className="min-w-0">
                                     <span className="block truncate text-sm font-medium">{attempt.testTitle}</span>
-                                    <span className="block text-[13px] text-ink-muted">{relativeDay(attempt.submittedAt)}</span>
+                                    <span className="block text-sm text-ink-muted">{relativeDay(attempt.submittedAt)}</span>
                                 </span>
-                                <span className="num shrink-0 text-[13px] text-ink-muted">
+                                <span className="num shrink-0 text-sm text-ink-muted">
                                     {attempt.correctCount + attempt.wrongCount
                                         ? `${attempt.correctCount} of ${attempt.correctCount + attempt.wrongCount + attempt.skippedCount} right`
                                         : 'Nothing answered'}
@@ -315,7 +313,7 @@ function Panel({ title, lead, children }: { title: string; lead?: string; childr
 }
 
 function Quiet({ children }: { children: ReactNode }) {
-    return <p className="py-2 text-[13px] text-ink-muted">{children}</p>;
+    return <p className="py-2 text-sm text-ink-muted">{children}</p>;
 }
 
 function ProgressSkeleton() {

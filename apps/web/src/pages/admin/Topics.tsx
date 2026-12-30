@@ -33,7 +33,7 @@ export function AdminTopics() {
     return (
         <>
             <header>
-                <h1 className="text-[26px] font-bold tracking-tight text-navy">Topics and tests</h1>
+                <h1 className="text-[26px] font-semibold text-ink">Topics and tests</h1>
                 <p className="mt-1 text-sm text-ink-muted">Select a label to rename, merge or delete it.</p>
             </header>
 
@@ -65,13 +65,13 @@ export function AdminTopics() {
                                 key={item.id}
                                 type="button"
                                 onClick={() => setLabel({ label: item, group })}
-                                className="inline-flex min-h-9 items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-left text-[13px] transition-colors hover:border-brand hover:text-brand"
+                                className="inline-flex min-h-9 items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-left text-sm transition-colors hover:border-brand hover:text-brand"
                             >
                                 {item.name}
-                                <span className="num text-[12px] text-ink-muted">{item.questionCount}</span>
+                                <span className="num text-sm text-ink-muted">{item.questionCount}</span>
                             </button>
                         ))}
-                        {!group.labels.length && <p className="text-[13px] text-ink-muted">Nothing in this group.</p>}
+                        {!group.labels.length && <p className="text-sm text-ink-muted">Nothing in this group.</p>}
                     </div>
                 </Section>
             ))}
@@ -129,16 +129,16 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
     return (
         <section>
             <div className="mb-2 flex min-h-9 items-center justify-between gap-3">
-                <h2 className="text-[15px] font-semibold text-navy">{title}</h2>
+                <h2 className="text-base font-semibold text-ink">{title}</h2>
                 {action}
             </div>
-            <Card className="divide-y divide-line-soft">{children}</Card>
+            <Card className="divide-y divide-line">{children}</Card>
         </section>
     );
 }
 
 function Nothing({ children }: { children: ReactNode }) {
-    return <p className="p-4 text-[13px] text-ink-muted lg:px-5">{children}</p>;
+    return <p className="p-4 text-sm text-ink-muted lg:px-5">{children}</p>;
 }
 
 function Row({ title, detail, busy, onEdit, onDelete }: {
@@ -152,10 +152,10 @@ function Row({ title, detail, busy, onEdit, onDelete }: {
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 lg:px-5">
             <div className="min-w-0">
                 <p className="break-words text-sm font-semibold">{title}</p>
-                <p className="mt-0.5 text-[13px] text-ink-muted">{detail}</p>
+                <p className="mt-0.5 text-sm text-ink-muted">{detail}</p>
             </div>
             <div className="flex gap-2">
-                <Button variant="outline" size="sm" aria-label={`Edit ${title}`} onClick={onEdit}>
+                <Button variant="secondary" size="sm" aria-label={`Edit ${title}`} onClick={onEdit}>
                     Edit
                 </Button>
                 <Button variant="danger" size="sm" aria-label={`Delete ${title}`} disabled={busy} onClick={onDelete}>
@@ -211,7 +211,7 @@ function LabelEditor({ label, group, onClose }: { label: LabelNode; group: Label
                                 Merge
                             </Button>
                         </div>
-                        <p className="mt-1.5 text-[13px] text-ink-muted">
+                        <p className="mt-1.5 text-sm text-ink-muted">
                             {into
                                 ? `Every "${label.name}" question moves to "${into.name}", and "${label.name}" is removed.`
                                 : 'For the same topic spelled two ways.'}
@@ -219,7 +219,7 @@ function LabelEditor({ label, group, onClose }: { label: LabelNode; group: Label
                     </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
                     <Link to={`/admin/questions?labelId=${label.id}`} className="text-sm font-semibold text-brand hover:underline">
                         See its questions
                     </Link>

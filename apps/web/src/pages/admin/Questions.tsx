@@ -60,7 +60,7 @@ export function AdminQuestions() {
         <>
             <header className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                    <h1 className="text-[26px] font-bold tracking-tight text-navy">Questions</h1>
+                    <h1 className="text-[26px] font-semibold text-ink">Questions</h1>
                     <p className="mt-1 text-sm text-ink-muted">
                         {data ? `${plural(data.total, 'question')}${filtered ? ' match' : ' shared with every learner'}` : 'Loading'}
                     </p>
@@ -95,7 +95,7 @@ export function AdminQuestions() {
                 </Select>
             </div>
             {filter.importId && (
-                <p className="text-[13px] text-ink-muted">
+                <p className="text-sm text-ink-muted">
                     Only questions from one upload.{' '}
                     <button type="button" className="font-semibold text-brand hover:underline" onClick={() => set({ importId: '' })}>
                         Show all
@@ -114,8 +114,8 @@ export function AdminQuestions() {
                 />
             ) : (
                 <Card>
-                    <div className="sticky top-0 z-10 flex min-h-14 flex-wrap items-center gap-2 rounded-t-card border-b border-line-soft bg-surface px-4 py-2 lg:px-5">
-                        <label className="mr-auto flex items-center gap-3 py-1 text-[13px] text-ink-muted">
+                    <div className="sticky top-0 z-10 flex min-h-14 flex-wrap items-center gap-2 rounded-t-card border-b border-line bg-surface px-4 py-2 lg:px-5">
+                        <label className="mr-auto flex items-center gap-3 py-1 text-sm text-ink-muted">
                             <input
                                 type="checkbox"
                                 className="h-4 w-4 accent-brand"
@@ -126,10 +126,10 @@ export function AdminQuestions() {
                         </label>
                         {chosen.length > 0 && (
                             <>
-                                <Button variant="outline" size="sm" disabled={change.isPending} onClick={() => act(chosen, 'hide')}>
+                                <Button variant="secondary" size="sm" disabled={change.isPending} onClick={() => act(chosen, 'hide')}>
                                     Hide
                                 </Button>
-                                <Button variant="outline" size="sm" disabled={change.isPending} onClick={() => act(chosen, 'show')}>
+                                <Button variant="secondary" size="sm" disabled={change.isPending} onClick={() => act(chosen, 'show')}>
                                     Show
                                 </Button>
                                 <Button variant="danger" size="sm" disabled={change.isPending} onClick={() => act(chosen, 'delete')}>
@@ -138,7 +138,7 @@ export function AdminQuestions() {
                             </>
                         )}
                     </div>
-                    <ul className="divide-y divide-line-soft">
+                    <ul className="divide-y divide-line">
                         {rows.map((question) => (
                             <li key={question.id} className="flex gap-3 px-4 py-4 lg:px-5">
                                 <input
@@ -159,24 +159,24 @@ export function AdminQuestions() {
                                     >
                                         {question.stem}
                                     </button>
-                                    <p className="mt-1 text-[13px] text-ink-muted">
+                                    <p className="mt-1 text-sm text-ink-muted">
                                         <span className="font-semibold text-good">{question.correctKey}</span>{' '}
                                         {question.options.find((option) => option.key === question.correctKey)?.text}
                                     </p>
                                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                                         {question.hiddenAt && <Badge tone="warn">Hidden</Badge>}
                                         {question.labels.map((label) => (
-                                            <span key={label.id} className="rounded-full bg-raised px-2 py-0.5 text-[12px] text-ink-muted">
+                                            <span key={label.id} className="rounded-full bg-raised px-2 py-0.5 text-sm text-ink-muted">
                                                 {label.name}
                                             </span>
                                         ))}
                                         {!question.explanation && <Badge>No explanation</Badge>}
                                         {question.learners > 0 && (
-                                            <span className="text-[12px] text-ink-muted">Answered by {plural(question.learners, 'learner')}</span>
+                                            <span className="text-sm text-ink-muted">Answered by {plural(question.learners, 'learner')}</span>
                                         )}
                                     </div>
                                 </div>
-                                <Button variant="outline" size="sm" className="shrink-0" onClick={() => setEditing(question)}>
+                                <Button variant="secondary" size="sm" className="shrink-0" onClick={() => setEditing(question)}>
                                     Edit
                                 </Button>
                             </li>

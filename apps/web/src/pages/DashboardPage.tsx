@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Library, Upload } from 'lucide-react';
+import { Check, Upload } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { dailyPlan, daysBetween, EXAMS, formatDay, practiceLeft, weekSummary, type DayStatus } from '@mantra/shared';
 import { api } from '@/lib/api';
@@ -39,7 +39,7 @@ export function DashboardPage() {
     return (
         <div className="space-y-6">
             <header>
-                <h1 className="text-[26px] font-bold tracking-tight text-navy">
+                <h1 className="text-[26px] font-semibold text-ink">
                     {greeting()}, {data.user.displayName?.split(' ')[0] ?? 'aspirant'}
                 </h1>
                 <Countdown user={data.user} today={today} />
@@ -47,7 +47,6 @@ export function DashboardPage() {
 
             {data.bank.totalQuestions === 0 ? (
                 <EmptyState
-                    icon={<Library className="h-5 w-5" />}
                     title="No questions here yet"
                     description={
                         isAdmin
@@ -69,8 +68,8 @@ export function DashboardPage() {
                     {!data.user.targetExam && (
                         <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
                             <div>
-                                <h2 className="text-[15px] font-semibold text-navy">Which exam are you preparing for?</h2>
-                                <p className="mt-0.5 text-[13px] text-ink-muted">
+                                <h2 className="text-base font-semibold text-ink">Which exam are you preparing for?</h2>
+                                <p className="mt-0.5 text-sm text-ink-muted">
                                     Add it with the date and Home counts down to it.
                                 </p>
                             </div>
@@ -83,8 +82,8 @@ export function DashboardPage() {
                     {data.resumable && (
                         <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
                             <div className="min-w-0">
-                                <h2 className="text-[15px] font-semibold text-navy">Continue where you stopped</h2>
-                                <p className="mt-0.5 text-[13px] text-ink-muted">
+                                <h2 className="text-base font-semibold text-ink">Continue where you stopped</h2>
+                                <p className="mt-0.5 text-sm text-ink-muted">
                                     {data.resumable.testTitle}, {plural(data.resumable.questionCount, 'question')}, started{' '}
                                     {relativeDay(data.resumable.startedAt)}
                                 </p>
@@ -106,8 +105,8 @@ export function DashboardPage() {
                     )}
 
                     <section>
-                        <h2 className="mb-3 text-[15px] font-semibold text-navy">Short sessions</h2>
-                        <Card className="divide-y divide-line-soft">
+                        <h2 className="mb-3 text-base font-semibold text-ink">Short sessions</h2>
+                        <Card className="divide-y divide-line">
                             <DrillRow
                                 title="Fix your mistakes"
                                 detail="Up to 20 questions you have missed, weakest first"
@@ -205,28 +204,28 @@ function Plan({ data, revision, today }: { data: Dashboard; revision?: RevisionS
     const finished = revise === 0 && fresh === 0;
 
     return (
-        <section className="rounded-2xl bg-navy px-5 py-6 text-white sm:px-7" aria-label="Today's plan">
+        <section className="rounded bg-raised px-5 py-6 sm:px-7" aria-label="Today's plan">
             <div className="flex items-baseline justify-between gap-4">
                 <h2 className="text-lg font-semibold">Today's plan</h2>
                 {total > 0 && (
-                    <p className="num text-[13px] text-white/75">
+                    <p className="num text-sm text-ink-muted">
                         {finished ? `Done, ${plural(answered, 'question')}` : `${answered} of ${total} questions`}
                     </p>
                 )}
             </div>
             {total > 0 && (
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/15">
-                    <div className="h-full rounded-full bg-white" style={{ width: `${(answered / total) * 100}%` }} />
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-line">
+                    <div className="h-full rounded-full bg-brand" style={{ width: `${(answered / total) * 100}%` }} />
                 </div>
             )}
 
-            <div className="mt-3 divide-y divide-white/15">
+            <div className="mt-3 divide-y divide-line">
                 {revise > 0 ? (
                     <PlanStep
                         title={`Revise ${plural(revise, 'question')} due now`}
                         detail={revision && reviseDetail(revision, revise)}
                     >
-                        <Button variant="accent" onClick={() => navigate('/review/session')}>
+                        <Button onClick={() => navigate('/review/session')}>
                             Start revision
                         </Button>
                     </PlanStep>
@@ -240,7 +239,7 @@ function Plan({ data, revision, today }: { data: Dashboard; revision?: RevisionS
                         detail={fresh > MAX_SET ? `In sets of ${MAX_SET}.` : 'Questions you have not tried yet.'}
                     >
                         <Button
-                            variant={revise > 0 ? 'onNavy' : 'accent'}
+                            variant={revise > 0 ? 'secondary' : 'primary'}
                             loading={quickTest.isPending}
                             onClick={() =>
                                 quickTest.mutate({
@@ -264,7 +263,7 @@ function Plan({ data, revision, today }: { data: Dashboard; revision?: RevisionS
                         title="Today's free practice done"
                         detail="More opens at midnight. With Pro your plan is sized to your own target."
                     >
-                        <Button variant="onNavy" onClick={() => navigate('/plans')}>
+                        <Button variant="secondary" onClick={() => navigate('/plans')}>
                             See Pro
                         </Button>
                     </PlanStep>
@@ -272,7 +271,7 @@ function Plan({ data, revision, today }: { data: Dashboard; revision?: RevisionS
 
                 {limits && finished && answered === 0 && (
                     <PlanStep title="Nothing is due today" detail="Go over questions you have tried before.">
-                        <Button variant="accent" onClick={() => navigate('/practice')}>
+                        <Button onClick={() => navigate('/practice')}>
                             Practise
                         </Button>
                     </PlanStep>
@@ -289,7 +288,7 @@ function Plan({ data, revision, today }: { data: Dashboard; revision?: RevisionS
                                     : `Your last one was ${sinceMock} days ago.`
                         }
                     >
-                        <Button variant={finished ? 'accent' : 'onNavy'} onClick={() => navigate('/tests')}>
+                        <Button variant={finished ? 'primary' : 'secondary'} onClick={() => navigate('/tests')}>
                             Choose a mock
                         </Button>
                     </PlanStep>
@@ -323,14 +322,14 @@ function PlanStep({
                 <span
                     className={cn(
                         'mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full',
-                        done ? 'bg-white text-navy' : 'border-2 border-white/40',
+                        done ? 'bg-brand text-on-brand' : 'border-2 border-edge',
                     )}
                 >
                     {done && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-label="Done" />}
                 </span>
                 <div>
                     <p className="font-semibold">{title}</p>
-                    {detail && <p className="mt-0.5 text-[13px] text-white/75">{detail}</p>}
+                    {detail && <p className="mt-0.5 text-sm text-ink-muted">{detail}</p>}
                 </div>
             </div>
             {children}
@@ -348,13 +347,13 @@ function LateRevision({ revision }: { revision?: RevisionSummary }) {
                 All revision
             </CardLink>
             {late.length ? (
-                <div className="divide-y divide-line-soft">
+                <div className="divide-y divide-line">
                     {late.map((topic) => (
                         <LateTopic key={topic.id ?? 'none'} topic={topic} />
                     ))}
                 </div>
             ) : (
-                <p className="mt-2 text-[13px] text-ink-muted">
+                <p className="mt-2 text-sm text-ink-muted">
                     {revision.due > 0 ? `${plural(revision.due, 'question')} due today, none late.` : 'Nothing is due right now.'}
                 </p>
             )}
@@ -377,7 +376,7 @@ function LateTopic({ topic }: { topic: RevisionTopic }) {
             </div>
             {topic.oldestReviewedAt && <RevisionTrack practisedAt={topic.oldestReviewedAt} dueAt={topic.oldestDueAt} />}
             {topic.lastReviewedAt && (
-                <p className="text-[13px] text-ink-muted">Last practised {format(parseISO(topic.lastReviewedAt), 'd MMM')}</p>
+                <p className="text-sm text-ink-muted">Last practised {format(parseISO(topic.lastReviewedAt), 'd MMM')}</p>
             )}
         </div>
     );
@@ -395,14 +394,14 @@ function Week({ data, today }: { data: Dashboard; today: string }) {
 
     return (
         <Card className="p-5">
-            <h2 className="text-[15px] font-semibold text-navy">This week</h2>
+            <h2 className="text-base font-semibold text-ink">This week</h2>
             <ul className="mt-3 flex justify-between">
                 {days.map(({ day, status }) => (
                     <li
                         key={day}
                         className={cn(
-                            'flex flex-col items-center gap-1.5 text-[12px]',
-                            day === today ? 'font-semibold text-navy' : 'text-ink-muted',
+                            'flex flex-col items-center gap-1.5 text-sm',
+                            day === today ? 'font-semibold text-ink' : 'text-ink-muted',
                         )}
                     >
                         <span className={cn('h-6 w-6 rounded-full', DAY_MARK[status].className)} />
@@ -411,7 +410,7 @@ function Week({ data, today }: { data: Dashboard; today: string }) {
                     </li>
                 ))}
             </ul>
-            <p className="mt-4 text-[13px] text-ink-muted">
+            <p className="mt-4 text-sm text-ink-muted">
                 {goalDays > 0
                     ? `You reached your daily target on ${plural(goalDays, 'day')}.`
                     : `Your daily target is ${plural(data.user.dailyGoal, 'question')}.`}
@@ -456,10 +455,10 @@ function SubjectAccuracy({ mastery }: { mastery: Dashboard['labelMastery'] }) {
 function CardLink({ to, title, children }: { to: string; title: string; children: string }) {
     return (
         <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-[15px] font-semibold text-navy">{title}</h2>
+            <h2 className="text-base font-semibold text-ink">{title}</h2>
             <Link
                 to={to}
-                className="shrink-0 text-[13px] font-semibold text-brand underline-offset-4 hover:text-brand-strong hover:underline"
+                className="shrink-0 text-sm font-semibold text-brand underline-offset-4 hover:text-brand-strong hover:underline"
             >
                 {children}
             </Link>

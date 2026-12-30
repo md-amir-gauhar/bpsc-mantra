@@ -23,9 +23,9 @@ export function DrillRow({
         >
             <span>
                 <span className={empty ? 'block text-sm font-semibold text-ink-muted' : 'block text-sm font-semibold'}>{title}</span>
-                <span className="block text-[13px] text-ink-muted">{detail}</span>
+                <span className="block text-sm text-ink-muted">{detail}</span>
             </span>
-            {!empty && <ArrowRight className="h-4 w-4 shrink-0 text-ink-faint group-hover:text-brand" />}
+            {!empty && <ArrowRight className="h-4 w-4 shrink-0 text-ink-muted group-hover:text-brand" />}
         </button>
     );
 }

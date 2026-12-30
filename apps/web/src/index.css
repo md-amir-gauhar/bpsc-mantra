@@ -1,63 +1,117 @@
 @import 'tailwindcss';
 
-@theme {
-    --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+/* The look is described in DESIGN.md. */
 
-    --color-canvas: #f7f8fa;
-    --color-surface: #ffffff;
-    --color-elevated: #f7f8fa;
-    --color-raised: #eef1f5;
-    --color-line: #d5dbe4;
-    --color-line-soft: #e3e7ed;
-
-    /* #718096 from the brief is too faint for small text, so body greys are darker. */
-    --color-ink: #202938;
-    --color-ink-muted: #4f5c73;
-    --color-ink-faint: #5a6880;
-
-    --color-navy: #142b49;
-    --color-brand: #315bce;
-    --color-brand-strong: #2748a6;
-    /* Saffron: the one next action, or something overdue. Text on it is navy. */
-    --color-accent: #e9a23b;
-    --color-accent-strong: #db9128;
-
-    --color-good: #236547;
-    --color-warn: #7a4f08;
-    --color-bad: #a33a30;
-
-    /* Only ImportPage still uses these names; drop them when it is restyled. */
-    --color-brand-200: #2748a6;
-    --color-brand-300: #315bce;
-    --color-brand-500: #315bce;
-    --color-brand-600: #315bce;
-
-    --radius-card: 0.875rem;
-
-    --shadow-plate: 0 1px 2px rgb(20 43 73 / 0.05), 0 6px 20px -12px rgb(20 43 73 / 0.18);
-
-    --animate-shimmer: shimmer 2.4s linear infinite;
+@font-face {
+    font-family: 'Hind';
+    font-weight: 400;
+    font-display: swap;
+    src: url('/fonts/hind-devanagari-400.woff2') format('woff2');
+    unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A;
 }
 
-@keyframes shimmer {
-    from {
-        background-position: 200% 0;
-    }
+@font-face {
+    font-family: 'Hind';
+    font-weight: 400;
+    font-display: swap;
+    src: url('/fonts/hind-latin-ext-400.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
 
-    to {
-        background-position: -200% 0;
-    }
+@font-face {
+    font-family: 'Hind';
+    font-weight: 400;
+    font-display: swap;
+    src: url('/fonts/hind-latin-400.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: 'Hind';
+    font-weight: 600;
+    font-display: swap;
+    src: url('/fonts/hind-devanagari-600.woff2') format('woff2');
+    unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A;
+}
+
+@font-face {
+    font-family: 'Hind';
+    font-weight: 600;
+    font-display: swap;
+    src: url('/fonts/hind-latin-ext-600.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: 'Hind';
+    font-weight: 600;
+    font-display: swap;
+    src: url('/fonts/hind-latin-600.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@theme {
+    --font-sans: 'Hind', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+
+    --color-canvas: #ffffff;
+    --color-surface: #ffffff;
+    --color-raised: #f3f5f8;
+    --color-line: #d3d8e0;
+    --color-edge: #7a8492;
+    --color-ink: #14181f;
+    --color-ink-muted: #525b69;
+    --color-brand: #1d3fa5;
+    --color-brand-strong: #15307f;
+    --color-on-brand: #ffffff;
+    --color-pick: #e8eefc;
+    --color-good: #12663f;
+    --color-good-soft: #e5f3eb;
+    --color-bad: #b3261e;
+    --color-bad-soft: #fceae8;
+    --color-warn: #8f4700;
+    --color-warn-soft: #fff0dc;
+
+    --text-sm--line-height: 1.45;
+
+    /* One corner everywhere. Bubbles use rounded-full. */
+    --radius-sm: 4px;
+    --radius-md: 4px;
+    --radius-lg: 4px;
+    --radius-xl: 4px;
+}
+
+:root[data-theme='dark'] {
+    --color-canvas: #101317;
+    --color-surface: #101317;
+    --color-raised: #1a1f26;
+    --color-line: #323a45;
+    --color-edge: #78828f;
+    --color-ink: #e8ebf0;
+    --color-ink-muted: #a8b1be;
+    --color-brand: #a3bbff;
+    --color-brand-strong: #c2d2ff;
+    --color-on-brand: #0f1a3a;
+    --color-pick: #1d2947;
+    --color-good: #80d4a7;
+    --color-good-soft: #14301f;
+    --color-bad: #ffa198;
+    --color-bad-soft: #3d1b19;
+    --color-warn: #ffc07a;
+    --color-warn-soft: #38260f;
 }
 
 @layer base {
     * {
-        border-color: var(--color-line-soft);
+        border-color: var(--color-line);
     }
 
     html {
         color-scheme: light;
         -webkit-tap-highlight-color: transparent;
+    }
+
+    html[data-theme='dark'] {
+        color-scheme: dark;
     }
 
     body {
@@ -66,6 +120,11 @@
         font-family: var(--font-sans);
         -webkit-font-smoothing: antialiased;
         min-height: 100dvh;
+    }
+
+    b,
+    strong {
+        font-weight: 600;
     }
 
     button:not(:disabled) {
@@ -79,7 +138,7 @@
     }
 
     ::selection {
-        background: rgb(49 91 206 / 0.2);
+        background: color-mix(in srgb, var(--color-brand) 25%, transparent);
     }
 
     :focus-visible {
@@ -88,27 +147,12 @@
     }
 }
 
-@utility plate {
-    background: var(--color-surface);
-    border: 1px solid var(--color-line-soft);
-    box-shadow: var(--shadow-plate);
-}
-
 @utility select-arrow {
     background: var(--color-surface)
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%234f5c73' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%237a8492' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
         no-repeat right 0.75rem center / 16px;
 }
 
 @utility num {
     font-variant-numeric: tabular-nums;
-}
-
-@utility skeleton {
-    background: linear-gradient(90deg,
-            var(--color-raised) 25%,
-            var(--color-canvas) 50%,
-            var(--color-raised) 75%);
-    background-size: 200% 100%;
-    animation: var(--animate-shimmer);
 }

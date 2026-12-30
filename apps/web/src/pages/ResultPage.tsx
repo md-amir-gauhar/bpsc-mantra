@@ -9,7 +9,7 @@ import type { ResultQuestion } from '@/lib/types';
 import { cn, formatMarks, formatMs, pct } from '@/lib/utils';
 import { Breakdown, Comparison, MarksLost, TimeReport } from '@/components/MockReport';
 import { BookmarkButton } from '@/components/BookmarkButton';
-import { Button, Card, CardBody, Segmented, Skeleton } from '@/components/ui';
+import { Button, Card, CardBody, Tabs, Skeleton } from '@/components/ui';
 
 type Filter = 'all' | 'wrong' | 'skipped' | 'marked';
 
@@ -47,8 +47,8 @@ export function ResultPage() {
             </Button>
 
             <Card className="px-5 py-6 sm:px-7">
-                <p className="text-[13px] text-ink-muted">{attempt.testTitle}</p>
-                <h1 className="mt-1 text-[26px] font-bold tracking-tight text-navy">
+                <p className="text-sm text-ink-muted">{attempt.testTitle}</p>
+                <h1 className="mt-1 text-[26px] font-semibold text-ink">
                     {attempted === 0 && attempt.score === 0
                         ? 'You did not answer any questions'
                         : practice
@@ -65,7 +65,6 @@ export function ResultPage() {
                 <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
                     {attempt.wrongCount > 0 && (
                         <Button
-                            variant="accent"
                             loading={quickTest.isPending}
                             onClick={() =>
                                 quickTest.mutate({
@@ -83,7 +82,7 @@ export function ResultPage() {
                         </Button>
                     ) : (
                         <Button
-                            variant={attempt.wrongCount > 0 ? 'secondary' : 'accent'}
+                            variant={attempt.wrongCount > 0 ? 'secondary' : 'primary'}
                             onClick={() => navigate(practice ? '/practice' : '/tests')}
                         >
                             {practice ? 'Choose another set' : 'Back to Mock Tests'}
@@ -106,10 +105,10 @@ export function ResultPage() {
 
             {attempt.wrongCount > 0 && (
                 <Card className="p-5">
-                    <h2 className="text-[15px] font-semibold text-navy">
+                    <h2 className="text-base font-semibold text-ink">
                         {topics.length ? 'Topics to revise' : 'What comes back'}
                     </h2>
-                    <p className="mt-0.5 text-[13px] text-ink-muted">
+                    <p className="mt-0.5 text-sm text-ink-muted">
                         {attempt.wrongCount === 1 ? 'The question' : `The ${attempt.wrongCount} questions`} you got wrong{' '}
                         {attempt.wrongCount === 1 ? 'returns' : 'return'} in{' '}
                         <Link to="/review" className="font-semibold text-brand underline-offset-4 hover:text-brand-strong hover:underline">
@@ -118,12 +117,12 @@ export function ResultPage() {
                         the day after this session.
                     </p>
                     {topics.length > 0 && (
-                        <ul className="mt-3 divide-y divide-line-soft text-sm">
+                        <ul className="mt-3 divide-y divide-line text-sm">
                             {topics.map((topic) => (
                                 <li key={topic.name} className="flex items-center justify-between gap-4 py-2.5 last:pb-0">
                                     <span>
                                         <span className="block font-medium">{topic.name}</span>
-                                        <span className="num block text-[13px] text-ink-muted">
+                                        <span className="num block text-sm text-ink-muted">
                                             {topic.wrong} of {topic.answered} wrong
                                         </span>
                                     </span>
@@ -148,8 +147,8 @@ export function ResultPage() {
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-[15px] font-semibold">Solutions</h2>
-                <Segmented<Filter>
+                <h2 className="text-base font-semibold">Solutions</h2>
+                <Tabs<Filter> label="Show"
                     value={filter}
                     onChange={setFilter}
                     options={[
@@ -168,16 +167,16 @@ export function ResultPage() {
                             <div className="flex items-start gap-3">
                                 <span
                                     className={cn(
-                                        'num mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md text-[12px] font-bold',
+                                        'num mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded text-sm font-semibold',
                                         question.isCorrect === true && 'bg-good/15 text-good',
                                         question.isCorrect === false && 'bg-bad/15 text-bad',
-                                        question.isCorrect === null && 'bg-ink/5 text-ink-faint',
+                                        question.isCorrect === null && 'bg-ink/5 text-ink-muted',
                                     )}
                                 >
                                     {index + 1}
                                 </span>
-                                <p className="flex-1 text-[15px] font-medium leading-relaxed">{question.stem}</p>
-                                <span className="num shrink-0 text-[12px] text-ink-faint">
+                                <p className="flex-1 text-base font-medium leading-relaxed">{question.stem}</p>
+                                <span className="num shrink-0 text-sm text-ink-muted">
                                     {formatMs(question.timeSpentMs)}
                                 </span>
                                 <BookmarkButton question={question} />
@@ -191,13 +190,13 @@ export function ResultPage() {
                                         <div
                                             key={option.key}
                                             className={cn(
-                                                'flex items-start gap-2.5 rounded-lg border px-3 py-2 text-[13px]',
+                                                'flex items-start gap-2.5 rounded border px-3 py-2 text-sm',
                                                 isCorrect && 'border-good/40 bg-good/8 text-good',
                                                 !isCorrect && isPicked && 'border-bad/40 bg-bad/8 text-bad',
-                                                !isCorrect && !isPicked && 'border-line-soft text-ink-muted',
+                                                !isCorrect && !isPicked && 'border-line text-ink-muted',
                                             )}
                                         >
-                                            <span className="num font-bold">{option.key}</span>
+                                            <span className="num font-semibold">{option.key}</span>
                                             <span className="min-w-0 flex-1 leading-relaxed">{option.text}</span>
                                             {isCorrect && <CheckCircle2 className="h-4 w-4 shrink-0" />}
                                             {!isCorrect && isPicked && <XCircle className="h-4 w-4 shrink-0" />}
@@ -207,17 +206,17 @@ export function ResultPage() {
                             </div>
 
                             {question.isCorrect === null && (
-                                <p className="text-[13px] text-ink-muted">
+                                <p className="text-sm text-ink-muted">
                                     {question.selectedKey === NOT_ATTEMPTED ? 'You chose "Not attempted".' : 'You left this blank.'}
                                 </p>
                             )}
 
                             {question.explanation && (
-                                <div className="rounded-lg border border-line-soft bg-elevated/50 px-3.5 py-3">
-                                    <p className="text-[12px] font-semibold text-ink-faint">
+                                <div className="rounded border border-line bg-raised px-3.5 py-3">
+                                    <p className="text-sm font-semibold text-ink-muted">
                                         Explanation
                                     </p>
-                                    <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">{question.explanation}</p>
+                                    <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">{question.explanation}</p>
                                 </div>
                             )}
                         </CardBody>
@@ -225,11 +224,11 @@ export function ResultPage() {
                 ))}
 
                 {!visible.length && (
-                    <p className="py-12 text-center text-[13px] text-ink-faint">Nothing in this filter.</p>
+                    <p className="py-12 text-center text-sm text-ink-muted">Nothing in this filter.</p>
                 )}
             </div>
 
-            <p className="pb-4 text-center text-[12px] text-ink-faint">
+            <p className="pb-4 text-center text-sm text-ink-muted">
                 The questions you answered are on your revision schedule.{' '}
                 <Link to="/review" className="text-brand underline-offset-4 hover:text-brand-strong hover:underline">
                     Go to Smart Revision
@@ -257,8 +256,8 @@ function topicsToRevise(questions: ResultQuestion[]) {
 function Stat({ label, value }: { label: string; value: string | number }) {
     return (
         <div>
-            <dt className="text-[13px] text-ink-muted">{label}</dt>
-            <dd className="num mt-0.5 text-lg font-semibold text-navy">{value}</dd>
+            <dt className="text-sm text-ink-muted">{label}</dt>
+            <dd className="num mt-0.5 text-lg font-semibold text-ink">{value}</dd>
         </div>
     );
 }

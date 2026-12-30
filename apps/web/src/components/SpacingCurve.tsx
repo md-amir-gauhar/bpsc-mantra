@@ -37,20 +37,20 @@ export function SpacingCurve() {
                     strokeDasharray="5 6"
                 />
                 <path d={revised} fill="none" stroke="#9DB6F2" strokeWidth="3" strokeLinejoin="round" />
-                <g className="fill-accent">
+                <g className="fill-warn">
                     {VISITS.map(({ x }) => (
                         <circle key={x} cx={x} cy={TOP} r="6.5" />
                     ))}
                 </g>
                 {/* Larger in drawing units on phones, where the drawing is shrunk. */}
-                <g className="fill-white text-[22px] sm:text-[14px]" textAnchor="middle">
+                <g className="fill-white text-[22px] sm:text-base" textAnchor="middle">
                     {VISITS.map(({ x, gap }, i) => (
                         <text key={gap} x={(x + (VISITS[i - 1]?.x ?? START)) / 2} y="236">
                             {gap}
                         </text>
                     ))}
                 </g>
-                <g className="text-[22px] sm:text-[14px]" textAnchor="end">
+                <g className="text-[22px] sm:text-base" textAnchor="end">
                     <text x={END} y="104" fill="#C5D3F7">
                         With revision
                     </text>
@@ -59,7 +59,7 @@ export function SpacingCurve() {
                     </text>
                 </g>
             </svg>
-            <figcaption className="mt-3 text-[13px] text-white/75">
+            <figcaption className="mt-3 text-sm text-ink-muted">
                 An illustration, not a measurement. Everyone forgets at a different rate, so your own gaps follow your
                 answers.
             </figcaption>

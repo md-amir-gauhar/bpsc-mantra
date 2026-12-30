@@ -7,11 +7,11 @@ export function PlansPage() {
     return (
         <div className="space-y-6">
             <header>
-                <h1 className="text-[26px] font-bold tracking-tight text-navy">Free and Pro</h1>
+                <h1 className="text-[26px] font-semibold text-ink">Free and Pro</h1>
                 {user && <p className="mt-1 max-w-2xl text-ink-muted">{planStatus(user)}</p>}
             </header>
             <PlanCards />
-            <p className="text-[13px] text-ink-muted">
+            <p className="text-sm text-ink-muted">
                 Daily limits reset at midnight. Your answers, progress and past results stay yours on either plan.
             </p>
         </div>

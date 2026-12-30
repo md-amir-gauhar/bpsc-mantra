@@ -30,7 +30,7 @@ export function BookmarkButton({ question }: { question: { id: string; bookmarke
     return (
         <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             aria-pressed={question.bookmarked}
             disabled={toggle.isPending}
             onClick={() => toggle.mutate()}

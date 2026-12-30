@@ -56,7 +56,7 @@ export function SettingsPage() {
     return (
         <div className="mx-auto max-w-2xl space-y-6">
             <header>
-                <h1 className="text-[26px] font-bold tracking-tight text-navy">Profile</h1>
+                <h1 className="text-[26px] font-semibold text-ink">Profile</h1>
                 <p className="mt-1 text-sm text-ink-muted">{me.data?.user.email}</p>
             </header>
 
@@ -118,7 +118,7 @@ export function SettingsPage() {
                             value={examDate}
                             onChange={(event) => setExamDate(event.target.value)}
                         />
-                        <p className="mt-1.5 text-[12px] text-ink-faint">
+                        <p className="mt-1.5 text-sm text-ink-muted">
                             With a date set, new revision dates fall before your exam.
                         </p>
                     </div>
@@ -136,10 +136,10 @@ export function SettingsPage() {
             <Card>
                 <CardBody className="flex items-center justify-between gap-4">
                     <div>
-                        <p className="text-[13px] font-medium">Plan</p>
-                        {me.data && <p className="mt-0.5 text-[13px] text-ink-muted">{planStatus(me.data.user)}</p>}
+                        <p className="text-sm font-medium">Plan</p>
+                        {me.data && <p className="mt-0.5 text-sm text-ink-muted">{planStatus(me.data.user)}</p>}
                     </div>
-                    <Button variant="outline" size="sm" className="shrink-0" onClick={() => navigate('/plans')}>
+                    <Button variant="secondary" size="sm" className="shrink-0" onClick={() => navigate('/plans')}>
                         Free and Pro
                     </Button>
                 </CardBody>

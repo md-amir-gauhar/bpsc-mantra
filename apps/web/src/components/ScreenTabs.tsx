@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Segmented } from '@/components/ui';
+import { Tabs } from '@/components/ui';
 
 const SCREENS = {
     home: { tab: 'Home', alt: "Home: today's plan with revision due, new questions and a weekly mock, above late topics and the week so far." },
@@ -14,7 +14,7 @@ export function ScreenTabs() {
     const [screen, setScreen] = useState<Screen>('home');
     return (
         <div>
-            <Segmented<Screen>
+            <Tabs<Screen> label="Screens"
                 value={screen}
                 onChange={setScreen}
                 options={(Object.keys(SCREENS) as Screen[]).map((value) => ({ value, label: SCREENS[value].tab }))}
@@ -27,7 +27,7 @@ export function ScreenTabs() {
                     width={390}
                     height={760}
                     loading="lazy"
-                    className="mx-auto mt-6 h-auto w-full max-w-[390px] rounded-2xl border border-line md:max-w-none"
+                    className="mx-auto mt-6 h-auto w-full max-w-[390px] rounded border border-line md:max-w-none"
                 />
             </picture>
         </div>

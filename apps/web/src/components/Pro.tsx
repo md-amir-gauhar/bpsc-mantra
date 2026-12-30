@@ -34,7 +34,7 @@ export function ProNote({ title, body }: { title: string; body: string }) {
     return (
         <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div className="max-w-xl">
-                <h2 className="text-[15px] font-semibold text-navy">{title}</h2>
+                <h2 className="text-base font-semibold text-ink">{title}</h2>
                 <p className="mt-1 text-sm text-ink-muted">{body}</p>
             </div>
             <Button variant="secondary" className="shrink-0" onClick={() => navigate('/plans')}>
@@ -48,7 +48,7 @@ export function ProNote({ title, body }: { title: string; body: string }) {
 export function FreeTargetNote({ limits, target }: { limits: PlanLimits | null | undefined; target: number }) {
     if (!limits || target <= limits.practicePerDay) return null;
     return (
-        <p className="mt-2 text-[13px] text-ink-muted">
+        <p className="mt-2 text-sm text-ink-muted">
             Free includes {limits.practicePerDay} practice and {limits.revisionPerDay} revision questions a day.
         </p>
     );

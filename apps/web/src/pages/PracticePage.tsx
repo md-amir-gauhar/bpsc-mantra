@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Library } from 'lucide-react';
 import { practiceLeft } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { PracticeLabel, SmartFilter } from '@/lib/types';
@@ -10,7 +9,7 @@ import { useQuickTest } from '@/lib/useQuickTest';
 import { pct, plural } from '@/lib/utils';
 import { DrillRow } from '@/components/DrillRow';
 import { ProNote } from '@/components/Pro';
-import { Button, Card, EmptyState, Segmented, Skeleton } from '@/components/ui';
+import { Button, Card, EmptyState, Tabs, Skeleton } from '@/components/ui';
 
 const SIZES = ['10', '20', '50'] as const;
 /** Fewer answers than this say too little to show an accuracy. */
@@ -29,7 +28,6 @@ export function PracticePage() {
     if (data.total === 0) {
         return (
             <EmptyState
-                icon={<Library className="h-5 w-5" />}
                 title="No questions here yet"
                 description={isAdmin ? 'Upload a CSV of MCQs to start.' : 'Practice opens as soon as questions are added.'}
                 action={isAdmin && <Button onClick={() => navigate('/import')}>Import a CSV</Button>}
@@ -48,18 +46,18 @@ export function PracticePage() {
         <div className="space-y-8">
             <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                    <h1 className="text-[26px] font-bold tracking-tight text-navy">Practice</h1>
+                    <h1 className="text-[26px] font-semibold text-ink">Practice</h1>
                     <p className="mt-1 text-ink-muted">Pick a set. You see the answer after each question.</p>
                 </div>
                 <div>
-                    <p className="mb-1.5 text-[13px] text-ink-muted">Questions per set</p>
-                    <Segmented value={size} onChange={setSize} options={SIZES.map((value) => ({ value, label: value }))} />
+                    <p className="mb-1.5 text-sm text-ink-muted">Questions per set</p>
+                    <Tabs label="Questions per set" value={size} onChange={setSize} options={SIZES.map((value) => ({ value, label: value }))} />
                 </div>
             </header>
 
             <FreePractice />
 
-            <Card className="divide-y divide-line-soft">
+            <Card className="divide-y divide-line">
                 <DrillRow
                     title="Random"
                     detail={`Drawn from all ${plural(data.total, 'question')}`}
@@ -100,8 +98,8 @@ export function PracticePage() {
 
             {data.papers.length > 0 && (
                 <section>
-                    <h2 className="mb-3 text-[15px] font-semibold text-navy">Previous-year questions</h2>
-                    <Card className="divide-y divide-line-soft">
+                    <h2 className="mb-3 text-base font-semibold text-ink">Previous-year questions</h2>
+                    <Card className="divide-y divide-line">
                         {data.papers.map((paper) => (
                             <DrillRow
                                 key={paper.id}
@@ -117,14 +115,14 @@ export function PracticePage() {
 
             {(data.subjects.length > 0 || looseTopics.length > 0) && (
                 <section>
-                    <h2 className="mb-3 text-[15px] font-semibold text-navy">By subject and topic</h2>
+                    <h2 className="mb-3 text-base font-semibold text-ink">By subject and topic</h2>
                     <div className="grid items-start gap-4 lg:grid-cols-2">
                         {data.subjects.map((subject) => (
-                            <Card key={subject.id} className="divide-y divide-line-soft">
+                            <Card key={subject.id} className="divide-y divide-line">
                                 <div className="flex items-center justify-between gap-4 px-5 py-4">
                                     <div>
-                                        <h3 className="font-semibold text-navy">{subject.name}</h3>
-                                        <p className="text-[13px] text-ink-muted">{progressText(subject)}</p>
+                                        <h3 className="font-semibold text-ink">{subject.name}</h3>
+                                        <p className="text-sm text-ink-muted">{progressText(subject)}</p>
                                     </div>
                                     <Button
                                         size="sm"
@@ -150,7 +148,7 @@ export function PracticePage() {
                             </Card>
                         ))}
                         {looseTopics.length > 0 && (
-                            <Card className="divide-y divide-line-soft">
+                            <Card className="divide-y divide-line">
                                 {looseTopics.map((topic) => (
                                     <DrillRow
                                         key={topic.id}
@@ -167,7 +165,7 @@ export function PracticePage() {
             )}
 
             {isAdmin && (data.topics.length === 0 || data.papers.length === 0) && (
-                <p className="rounded-xl border border-line bg-surface px-4 py-3 text-[13px] leading-relaxed text-ink-muted">
+                <p className="rounded border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-ink-muted">
                     Only admins see this. Topic practice needs Subject and Topic columns in your CSV. Previous-year practice
                     needs a column called Previous Year, such as "70th BPSC". Importing a question again adds its labels and
                     fills in a missing explanation, source or difficulty.
@@ -185,7 +183,7 @@ function FreePractice() {
 
     const left = practiceLeft(limits, data.today);
     return left > 0 ? (
-        <p className="text-[13px] text-ink-muted">
+        <p className="text-sm text-ink-muted">
             {left} of {limits.practicePerDay} free practice questions left today.
         </p>
     ) : (

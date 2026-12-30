@@ -40,12 +40,12 @@ export function MagazineFiles({ magazineId }: { magazineId: string }) {
     return (
         <div>
             <Label>Files to read</Label>
-            {files.isError && <p className="text-[13px] text-bad">{files.error.message}</p>}
-            <ul className="divide-y divide-line-soft">
+            {files.isError && <p className="text-sm text-bad">{files.error.message}</p>}
+            <ul className="divide-y divide-line">
                 {files.data?.files.map((file) => (
                     <li key={file.id} className="flex items-center gap-3 py-2 text-sm">
                         <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                        <span className="num shrink-0 text-[12px] text-ink-faint">
+                        <span className="num shrink-0 text-sm text-ink-muted">
                             {file.ready ? fileSize(file.sizeBytes) : file.id === sending?.id ? 'Uploading' : 'Not finished'}
                         </span>
                         <Button
@@ -67,7 +67,7 @@ export function MagazineFiles({ magazineId }: { magazineId: string }) {
                 <div className="py-2 text-sm" role="status">
                     <p className="mb-1.5 flex gap-3">
                         <span className="min-w-0 flex-1 truncate">{sending.name}</span>
-                        <span className="num text-[12px] text-ink-faint">{sending.percent}%</span>
+                        <span className="num text-sm text-ink-muted">{sending.percent}%</span>
                     </p>
                     <Progress value={sending.percent / 100} />
                 </div>
@@ -84,10 +84,10 @@ export function MagazineFiles({ magazineId }: { magazineId: string }) {
                     if (chosen) void add(chosen);
                 }}
             />
-            <Button type="button" size="sm" variant="outline" className="mt-2" disabled={Boolean(sending)} onClick={() => picker.current?.click()}>
+            <Button type="button" size="sm" variant="secondary" className="mt-2" disabled={Boolean(sending)} onClick={() => picker.current?.click()}>
                 <Plus className="h-4 w-4" /> Add PDF or image
             </Button>
-            <p className="mt-1.5 text-[12px] text-ink-faint">PDF, JPG, PNG or WebP, up to 50 MB. Only add what you have permission to share.</p>
+            <p className="mt-1.5 text-sm text-ink-muted">PDF, JPG, PNG or WebP, up to 50 MB. Only add what you have permission to share.</p>
         </div>
     );
 }

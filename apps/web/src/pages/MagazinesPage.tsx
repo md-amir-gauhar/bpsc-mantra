@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, BookOpen, Plus, Trash2, Upload } from 'lucide-react';
+import { AlertTriangle, Plus, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { MAGAZINE_BOX_DAYS, MONTH_NAMES } from '@mantra/shared';
 import { api } from '@/lib/api';
@@ -74,13 +74,13 @@ export function MagazinesPage() {
         <div className="space-y-6">
             <header className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                    <h1 className="text-[26px] font-bold tracking-tight text-navy">Current affairs by month</h1>
+                    <h1 className="text-[26px] font-semibold text-ink">Current affairs by month</h1>
                     <p className="mt-1 text-sm text-ink-muted">
                         Practise a whole month, or only the questions you missed. Each month comes back on its own schedule.
                     </p>
                 </div>
                 {isAdmin && <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => navigate('/import')}>
+                    <Button variant="secondary" onClick={() => navigate('/import')}>
                         <Upload className="h-4 w-4" /> Import
                     </Button>
                     <Button onClick={() => setCreateOpen(true)}>
@@ -114,7 +114,7 @@ export function MagazinesPage() {
                                             remove.mutate(magazine.id);
                                         }
                                     }}
-                                    className="-mr-1.5 -mt-1.5 grid h-9 w-9 place-items-center rounded-lg text-ink-faint transition-colors hover:bg-bad/10 hover:text-bad"
+                                    className="-mr-1.5 -mt-1.5 grid h-9 w-9 place-items-center rounded text-ink-muted transition-colors hover:bg-bad/10 hover:text-bad"
                                     aria-label="Delete magazine"
                                 >
                                     <Trash2 className="h-3.5 w-3.5" />
@@ -122,13 +122,13 @@ export function MagazinesPage() {
                             </div>
 
                             <div className="mt-3 flex-1">
-                                <p className="line-clamp-2 text-[15px] font-semibold leading-snug">{magazine.title}</p>
-                                <p className="mt-1 text-[12px] text-ink-faint">
+                                <p className="line-clamp-2 text-base font-semibold leading-snug">{magazine.title}</p>
+                                <p className="mt-1 text-sm text-ink-muted">
                                     {MONTH_NAMES[magazine.month - 1]} {magazine.year}
                                 </p>
                             </div>
 
-                            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-ink-faint">
+                            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-muted">
                                 <span className="num">{magazine.questionCount} questions</span>
                                 {magazine.wrongCount > 0 && (
                                     <span className="num flex items-center gap-1 text-warn">
@@ -140,8 +140,8 @@ export function MagazinesPage() {
                                 </span>
                             </div>
 
-                            <div className="mt-3 flex items-center justify-between gap-2 border-t border-line-soft pt-3">
-                                <span className="text-[12px] text-ink-faint">
+                            <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3">
+                                <span className="text-sm text-ink-muted">
                                     {magazine.due
                                         ? 'Due now'
                                         : magazine.nextDueAt
@@ -156,7 +156,7 @@ export function MagazinesPage() {
                                     )}
                                     <Button
                                         size="sm"
-                                        variant="outline"
+                                        variant="secondary"
                                         disabled={magazine.wrongCount === 0 || quickTest.isPending}
                                         onClick={() => startDrill(magazine, 'wrong')}
                                     >
@@ -177,7 +177,6 @@ export function MagazinesPage() {
                 </div>
             ) : (
                 <EmptyState
-                    icon={<BookOpen className="h-5 w-5" />}
                     title="No months yet"
                     description={isAdmin ? 'Create a month folder, then import a CSV into it.' : 'Months appear here as they are added.'}
                     action={
@@ -192,12 +191,12 @@ export function MagazinesPage() {
             )}
 
             <Modal open={Boolean(choosing)} onClose={() => setChoosing(null)} title={choosing?.title ?? ''}>
-                <ul className="divide-y divide-line-soft">
+                <ul className="divide-y divide-line">
                     {choosing?.files.map((file) => (
                         <li key={file.id}>
                             <Link to={`/read/${file.id}`} className="flex items-center gap-3 py-3 text-sm font-medium hover:text-brand">
                                 <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                                {file.page > 1 && <span className="num text-[12px] text-ink-faint">Page {file.page}</span>}
+                                {file.page > 1 && <span className="num text-sm text-ink-muted">Page {file.page}</span>}
                             </Link>
                         </li>
                     ))}
