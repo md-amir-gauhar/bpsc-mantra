@@ -72,6 +72,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     );
 });
 
+/** A link in a heading row or on its own. Inside a sentence use `inlineLinkClass`. */
+export const linkClass = 'inline-flex min-h-11 items-center font-semibold text-brand underline-offset-4 hover:underline';
+export const inlineLinkClass = 'font-semibold text-brand underline underline-offset-4';
+
 /* --------------------------------------------------------------- Section */
 
 /** A ruled part of a page. */
@@ -281,7 +285,8 @@ export function Modal({
     size = 'md',
 }: {
     open: boolean;
-    onClose: () => void;
+    /** Leave it out for a dialog the learner cannot close. */
+    onClose?: () => void;
     title: string;
     description?: string;
     children: ReactNode;
@@ -307,7 +312,7 @@ export function Modal({
     useEffect(() => {
         if (!open) return;
         const onKey = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') onClose();
+            if (event.key === 'Escape') onClose?.();
         };
         document.addEventListener('keydown', onKey);
         return () => document.removeEventListener('keydown', onKey);
@@ -327,7 +332,7 @@ export function Modal({
                 aria-label={title}
                 tabIndex={-1}
                 className={cn(
-                    'relative flex max-h-[90dvh] w-full flex-col rounded-t border-edge bg-surface outline-none sm:rounded sm:border',
+                    'relative flex max-h-[90dvh] w-full flex-col rounded-t border-t border-edge bg-surface outline-none sm:rounded sm:border',
                     widths[size],
                 )}
             >
@@ -336,9 +341,11 @@ export function Modal({
                         <h2 className="text-[19px] font-semibold leading-snug">{title}</h2>
                         {description && <p className="mt-0.5 text-ink-muted">{description}</p>}
                     </div>
-                    <Button variant="ghost" size="icon" className="shrink-0 text-ink" onClick={onClose} aria-label="Close">
-                        <X className="h-5 w-5" />
-                    </Button>
+                    {onClose && (
+                        <Button variant="ghost" size="icon" className="shrink-0 text-ink" onClick={onClose} aria-label="Close">
+                            <X className="h-5 w-5" />
+                        </Button>
+                    )}
                 </div>
                 <div className="overflow-y-auto px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-6">{children}</div>
             </div>

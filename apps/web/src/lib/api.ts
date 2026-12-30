@@ -50,6 +50,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const token = await getToken();
 
     const response = await fetch(`${BASE_URL}${path}`, {
+        // On a dead connection, say so rather than load forever. A big upload may take longer.
+        signal: path === '/api/imports' ? undefined : AbortSignal.timeout?.(30_000),
         ...init,
         headers: {
             ...(init.body ? { 'Content-Type': 'application/json' } : {}),
@@ -223,7 +225,10 @@ export const api = {
 
     attempts: {
         /** Timed attempts only, newest first. */
-        mocks: () => get<{ attempts: (AttemptRecord & { questionCount: number })[] }>('/api/attempts?mode=exam'),
+        mocks: () =>
+            get<{ attempts: (Omit<AttemptRecord, 'config' | 'questionOrder' | 'seed'> & { questionCount: number })[] }>(
+                '/api/attempts?mode=exam',
+            ),
         start: (
             body:
                 | { testId: string; mode: string }

@@ -24,19 +24,19 @@ export function BookmarkButton({ question }: { question: { id: string; bookmarke
             );
             void queryClient.invalidateQueries({ queryKey: ['practice'] });
         },
-        onError: () => toast.error('Could not save the bookmark. Check your connection and try again.'),
+        onError: () => toast.error('Could not save the bookmark. Check your internet and try again.'),
     });
 
     return (
         <Button
             size="sm"
-            variant="secondary"
+            variant="ghost"
             aria-pressed={question.bookmarked}
             disabled={toggle.isPending}
             onClick={() => toggle.mutate()}
-            className={cn('shrink-0 disabled:opacity-100', question.bookmarked && 'border-brand/45 text-brand hover:text-brand')}
+            className="shrink-0 disabled:opacity-100"
         >
-            <Bookmark className={cn('h-4 w-4', question.bookmarked && 'fill-current')} />
+            <Bookmark className={cn('h-5 w-5', question.bookmarked && 'fill-current')} />
             {question.bookmarked ? 'Bookmarked' : 'Bookmark'}
         </Button>
     );

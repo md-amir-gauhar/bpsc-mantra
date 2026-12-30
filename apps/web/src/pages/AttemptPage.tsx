@@ -1,618 +1,586 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AnimatePresence, motion } from 'framer-motion';
-import {
-    ArrowLeft,
-    ArrowRight,
-    Check,
-    Clock,
-    Flag,
-    Grid3x3,
-    LogOut,
-    X,
-} from 'lucide-react';
-import { toast } from 'sonner';
+import { Check, ChevronLeft, Clock, Flag, LayoutGrid, Smartphone, TriangleAlert } from 'lucide-react';
 import { NOT_ATTEMPTED } from '@mantra/shared';
-import { api } from '@/lib/api';
+import { useAuth } from '@/auth/AuthProvider';
+import { api, ApiError } from '@/lib/api';
+import {
+    forgetAttempt,
+    keepAnswers,
+    keepPaper,
+    keptAnswers,
+    keptPaper,
+    toPayload,
+    type Answers,
+    type AnswerState,
+    type Paper,
+} from '@/lib/attemptStore';
+import { useOnline } from '@/lib/pwa';
+import type { SavedAnswer } from '@/lib/types';
 import { cn, formatClock, formatMarks, plural } from '@/lib/utils';
-import type { PlayableQuestion } from '@/lib/types';
 import { BookmarkButton } from '@/components/BookmarkButton';
-import { Button, Modal, Progress } from '@/components/ui';
-
-interface AnswerState {
-    selectedKey: string | null;
-    timeSpentMs: number;
-    markedForReview: boolean;
-    guessed: boolean;
-}
+import { Bubble, Explanation, Options, QuestionNote, QuestionScreen, Stem } from '@/components/Question';
+import { countAnswers, Counts, QuestionList } from '@/components/QuestionList';
+import { Button, LoadError, Modal, Skeleton } from '@/components/ui';
 
 const EMPTY: AnswerState = { selectedKey: null, timeSpentMs: 0, markedForReview: false, guessed: false };
 
 /** Longer than this on one question means the learner walked away. The API refuses times over three hours. */
 const MAX_VISIT_MS = 10 * 60_000;
-
 /** Shorter than this and the question only flashed past. */
 const MIN_VISIT_MS = 250;
+const SEND_AFTER_MS = 2000;
+const RETRY_MS = 10_000;
 
-function timeOnQuestion(since: number) {
-    const elapsed = Date.now() - since;
-    return elapsed < MIN_VISIT_MS ? 0 : Math.min(elapsed, MAX_VISIT_MS);
-}
+/** The server took it already, from another tab or a request whose reply was lost. */
+const alreadySubmitted = (error: unknown) => error instanceof ApiError && error.status === 409;
 
 export function AttemptPage() {
     const { id = '' } = useParams();
     const navigate = useNavigate();
-    const queryClient = useQueryClient();
+    const owner = useAuth().user?.email ?? '';
 
-    const { data, isLoading, error } = useQuery({
+    const { data, isPending, error, refetch } = useQuery({
         queryKey: ['attempt', id],
-        queryFn: () => api.attempts.get(id),
+        queryFn: async (): Promise<Paper & { saved: SavedAnswer[] | null }> => {
+            try {
+                const { attempt, questions, answers } = await api.attempts.get(id);
+                return { attempt, questions, saved: answers };
+            } catch (failure) {
+                const kept = failure instanceof ApiError && failure.status < 500 ? null : keptPaper(owner, id);
+                if (kept) return { ...kept, saved: null };
+                throw failure;
+            }
+        },
         staleTime: Infinity,
+        // Coming back must show the answers saved since, not the ones from the first visit.
+        gcTime: 0,
         retry: false,
     });
 
-    const [index, setIndex] = useState(0);
-    const [answers, setAnswers] = useState<Record<string, AnswerState>>({});
-    const [paletteOpen, setPaletteOpen] = useState(false);
-    const [confirmOpen, setConfirmOpen] = useState(false);
-    const [revealed, setRevealed] = useState<Record<string, boolean>>({});
-    const [now, setNow] = useState(() => Date.now());
-
-    const enteredAt = useRef(Date.now());
-    const startedAt = useRef(Date.now());
-    const hydrated = useRef(false);
-
-    const attempt = data?.attempt;
-    const questions = useMemo(() => data?.questions ?? [], [data]);
-    const current = questions[index];
-    const practiceMode = attempt?.mode !== 'exam';
-    /** What a blank costs. When it costs something, the paper offers "Not attempted". */
-    const blankMarks = practiceMode ? 0 : (attempt?.config.blankMarks ?? 0);
-    const options = useMemo((): AnswerOption[] => {
-        if (!current || !blankMarks) return current?.options ?? [];
-        const letter = current.options.some((option) => option.key === 'E') ? '–' : 'E';
-        return [...current.options, { key: NOT_ATTEMPTED, text: 'Not attempted', letter }];
-    }, [current, blankMarks]);
-
-    // Hydrate saved answers exactly once so autosave never fights the server.
-    useEffect(() => {
-        if (!data || hydrated.current) return;
-        hydrated.current = true;
-        startedAt.current = new Date(data.attempt.startedAt).getTime();
-        const restored: Record<string, AnswerState> = {};
-        for (const answer of data.answers) {
-            restored[answer.questionId] = {
-                selectedKey: answer.selectedKey,
-                timeSpentMs: answer.timeSpentMs,
-                markedForReview: answer.markedForReview,
-                guessed: answer.guessed,
-            };
-        }
-        setAnswers(restored);
-        if (data.attempt.mode !== 'exam') {
-            // The answer has been shown, so it stays locked after a break.
-            setRevealed(
-                Object.fromEntries(
-                    data.answers.filter((a) => a.selectedKey).map((a) => [a.questionId, true]),
-                ),
-            );
-        }
-        const firstUnanswered = data.questions.findIndex((q) => !restored[q.id]?.selectedKey);
-        setIndex(firstUnanswered === -1 ? 0 : firstUnanswered);
-    }, [data]);
-
-    useEffect(() => {
-        const timer = setInterval(() => setNow(Date.now()), 1000);
-        return () => clearInterval(timer);
-    }, []);
-
-    const deadline = attempt?.config.durationMinutes
-        ? startedAt.current + attempt.config.durationMinutes * 60_000
-        : null;
-    const remaining = deadline ? deadline - now : null;
-
-    const flushTime = useCallback(
-        (questionId: string | undefined) => {
-            if (!questionId) return;
-            const elapsed = timeOnQuestion(enteredAt.current);
-            enteredAt.current = Date.now();
-            // Reading the explanation is not time spent answering.
-            if (!elapsed || revealed[questionId]) return;
-            setAnswers((current) => ({
-                ...current,
-                [questionId]: {
-                    ...(current[questionId] ?? EMPTY),
-                    timeSpentMs: (current[questionId]?.timeSpentMs ?? 0) + elapsed,
-                },
-            }));
-        },
-        [revealed],
-    );
-
-    const goTo = useCallback(
-        (next: number) => {
-            flushTime(current?.id);
-            setIndex(Math.min(Math.max(next, 0), questions.length - 1));
-            setPaletteOpen(false);
-        },
-        [current?.id, flushTime, questions.length],
-    );
-
-    const select = useCallback(
-        (key: string) => {
-            if (!current || revealed[current.id]) return;
-            setAnswers((state) => ({
-                ...state,
-                [current.id]: { ...(state[current.id] ?? EMPTY), selectedKey: key },
-            }));
-            if (practiceMode) {
-                flushTime(current.id);
-                setRevealed((state) => ({ ...state, [current.id]: true }));
-            }
-        },
-        [current, practiceMode, revealed, flushTime],
-    );
-
-    const toggleMark = useCallback(() => {
-        if (!current) return;
-        setAnswers((state) => ({
-            ...state,
-            [current.id]: {
-                ...(state[current.id] ?? EMPTY),
-                markedForReview: !(state[current.id]?.markedForReview ?? false),
-            },
-        }));
-    }, [current]);
-
-    const sync = useMutation({
-        mutationFn: (payload: unknown[]) => api.attempts.sync(id, payload),
-    });
-
-    // Debounced autosave — a refresh or dead battery costs at most a few seconds.
-    useEffect(() => {
-        if (!hydrated.current || attempt?.state !== 'in_progress') return;
-        const handle = setTimeout(() => {
-            const payload = Object.entries(answers).map(([questionId, answer]) => ({
-                questionId,
-                selectedKey: answer.selectedKey,
-                timeSpentMs: Math.round(answer.timeSpentMs),
-                markedForReview: answer.markedForReview,
-                guessed: answer.guessed,
-            }));
-            if (payload.length) sync.mutate(payload);
-        }, 3000);
-        return () => clearTimeout(handle);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [answers, attempt?.state]);
-
-    /** Every answer, including the time spent on the question still open. */
-    const collect = () =>
-        questions.map((question) => {
-            const answer = answers[question.id] ?? EMPTY;
-            const open = question.id === current?.id && !revealed[question.id];
-            return {
-                questionId: question.id,
-                selectedKey: answer.selectedKey,
-                timeSpentMs: Math.round(answer.timeSpentMs + (open ? timeOnQuestion(enteredAt.current) : 0)),
-                markedForReview: answer.markedForReview,
-                guessed: answer.guessed,
-            };
-        });
-
-    const submit = useMutation({
-        mutationFn: () => {
-            const payload = collect();
-            // Practice can be finished another day, so its time is time on questions, not the clock.
-            const durationMs = practiceMode
-                ? payload.reduce((sum, answer) => sum + answer.timeSpentMs, 0)
-                : Math.min(Date.now(), deadline ?? Infinity) - startedAt.current;
-            return api.attempts.submit(id, { answers: payload, durationMs });
-        },
-        onSuccess: () => {
-            void queryClient.invalidateQueries();
-            navigate(`/attempt/${id}/result`, { replace: true });
-        },
-        onError: (error) => toast.error(error instanceof Error ? error.message : 'Could not submit'),
-    });
-
-    const finishLater = useMutation({
-        mutationFn: () => api.attempts.sync(id, collect().filter((answer) => answer.selectedKey)),
-        onSuccess: () => {
-            queryClient.removeQueries({ queryKey: ['attempt', id] });
-            void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-            navigate('/');
-        },
-        onError: () => toast.error('Could not save your answers. Check your connection and try again.'),
-    });
-
-    // Auto-submit the moment the clock runs out.
-    useEffect(() => {
-        if (remaining !== null && remaining <= 0 && attempt?.state === 'in_progress' && !submit.isPending) {
-            toast.info("Time's up — submitting your paper");
-            submit.mutate();
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [remaining, attempt?.state]);
-
-    useEffect(() => {
-        const onKey = (event: KeyboardEvent) => {
-            if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
-            const key = event.key.toLowerCase();
-
-            if (/^[1-6]$/.test(key)) {
-                const option = options[Number(key) - 1];
-                if (option) select(option.key);
-            } else if (/^[a-f]$/.test(key)) {
-                const option = options.find((o) => letterOf(o).toLowerCase() === key);
-                if (option) select(option.key);
-            } else if (key === 'arrowright' || key === 'n') {
-                goTo(index + 1);
-            } else if (key === 'arrowleft' || key === 'p') {
-                goTo(index - 1);
-            } else if (key === 'm' && !practiceMode) {
-                toggleMark();
-            } else if (key === 'g') {
-                setPaletteOpen((open) => !open);
-            }
-        };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [options, index, goTo, select, toggleMark, practiceMode]);
-
-    // Until saved answers are in place, a tap could overwrite one.
-    if (isLoading || (data && !hydrated.current)) {
-        return (
-            <div className="grid min-h-dvh place-items-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand border-t-transparent" />
-            </div>
-        );
-    }
-
-    if (error || !attempt || !current) {
-        return (
-            <div className="grid min-h-dvh place-items-center px-6 text-center">
-                <div>
-                    <p className="text-lg font-semibold">This attempt isn't available</p>
-                    <Button className="mt-4" variant="secondary" onClick={() => navigate('/tests')}>
-                        Back to tests
-                    </Button>
-                </div>
-            </div>
-        );
-    }
-
-    if (attempt.state === 'submitted') {
-        navigate(`/attempt/${id}/result`, { replace: true });
-        return null;
-    }
-
-    const chosen = questions.filter((q) => answers[q.id]?.selectedKey).length;
-    const declined = questions.filter((q) => answers[q.id]?.selectedKey === NOT_ATTEMPTED).length;
-    const answered = chosen - declined;
-    const blank = questions.length - chosen;
-    const marked = questions.filter((q) => answers[q.id]?.markedForReview).length;
-    const answer = answers[current.id] ?? EMPTY;
-    const showFeedback = practiceMode && revealed[current.id] && current.correctKey;
+    if (data?.attempt.state === 'submitted') return <Navigate to={`/attempt/${id}/result`} replace />;
+    if (data?.questions.length) return <Player key={id} paper={data} saved={data.saved} owner={owner} />;
 
     return (
-        <div className="flex min-h-dvh flex-col">
-            <header className="sticky top-0 z-30 border-b border-line bg-surface">
-                <div className="mx-auto flex w-full max-w-5xl items-center gap-3 px-4 py-3">
-                    <Button variant="ghost" size="icon" onClick={() => setConfirmOpen(true)} aria-label="Exit">
-                        <LogOut className="h-4 w-4" />
-                    </Button>
-
-                    <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold">{attempt.testTitle}</p>
-                        <p className="num truncate text-sm text-ink-muted">
-                            {answered}/{questions.length}
-                            <span className={cn(remaining !== null && 'hidden sm:inline')}> answered</span>
-                            {marked > 0 && <span className="hidden sm:inline"> · {marked} marked</span>}
-                        </p>
-                    </div>
-
-                    {remaining !== null && (
-                        <div
-                            className={cn(
-                                'num flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-sm font-semibold tabular-nums',
-                                remaining < 60_000
-                                    ? 'animate-pulse border-bad/40 bg-bad/10 text-bad'
-                                    : remaining < 300_000
-                                        ? 'border-warn/30 bg-warn/10 text-warn'
-                                        : 'border-line bg-raised text-ink-muted',
-                            )}
-                        >
-                            <Clock className="h-3.5 w-3.5" />
-                            {formatClock(Math.max(0, remaining))}
-                        </div>
-                    )}
-
-                    <Button variant="secondary" size="sm" aria-label="Question palette" onClick={() => setPaletteOpen(true)}>
-                        <Grid3x3 className="h-4 w-4" />
-                        <span className="hidden sm:inline">Palette</span>
-                    </Button>
-                    <Button size="sm" onClick={() => setConfirmOpen(true)}>
-                        {practiceMode ? 'Finish' : 'Submit'}
-                    </Button>
+        <main className="mx-auto max-w-[720px] px-4 py-6">
+            {isPending ? (
+                <div className="space-y-3">
+                    <Skeleton className="h-6 w-40" />
+                    <Skeleton className="h-24" />
+                    <Skeleton className="h-60" />
                 </div>
-                <Progress value={chosen / questions.length} className="h-[3px] rounded-none" />
-            </header>
+            ) : (
+                <>
+                    <LoadError title="Could not open this set" error={error} onRetry={() => void refetch()} />
+                    <Button variant="ghost" className="mt-3" onClick={() => navigate('/')}>
+                        Home
+                    </Button>
+                </>
+            )}
+        </main>
+    );
+}
 
-            <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-8">
-                <AnimatePresence mode="wait" initial={false}>
-                    <motion.div
-                        key={current.id}
-                        initial={{ opacity: 0, x: 16 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: -16 }}
-                        transition={{ duration: 0.18 }}
-                        className="flex-1"
-                    >
-                        <div className="mb-4 flex items-center justify-between">
-                            <span className="num shrink-0 text-sm font-semibold text-ink-muted">
-                                Question {index + 1}
-                                <span className="text-ink-muted"> / {questions.length}</span>
-                            </span>
-                            <div className="flex gap-2">
-                                {!practiceMode && (
+type Dialog = 'list' | 'finish' | 'leave';
+type Saving = 'saved' | 'saving' | 'phone' | 'failed';
+
+/** Answers the server has, with any it does not have yet on top. */
+function restore(saved: SavedAnswer[] | null, kept: ReturnType<typeof keptAnswers>): { answers: Answers; unsent: Set<string> } {
+    if (!saved) return { answers: kept?.answers ?? {}, unsent: new Set(kept?.unsent) };
+    const answers: Answers = Object.fromEntries(
+        saved.map(({ questionId, selectedKey, timeSpentMs, markedForReview, guessed }) => [
+            questionId,
+            { selectedKey, timeSpentMs, markedForReview, guessed },
+        ]),
+    );
+    for (const questionId of kept?.unsent ?? []) answers[questionId] = kept!.answers[questionId] ?? EMPTY;
+    return { answers, unsent: new Set(kept?.unsent) };
+}
+
+function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | null; owner: string }) {
+    const { attempt, questions } = paper;
+    const { id, config } = attempt;
+    const navigate = useNavigate();
+    const queryClient = useQueryClient();
+    const online = useOnline();
+
+    const [first] = useState(() => restore(saved, keptAnswers(owner, id)));
+    const [answers, setAnswers] = useState(first.answers);
+    const [index, setIndex] = useState(() => Math.max(0, questions.findIndex((q) => !first.answers[q.id]?.selectedKey)));
+    const [dialog, setDialog] = useState<Dialog | null>(null);
+    const [saving, setSaving] = useState<Saving>(first.unsent.size ? 'saving' : 'saved');
+
+    const current = questions[index]!;
+    const answer = answers[current.id] ?? EMPTY;
+    const timed = attempt.mode === 'exam';
+    /** What a blank costs. When it costs something, the paper offers E, "Not attempted". */
+    const blankMarks = timed ? (config.blankMarks ?? 0) : 0;
+    const skipLetter = current.options.some((option) => option.key === 'E') ? '–' : 'E';
+    const startedAt = new Date(attempt.startedAt).getTime();
+    const deadline = config.durationMinutes ? startedAt + config.durationMinutes * 60_000 : null;
+    const [timeUp, setTimeUp] = useState(() => deadline !== null && Date.now() >= deadline);
+    const onTimeUp = useCallback(() => setTimeUp(true), []);
+    /** In practice the answer is shown at once, so it can no longer change. */
+    const shown = !timed && answer.selectedKey !== null;
+
+    /* ---- Saving: on the phone at once, on the server when it can be reached ---- */
+
+    const latest = useRef(answers);
+    latest.current = answers;
+    const unsent = useRef(first.unsent);
+    const sending = useRef(false);
+
+    useEffect(() => void keepPaper(owner, id, { attempt, questions }), [owner, id, attempt, questions]);
+
+    const send = useCallback(async () => {
+        // One at a time, so an older answer can never arrive after a newer one.
+        if (sending.current || !unsent.current.size) return;
+        sending.current = true;
+        const batch = latest.current;
+        const ids = [...unsent.current];
+        try {
+            await api.attempts.sync(id, toPayload(batch, ids));
+            for (const questionId of ids) if (latest.current[questionId] === batch[questionId]) unsent.current.delete(questionId);
+            keepAnswers(owner, id, latest.current, unsent.current);
+            setSaving(unsent.current.size ? 'saving' : 'saved');
+        } catch (error) {
+            if (alreadySubmitted(error)) void queryClient.invalidateQueries({ queryKey: ['attempt', id] });
+            else setSaving(keepAnswers(owner, id, latest.current, unsent.current) ? 'phone' : 'failed');
+        } finally {
+            sending.current = false;
+        }
+    }, [id, owner, queryClient]);
+
+    useEffect(() => {
+        if (!unsent.current.size) return;
+        keepAnswers(owner, id, answers, unsent.current);
+        setSaving((now) => (now === 'saved' ? 'saving' : now));
+        const timer = setTimeout(() => void send(), SEND_AFTER_MS);
+        return () => clearTimeout(timer);
+    }, [answers, owner, id, send]);
+
+    // Answers left over from a lost connection, or given while an earlier batch was on its way.
+    useEffect(() => {
+        if (saving === 'saved') return;
+        if (online && saving !== 'saving') void send();
+        const timer = setInterval(() => void send(), RETRY_MS);
+        return () => clearInterval(timer);
+    }, [saving, online, send]);
+
+    const change = useCallback((questionId: string, patch: Partial<AnswerState>, addMs = 0) => {
+        unsent.current.add(questionId);
+        setAnswers((state) => {
+            const before = state[questionId] ?? EMPTY;
+            return { ...state, [questionId]: { ...before, ...patch, timeSpentMs: before.timeSpentMs + addMs } };
+        });
+    }, []);
+
+    /* ---- Answering ---- */
+
+    const enteredAt = useRef(Date.now());
+    /** Time on the open question since it was last counted. Reading the explanation is not time spent answering. */
+    const visitMs = () => {
+        if (shown) return 0;
+        const elapsed = Math.min(Date.now(), deadline ?? Infinity) - enteredAt.current;
+        return elapsed < MIN_VISIT_MS ? 0 : Math.min(elapsed, MAX_VISIT_MS);
+    };
+
+    const goTo = (next: number) => {
+        setDialog(null);
+        if (next < 0 || next >= questions.length || next === index) return;
+        const elapsed = visitMs();
+        if (elapsed) change(current.id, {}, elapsed);
+        enteredAt.current = Date.now();
+        setIndex(next);
+        window.scrollTo(0, 0);
+    };
+    const pick = useRef(goTo);
+    pick.current = goTo;
+    const onPick = useCallback((next: number) => pick.current(next), []);
+
+    const select = (key: string) => {
+        if (shown || timeUp || key === answer.selectedKey) return;
+        change(current.id, { selectedKey: key }, visitMs());
+        enteredAt.current = Date.now();
+    };
+
+    const toggleMark = () => {
+        if (!timeUp) change(current.id, { markedForReview: !answer.markedForReview });
+    };
+
+    /* ---- Finishing ---- */
+
+    const submit = useMutation({
+        mutationFn: async () => {
+            const openMs = visitMs();
+            const payload = questions.map(({ id: questionId }) => {
+                const given = answers[questionId] ?? EMPTY;
+                const ms = given.timeSpentMs + (questionId === current.id ? openMs : 0);
+                return { questionId, ...given, timeSpentMs: Math.round(ms) };
+            });
+            // Practice can be finished another day, so its time is time on questions, not the clock.
+            const durationMs = timed
+                ? Math.min(Date.now(), deadline ?? Infinity) - startedAt
+                : payload.reduce((total, given) => total + given.timeSpentMs, 0);
+            await api.attempts.submit(id, { answers: payload, durationMs }).catch((error: unknown) => {
+                if (!alreadySubmitted(error)) throw error;
+            });
+        },
+        onSuccess: () => {
+            unsent.current.clear();
+            forgetAttempt(owner, id);
+            void queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'attempt' });
+            navigate(`/attempt/${id}/result`, { replace: true });
+        },
+    });
+    const { mutate: submitNow, isPending: submitting, isError: notSubmitted } = submit;
+
+    // The paper goes in the moment the clock runs out, or as soon after as there is a connection.
+    useEffect(() => {
+        if (!timeUp || submitting) return;
+        if (!notSubmitted) return submitNow();
+        const timer = setTimeout(submitNow, online ? RETRY_MS / 2 : RETRY_MS);
+        return () => clearTimeout(timer);
+    }, [timeUp, submitting, notSubmitted, online, submitNow]);
+
+    const leave = () => {
+        void send().finally(() => queryClient.invalidateQueries({ queryKey: ['dashboard'] }));
+        navigate('/');
+    };
+
+    /* ---- Keyboard ---- */
+
+    const onKey = useRef<(event: KeyboardEvent) => void>(undefined);
+    onKey.current = (event) => {
+        if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+        if (event.metaKey || event.ctrlKey || event.altKey || timeUp) return;
+        const key = event.key.toLowerCase();
+        if (key === 'g') return setDialog((open) => (open ? null : 'list'));
+        if (dialog) return;
+        const keys = [...current.options.map((option) => option.key), ...(blankMarks > 0 ? [NOT_ATTEMPTED] : [])];
+        if (/^[1-6]$/.test(key)) {
+            const chosen = keys[Number(key) - 1];
+            if (chosen) select(chosen);
+        } else if (/^[a-f]$/.test(key)) {
+            const own = current.options.find((option) => option.key.toLowerCase() === key);
+            if (own) select(own.key);
+            else if (key === 'e' && blankMarks > 0) select(NOT_ATTEMPTED);
+        } else if (key === 'arrowright' || key === 'n') goTo(index + 1);
+        else if (key === 'arrowleft' || key === 'p') goTo(index - 1);
+        else if (key === 'm' && timed) toggleMark();
+    };
+    useEffect(() => {
+        const listen = (event: KeyboardEvent) => onKey.current?.(event);
+        window.addEventListener('keydown', listen);
+        return () => window.removeEventListener('keydown', listen);
+    }, []);
+
+    const { answered, skipped, blank } = countAnswers(questions, answers);
+    const last = index === questions.length - 1;
+    const list = (
+        <QuestionList
+            questions={questions}
+            answers={answers}
+            index={index}
+            timed={timed}
+            blankMarks={blankMarks}
+            onPick={onPick}
+        />
+    );
+    const previous = (
+        <Button variant="secondary" className="w-12 shrink-0 px-0" disabled={index === 0} onClick={() => goTo(index - 1)} aria-label="Previous question">
+            <ChevronLeft className="h-5 w-5" />
+        </Button>
+    );
+    const next = (
+        <Button className="min-w-[84px] shrink-0" onClick={() => (last ? setDialog('finish') : goTo(index + 1))}>
+            {last ? (timed ? 'Submit' : 'Finish') : 'Next'}
+        </Button>
+    );
+
+    return (
+        <>
+            <QuestionScreen
+                onClose={() => setDialog(timed ? 'leave' : 'finish')}
+                closeLabel="Leave"
+                progress={(answered + skipped) / questions.length}
+                header={
+                    <>
+                        {deadline !== null ? (
+                            <Countdown deadline={deadline} onTimeUp={onTimeUp} />
+                        ) : (
+                            <p className="min-w-0 flex-1 truncate font-semibold">{attempt.testTitle}</p>
+                        )}
+                        {deadline !== null && <p className="hidden min-w-0 flex-1 truncate text-ink-muted sm:block">{attempt.testTitle}</p>}
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className={cn('num ml-auto shrink-0 px-2', timed && 'lg:hidden')}
+                            aria-label={`Question list, ${answered + skipped} of ${questions.length} done`}
+                            onClick={() => setDialog('list')}
+                        >
+                            <LayoutGrid className="h-5 w-5" /> {answered + skipped}/{questions.length}
+                        </Button>
+                        <Button variant="ghost" size="sm" className="shrink-0 px-2" onClick={() => setDialog('finish')}>
+                            {timed ? 'Submit' : 'Finish'}
+                        </Button>
+                    </>
+                }
+                aside={timed && list}
+                footer={
+                    timed ? (
+                        <>
+                            <Cost selectedKey={answer.selectedKey} letter={skipLetter} config={config} blankMarks={blankMarks} />
+                            <div className="flex items-center gap-2 px-4 py-2.5">
+                                {previous}
+                                {blankMarks > 0 ? (
                                     <button
                                         type="button"
-                                        onClick={toggleMark}
+                                        aria-pressed={answer.selectedKey === NOT_ATTEMPTED}
+                                        onClick={() => select(NOT_ATTEMPTED)}
                                         className={cn(
-                                            'inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-sm transition-colors',
-                                            answer.markedForReview
-                                                ? 'border-warn/40 bg-warn/10 text-warn'
-                                                : 'border-line bg-surface text-ink-muted hover:border-edge hover:bg-raised hover:text-ink',
+                                            'flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded border px-2 text-left leading-tight',
+                                            answer.selectedKey === NOT_ATTEMPTED ? 'border-brand bg-pick' : 'border-edge hover:bg-raised',
                                         )}
                                     >
-                                        <Flag className="h-3.5 w-3.5" />
-                                        {answer.markedForReview ? 'Marked' : 'Mark'}
-                                            {!answer.markedForReview && <span className="hidden sm:inline">for review</span>}
+                                        <Bubble mark={answer.selectedKey === NOT_ATTEMPTED ? 'picked' : 'plain'}>{skipLetter}</Bubble>
+                                        <span>
+                                            <span className="block font-semibold">Not attempted</span>
+                                            <span className="block text-sm">0 marks</span>
+                                        </span>
                                     </button>
+                                ) : (
+                                    <span className="flex-1" />
                                 )}
-                                <BookmarkButton question={current} />
+                                {next}
                             </div>
-                        </div>
-
-                        <p className="text-[17px] font-medium leading-[1.6]">{current.stem}</p>
-
-                        <div className="mt-6 space-y-2.5">
-                            {options.map((option, optionIndex) => (
-                                <OptionRow
-                                    key={option.key}
-                                    option={option}
-                                    index={optionIndex}
-                                    selected={answer.selectedKey === option.key}
-                                    state={
-                                        showFeedback
-                                            ? option.key === current.correctKey
-                                                ? 'correct'
-                                                : answer.selectedKey === option.key
-                                                    ? 'wrong'
-                                                    : 'idle'
-                                            : 'idle'
-                                    }
-                                    onSelect={() => select(option.key)}
-                                />
-                            ))}
-                        </div>
-
-                        {showFeedback && (
-                            <motion.div
-                                initial={{ opacity: 0, y: 8 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                className={cn(
-                                    'mt-5 rounded border p-4',
-                                    answer.selectedKey === current.correctKey
-                                        ? 'border-good/25 bg-good/8'
-                                        : 'border-bad/25 bg-bad/8',
-                                )}
-                            >
-                                <p className="flex items-center gap-2 text-sm font-semibold">
-                                    {answer.selectedKey === current.correctKey ? (
-                                        <>
-                                            <Check className="h-4 w-4 text-good" /> Correct
-                                        </>
-                                    ) : (
-                                        <>
-                                            <X className="h-4 w-4 text-bad" /> Answer is {current.correctKey}
-                                        </>
-                                    )}
-                                </p>
-                                {current.explanation && (
-                                    <p className="mt-2 text-sm leading-relaxed text-ink-muted">{current.explanation}</p>
-                                )}
-                            </motion.div>
-                        )}
-                    </motion.div>
-                </AnimatePresence>
-
-                <div className="mt-8 flex items-center justify-between gap-3 border-t border-line pt-5">
-                    <Button variant="secondary" onClick={() => goTo(index - 1)} disabled={index === 0}>
-                        <ArrowLeft className="h-4 w-4" /> Previous
-                    </Button>
-
-                    <span className="hidden text-sm text-ink-muted sm:block">
-                        Keys <Kbd>1-4</Kbd> answer · <Kbd>N</Kbd>/<Kbd>P</Kbd> move ·{' '}
-                        {!practiceMode && (
-                            <>
-                                <Kbd>M</Kbd> mark ·{' '}
-                            </>
-                        )}
-                        <Kbd>G</Kbd> palette
-                    </span>
-
-                    {index === questions.length - 1 ? (
-                        <Button onClick={() => setConfirmOpen(true)}>
-                            Finish <Check className="h-4 w-4" />
-                        </Button>
+                        </>
                     ) : (
-                        <Button onClick={() => goTo(index + 1)}>
-                            Next <ArrowRight className="h-4 w-4" />
-                        </Button>
-                    )}
-                </div>
-            </main>
-
-            <Modal open={paletteOpen} onClose={() => setPaletteOpen(false)} title="Question palette">
-                <div className="mb-4 flex flex-wrap gap-3 text-sm text-ink-muted">
-                    <LegendDot className="bg-good/25 border-good/50" label="Answered" />
-                    {!practiceMode && <LegendDot className="rounded-full border-warn bg-warn" label="Marked" />}
-                    {blankMarks > 0 && <LegendDot className="bg-ink/20 border-ink-muted" label="Not attempted" />}
-                    <LegendDot className="bg-ink/5 border-line" label={blankMarks > 0 ? 'Blank' : 'Not answered'} />
-                </div>
-                <div className="grid grid-cols-8 gap-2 sm:grid-cols-10">
-                    {questions.map((question, questionIndex) => {
-                        const state = answers[question.id];
-                        return (
-                            <button
-                                key={question.id}
-                                type="button"
-                                onClick={() => goTo(questionIndex)}
-                                className={cn(
-                                    'num relative grid h-10 place-items-center rounded border text-sm font-semibold transition-colors hover:border-brand',
-                                    questionIndex === index && 'ring-2 ring-brand ring-offset-2 ring-offset-surface',
-                                    state?.selectedKey === NOT_ATTEMPTED
-                                        ? 'border-ink-muted bg-ink/20 text-ink'
-                                        : state?.selectedKey
-                                            ? 'border-good/50 bg-good/20 text-good'
-                                            : 'border-line bg-ink/5 text-ink-muted',
+                        <div className="flex items-center gap-3 px-4 py-2.5">
+                            {previous}
+                            <p className="flex-1 text-[15px] leading-snug" role="status">
+                                {!shown ? (
+                                    <span className="text-ink-muted">Choose an answer, or skip it.</span>
+                                ) : answer.selectedKey === current.correctKey ? (
+                                    <b className="text-good">Right.</b>
+                                ) : (
+                                    <>
+                                        <b className="text-bad">Wrong.</b> It comes back in Revise.
+                                    </>
                                 )}
+                            </p>
+                            {next}
+                        </div>
+                    )
+                }
+            >
+                <div className="mb-3 flex min-h-11 items-center justify-between gap-2">
+                    <div className="text-sm leading-snug">
+                        <p className="num text-ink-muted">
+                            Question {index + 1} of {questions.length}
+                        </p>
+                        <SaveNote state={saving} started={answered + skipped > 0} />
+                    </div>
+                    <div className="-mr-2 flex">
+                        {timed && (
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="px-2"
+                                aria-pressed={answer.markedForReview}
+                                onClick={toggleMark}
                             >
-                                {questionIndex + 1}
-                                {state?.markedForReview && (
-                                    <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-surface bg-warn">
-                                        <span className="sr-only">, marked for review</span>
-                                    </span>
-                                )}
-                            </button>
-                        );
-                    })}
+                                <Flag className={cn('h-5 w-5', answer.markedForReview && 'fill-current')} />
+                                {answer.markedForReview ? 'Marked' : 'Mark'}
+                            </Button>
+                        )}
+                        <BookmarkButton question={current} />
+                    </div>
+                </div>
+                <Stem>{current.stem}</Stem>
+                <Options
+                    options={current.options}
+                    selected={answer.selectedKey}
+                    correctKey={shown ? current.correctKey : undefined}
+                    onSelect={select}
+                />
+                {shown && (
+                    <>
+                        <Explanation>{current.explanation}</Explanation>
+                        <div className="-ml-3 mt-3 [&>div]:ml-3 [&>p]:mb-1 [&>p]:ml-3">
+                            <QuestionNote key={current.id} questionId={current.id} />
+                        </div>
+                    </>
+                )}
+                <p className="mt-6 hidden text-sm text-ink-muted lg:block">
+                    Keys: {current.options.map((option) => option.key).join(' ')}
+                    {blankMarks > 0 && skipLetter === 'E' && ' E'} to answer, N next, P previous{timed && ', M mark'}, G question list
+                </p>
+            </QuestionScreen>
+
+            <Modal open={dialog === 'list'} onClose={() => setDialog(null)} title="Questions" size="lg">
+                {list}
+            </Modal>
+
+            <Modal
+                open={dialog === 'leave'}
+                onClose={() => setDialog(null)}
+                title="Leave this paper?"
+                description={
+                    deadline !== null
+                        ? 'The clock keeps running. You can come back from Home until the time is up.'
+                        : 'Your answers are kept. You can come back from Home.'
+                }
+            >
+                <div className="flex flex-col gap-2 sm:flex-row-reverse">
+                    <Button onClick={() => setDialog(null)}>Stay</Button>
+                    <Button variant="secondary" onClick={leave}>
+                        Leave
+                    </Button>
                 </div>
             </Modal>
 
             <Modal
-                open={confirmOpen}
-                onClose={() => setConfirmOpen(false)}
-                title={practiceMode ? 'Finish this session?' : 'Submit this paper?'}
-                description={
-                    blank === 0
-                        ? declined > 0
-                            ? 'No question is blank.'
-                            : 'Every question is answered.'
-                        : blankMarks > 0
-                            ? `${plural(blank, 'question')} left blank, and each one costs ${formatMarks(blankMarks)} mark. Choose "Not attempted" to skip without losing marks.`
-                            : `${plural(blank, 'question')} left unanswered.${practiceMode ? ' They will not count as wrong.' : ''}`
-                }
+                open={dialog === 'finish' && !timeUp}
+                onClose={() => setDialog(null)}
+                title={timed ? 'Submit this paper?' : 'Finish this set?'}
+                description={finishText(timed, blank, blankMarks)}
             >
-                <div className={cn('grid gap-3 text-center', practiceMode ? 'grid-cols-2' : 'grid-cols-3')}>
-                    <MiniStat value={answered} label="Answered" tone="text-good" />
-                    {blankMarks > 0 && <MiniStat value={declined} label="Not attempted" tone="text-ink-muted" />}
-                    <MiniStat
-                        value={blank}
-                        label={blankMarks > 0 ? 'Blank' : 'Skipped'}
-                        tone={blankMarks > 0 && blank > 0 ? 'text-bad' : 'text-ink-muted'}
-                    />
-                    {!practiceMode && !blankMarks && <MiniStat value={marked} label="Marked" tone="text-warn" />}
-                </div>
-                <div className="mt-6 flex justify-end gap-2">
-                    {practiceMode ? (
-                        <Button variant="secondary" loading={finishLater.isPending} onClick={() => finishLater.mutate()}>
+                <Counts questions={questions} answers={answers} blankMarks={blankMarks} />
+                {notSubmitted && <NotSubmitted error={submit.error} />}
+                <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
+                    <Button loading={submitting} onClick={() => submitNow()}>
+                        {timed ? 'Submit paper' : 'Finish'}
+                    </Button>
+                    {!timed ? (
+                        <Button variant="secondary" onClick={leave}>
                             Finish later
                         </Button>
                     ) : blankMarks > 0 && blank > 0 ? (
-                        <Button
-                            variant="secondary"
-                            onClick={() => {
-                                setConfirmOpen(false);
-                                goTo(questions.findIndex((q) => !answers[q.id]?.selectedKey));
-                            }}
-                        >
+                        <Button variant="secondary" onClick={() => goTo(questions.findIndex((q) => !answers[q.id]?.selectedKey))}>
                             Go to blanks
                         </Button>
                     ) : (
-                        <Button variant="ghost" onClick={() => setConfirmOpen(false)}>
+                        <Button variant="secondary" onClick={() => setDialog(null)}>
                             Keep going
                         </Button>
                     )}
-                    <Button loading={submit.isPending} onClick={() => submit.mutate()}>
-                        {practiceMode ? 'Finish' : 'Submit paper'}
-                    </Button>
                 </div>
             </Modal>
-        </div>
+
+            <Modal open={timeUp} title="Time is up" description="Your answers are locked and are being submitted.">
+                {notSubmitted && <NotSubmitted error={submit.error} waiting />}
+                <Button className="mt-4 w-full" loading={submitting} onClick={() => submitNow()}>
+                    Submit now
+                </Button>
+            </Modal>
+        </>
     );
 }
 
-/** `letter` is set when the printed letter is not the stored key. */
-type AnswerOption = { key: string; text: string; letter?: string };
-const letterOf = (option: AnswerOption) => option.letter ?? option.key;
+function finishText(timed: boolean, blank: number, blankMarks: number): string {
+    if (blank === 0) return timed ? 'No question is blank.' : 'You answered every question.';
+    if (blankMarks > 0) {
+        return `${plural(blank, 'question')} blank. ${blank === 1 ? 'It costs' : 'They cost'} ${formatMarks(blank * blankMarks)} ${blank * blankMarks > 1 ? 'marks' : 'mark'} if you submit now. Choose E on a question to lose nothing.`;
+    }
+    return `${plural(blank, 'question')} not answered. ${blank === 1 ? 'It does' : 'They do'} not count as wrong.`;
+}
 
-function OptionRow({
-    option,
-    index,
-    selected,
-    state,
-    onSelect,
-}: {
-    option: AnswerOption;
-    index: number;
-    selected: boolean;
-    state: 'idle' | 'correct' | 'wrong';
-    onSelect: () => void;
-}) {
+function NotSubmitted({ error, waiting }: { error: Error | null; waiting?: boolean }) {
     return (
-        <button
-            type="button"
-            onClick={onSelect}
+        <p role="alert" className="mt-4 rounded bg-warn-soft px-3 py-2.5 text-warn">
+            <b>Not submitted yet.</b>{' '}
+            {error instanceof ApiError && error.status < 500
+                ? error.message
+                : waiting
+                  ? 'Your answers are safe on this phone. Keep this page open: they go in as soon as you are connected.'
+                  : 'Your answers are safe on this phone. Check your internet and try again.'}
+        </p>
+    );
+}
+
+/** Ticks on its own, so the question is not drawn again every second. */
+function Countdown({ deadline, onTimeUp }: { deadline: number; onTimeUp: () => void }) {
+    const [left, setLeft] = useState(() => deadline - Date.now());
+    useEffect(() => {
+        const timer = setInterval(() => setLeft(deadline - Date.now()), 1000);
+        return () => clearInterval(timer);
+    }, [deadline]);
+    const over = left <= 0;
+    useEffect(() => {
+        if (over) onTimeUp();
+    }, [over, onTimeUp]);
+
+    return (
+        <p
+            role="timer"
+            aria-label="Time left"
             className={cn(
-                'group flex w-full items-start gap-3 rounded border p-3.5 text-left transition-all',
-                state === 'correct' && 'border-good/45 bg-good/8',
-                state === 'wrong' && 'border-bad/45 bg-bad/8',
-                state === 'idle' && selected && 'border-brand/60 bg-brand/10',
-                state === 'idle' && !selected && 'border-line bg-surface hover:border-brand hover:bg-brand/5',
+                'num flex shrink-0 items-center gap-1.5 rounded px-2 py-1 text-[17px] font-semibold',
+                left < 60_000 ? 'bg-bad-soft text-bad' : left < 300_000 && 'bg-warn-soft text-warn',
             )}
         >
-            <span
-                className={cn(
-                    'num grid h-6 w-6 shrink-0 place-items-center rounded text-sm font-semibold transition-colors',
-                    state === 'correct' && 'bg-good text-white',
-                    state === 'wrong' && 'bg-bad text-white',
-                    state === 'idle' && selected && 'bg-brand text-white',
-                    state === 'idle' && !selected && 'bg-ink/5 text-ink-muted group-hover:bg-brand/12 group-hover:text-brand-strong',
-                )}
-            >
-                {letterOf(option)}
-            </span>
-            <span className="min-w-0 flex-1 text-base leading-relaxed">{option.text}</span>
-            <span className="mt-0.5 hidden shrink-0 text-sm text-ink-muted sm:block">{index + 1}</span>
-        </button>
+            <Clock className="h-[18px] w-[18px]" />
+            {formatClock(Math.max(0, left))}
+        </p>
     );
 }
 
-function Kbd({ children }: { children: React.ReactNode }) {
+/** What this question does to the score right now. Blank never looks like E. */
+function Cost({
+    selectedKey,
+    letter,
+    config,
+    blankMarks,
+}: {
+    selectedKey: string | null;
+    letter: string;
+    config: Paper['attempt']['config'];
+    blankMarks: number;
+}) {
+    const wrong = config.negativeMarks ? `−${formatMarks(config.negativeMarks)}` : '0';
     return (
-        <kbd className="rounded border border-line bg-raised px-1 py-0.5 font-mono text-sm text-ink-muted">
-            {children}
-        </kbd>
+        <p
+            role="status"
+            className={cn('px-4 py-1.5 text-[15px]', selectedKey === null && blankMarks > 0 ? 'bg-warn-soft text-warn' : 'bg-raised')}
+        >
+            {selectedKey === null ? (
+                <>
+                    <b>{blankMarks > 0 ? 'Blank.' : 'Not answered.'}</b>{' '}
+                    {blankMarks > 0 ? `Leaving it blank costs ${formatMarks(blankMarks)} mark.` : 'No marks lost.'}
+                </>
+            ) : selectedKey === NOT_ATTEMPTED ? (
+                <>
+                    <b>{letter === 'E' ? 'E chosen.' : 'Not attempted.'}</b> 0 marks for this question.
+                </>
+            ) : (
+                <>
+                    <b>{selectedKey} chosen.</b> +{formatMarks(config.marksPerCorrect)} if right, {wrong} if wrong.
+                </>
+            )}
+        </p>
     );
 }
 
-function LegendDot({ className, label }: { className: string; label: string }) {
-    return (
-        <span className="flex items-center gap-1.5">
-            <span className={cn('h-3 w-3 rounded border', className)} />
-            {label}
-        </span>
-    );
-}
-
-function MiniStat({ value, label, tone }: { value: number; label: string; tone: string }) {
-    return (
-        <div className="rounded border border-line bg-raised py-3">
-            <p className={cn('num text-2xl font-semibold', tone)}>{value}</p>
-            <p className="mt-0.5 text-sm text-ink-muted">{label}</p>
-        </div>
+function SaveNote({ state, started }: { state: Saving; started: boolean }) {
+    if (!started && state === 'saved') return null;
+    const look = 'flex items-center gap-1';
+    if (state === 'saved') {
+        return (
+            <p className={cn(look, 'text-ink-muted')}>
+                <Check className="h-4 w-4" /> Saved
+            </p>
+        );
+    }
+    if (state === 'saving') return <p className={cn(look, 'text-ink-muted')}>Saving</p>;
+    return state === 'phone' ? (
+        <p className={cn(look, 'text-warn')}>
+            <Smartphone className="h-4 w-4" /> Saved on phone
+        </p>
+    ) : (
+        <p className={cn(look, 'text-bad')}>
+            <TriangleAlert className="h-4 w-4" /> Not saved, no internet
+        </p>
     );
 }

@@ -8,11 +8,11 @@ declare const self: ServiceWorkerGlobalScope;
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 
-// SPA shell for every navigation except the API and the exam player, which must
-// always be live — a stale paper or timer would be worse than an offline page.
+// The app opens without a connection. A session then continues from the paper and answers kept on
+// the phone (lib/attemptStore.ts); its clock runs from the server's start time either way.
 registerRoute(
     new NavigationRoute(createHandlerBoundToURL('index.html'), {
-        denylist: [/^\/api\//, /^\/attempt\/[^/]+$/],
+        denylist: [/^\/api\//],
     }),
 );
 

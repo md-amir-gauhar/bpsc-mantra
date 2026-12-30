@@ -87,7 +87,7 @@ In a mock a blank costs 1/3 mark and E, "Not attempted", costs nothing.
 - **Loading:** still grey blocks (`Skeleton`) in the shape of what is coming.
 - **Empty:** what will appear here, and one button to get there.
 - **Error:** `LoadError`, in plain words, always with "Try again". Never show an empty state or a form because loading failed.
-- **Offline:** a line under the header, never over it. The question screen always shows Saved, Saving or Saved on this phone.
+- **Offline:** a line under the header, never over it. The question screen always shows Saved, Saving or Saved on phone.
   Answers wait on the phone and are sent when the connection returns.
 
 ## Admin
