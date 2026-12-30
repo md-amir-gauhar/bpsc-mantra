@@ -1,12 +1,11 @@
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { LIMITS, MAGAZINE_FILE_TYPES, type MagazineFileInput } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { MagazineFile } from '@/lib/types';
-import { Button, Label, Progress } from '@/components/ui';
-import { useAdminAction } from './shared';
+import { Button, LoadError, Progress } from '@/components/ui';
+import { SureButtons, useAdminAction } from './shared';
 
 const isAllowed = (type: string): type is MagazineFileInput['type'] => (MAGAZINE_FILE_TYPES as readonly string[]).includes(type);
 
@@ -14,6 +13,7 @@ export function MagazineFiles({ magazineId }: { magazineId: string }) {
     const queryClient = useQueryClient();
     const picker = useRef<HTMLInputElement>(null);
     const [sending, setSending] = useState<{ id?: string; name: string; percent: number } | null>(null);
+    const [deleting, setDeleting] = useState<MagazineFile | null>(null);
     const files = useQuery({ queryKey: ['magazines', magazineId, 'files'], queryFn: () => api.magazines.files(magazineId) });
     const remove = useAdminAction(({ id }: MagazineFile) => api.admin.removeFile(id), ({ name }) => `${name} deleted`);
 
@@ -39,11 +39,11 @@ export function MagazineFiles({ magazineId }: { magazineId: string }) {
 
     return (
         <div>
-            <Label>Files to read</Label>
-            {files.isError && <p className="text-sm text-bad">{files.error.message}</p>}
+            <h3 className="font-semibold">Files to read</h3>
+            {files.isError && <LoadError title="Could not load the files" error={files.error} onRetry={() => void files.refetch()} />}
             <ul className="divide-y divide-line">
                 {files.data?.files.map((file) => (
-                    <li key={file.id} className="flex items-center gap-3 py-2 text-sm">
+                    <li key={file.id} className="flex items-center gap-3">
                         <span className="min-w-0 flex-1 truncate">{file.name}</span>
                         <span className="num shrink-0 text-sm text-ink-muted">
                             {file.ready ? fileSize(file.sizeBytes) : file.id === sending?.id ? 'Uploading' : 'Not finished'}
@@ -54,17 +54,28 @@ export function MagazineFiles({ magazineId }: { magazineId: string }) {
                             variant="ghost"
                             disabled={remove.isPending || Boolean(sending)}
                             aria-label={`Delete ${file.name}`}
-                            onClick={() => {
-                                if (confirm(`Delete "${file.name}"? Learners will no longer be able to read it.`)) remove.mutate(file);
-                            }}
+                            className="text-bad"
+                            onClick={() => setDeleting(file)}
                         >
                             Delete
                         </Button>
                     </li>
                 ))}
             </ul>
+            {deleting && (
+                <div role="alert" className="my-2 space-y-3 border-y border-line py-3">
+                    <p>Delete {deleting.name}? Learners will no longer be able to read it.</p>
+                    <SureButtons
+                        action="Delete file"
+                        no="Keep it"
+                        busy={remove.isPending}
+                        onYes={() => remove.mutate(deleting, { onSettled: () => setDeleting(null) })}
+                        onNo={() => setDeleting(null)}
+                    />
+                </div>
+            )}
             {sending && (
-                <div className="py-2 text-sm" role="status">
+                <div className="py-2" role="status">
                     <p className="mb-1.5 flex gap-3">
                         <span className="min-w-0 flex-1 truncate">{sending.name}</span>
                         <span className="num text-sm text-ink-muted">{sending.percent}%</span>
@@ -85,7 +96,7 @@ export function MagazineFiles({ magazineId }: { magazineId: string }) {
                 }}
             />
             <Button type="button" size="sm" variant="secondary" className="mt-2" disabled={Boolean(sending)} onClick={() => picker.current?.click()}>
-                <Plus className="h-4 w-4" /> Add PDF or image
+                Add a PDF or image
             </Button>
             <p className="mt-1.5 text-sm text-ink-muted">PDF, JPG, PNG or WebP, up to 50 MB. Only add what you have permission to share.</p>
         </div>
@@ -95,7 +106,7 @@ export function MagazineFiles({ magazineId }: { magazineId: string }) {
 /** `fetch` cannot report upload progress. */
 function send(url: string, file: File, onPercent: (percent: number) => void): Promise<void> {
     return new Promise((resolve, reject) => {
-        const failed = () => reject(new Error('The upload was interrupted. Check your connection and try again.'));
+        const failed = () => reject(new Error('The upload was interrupted. Check your internet and try again.'));
         const request = new XMLHttpRequest();
         request.open('PUT', url);
         request.setRequestHeader('Content-Type', file.type);

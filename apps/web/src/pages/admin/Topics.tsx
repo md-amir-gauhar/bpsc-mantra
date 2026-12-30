@@ -4,10 +4,27 @@ import { useQuery } from '@tanstack/react-query';
 import { CCE_PATTERN, MONTH_NAMES } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { AdminTest, LabelGroupNode, MagazineSummary } from '@/lib/types';
-import { plural } from '@/lib/utils';
-import { Button, Card, EmptyState, Input, Label, Modal, Select, Skeleton, Switch, Textarea } from '@/components/ui';
+import { cn, langOf, plural } from '@/lib/utils';
+import {
+    Button,
+    EmptyState,
+    inlineLinkClass,
+    Input,
+    Label,
+    linkClass,
+    LoadError,
+    Modal,
+    PageTitle,
+    rowClass,
+    RowText,
+    Section,
+    Select,
+    Skeleton,
+    Switch,
+    Textarea,
+} from '@/components/ui';
 import { MagazineFiles } from './MagazineFiles';
-import { useAdminAction } from './shared';
+import { SureButtons, useAdminAction, useAsk } from './shared';
 
 type LabelNode = LabelGroupNode['labels'][number];
 
@@ -19,12 +36,17 @@ export function AdminTopics() {
     const [test, setTest] = useState<AdminTest | null>(null);
     const [magazine, setMagazine] = useState<MagazineSummary | null>(null);
 
+    const { ask, dialog } = useAsk();
+
     const removeGroup = useAdminAction((group: LabelGroupNode) => api.admin.removeLabelGroup(group.id), (group) => `${group.name} deleted`);
     const removeTest = useAdminAction(({ id }: AdminTest) => api.tests.remove(id), ({ title }) => `${title} deleted`);
     const removeMagazine = useAdminAction(({ id }: MagazineSummary) => api.magazines.remove(id), ({ title }) => `${title} deleted`);
 
     const error = labels.error ?? tests.error ?? magazines.error;
-    if (error) return <EmptyState title="Could not load this page" description={error.message} />;
+    if (error) {
+        const retry = () => void Promise.all([labels, tests, magazines].filter((query) => query.isError).map((query) => query.refetch()));
+        return <LoadError title="Could not load this page" error={error} onRetry={retry} />;
+    }
     if (!labels.data || !tests.data || !magazines.data) return <Skeleton className="h-96" />;
 
     const groups = labels.data.groups.filter((group) => group.readOnly);
@@ -32,10 +54,7 @@ export function AdminTopics() {
 
     return (
         <>
-            <header>
-                <h1 className="text-[26px] font-semibold text-ink">Topics and tests</h1>
-                <p className="mt-1 text-sm text-ink-muted">Select a label to rename, merge or delete it.</p>
-            </header>
+            <PageTitle note="Select a subject, topic or other label to rename, merge or delete it.">Topics and tests</PageTitle>
 
             {groups.length === 0 && (
                 <EmptyState title="No labels yet" description="Subjects and topics appear here once your questions have them." />
@@ -48,31 +67,39 @@ export function AdminTopics() {
                         <Button
                             variant="ghost"
                             size="sm"
+                            className="-mr-3 text-bad"
                             disabled={removeGroup.isPending}
-                            onClick={() => {
-                                if (confirm(`Delete "${group.name}" and its ${plural(group.labels.length, 'label')}? The questions stay.`)) {
-                                    removeGroup.mutate(group);
-                                }
-                            }}
+                            onClick={() =>
+                                ask({
+                                    title: `Delete ${group.name}?`,
+                                    description: `Its ${plural(group.labels.length, 'label')} are deleted too. The questions stay.`,
+                                    action: 'Delete group',
+                                    run: () => removeGroup.mutate(group),
+                                })
+                            }
                         >
                             Delete group
                         </Button>
                     }
                 >
-                    <div className="flex flex-wrap gap-2 p-4 lg:px-5">
-                        {group.labels.map((item) => (
-                            <button
-                                key={item.id}
-                                type="button"
-                                onClick={() => setLabel({ label: item, group })}
-                                className="inline-flex min-h-9 items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-left text-sm transition-colors hover:border-brand hover:text-brand"
-                            >
-                                {item.name}
-                                <span className="num text-sm text-ink-muted">{item.questionCount}</span>
-                            </button>
-                        ))}
-                        {!group.labels.length && <p className="text-sm text-ink-muted">Nothing in this group.</p>}
-                    </div>
+                    {group.labels.length ? (
+                        <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+                            {group.labels.map((item) => (
+                                <li key={item.id}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setLabel({ label: item, group })}
+                                        className={cn(rowClass, 'min-h-11 py-1.5 lg:min-h-10')}
+                                    >
+                                        <span lang={langOf(item.name)}>{item.name}</span>
+                                        <span className="num text-ink-muted">{item.questionCount}</span>
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <Nothing>Nothing in this group.</Nothing>
+                    )}
                 </Section>
             ))}
 
@@ -84,15 +111,20 @@ export function AdminTopics() {
                         detail={`${plural(item.questionCount, 'question')}, ${item.config.durationMinutes ? plural(item.config.durationMinutes, 'minute') : 'no time limit'}`}
                         onEdit={() => setTest(item)}
                         busy={removeTest.isPending}
-                        onDelete={() => {
-                            if (confirm(`Delete "${item.title}"? Its questions and learners' past results stay.`)) removeTest.mutate(item);
-                        }}
+                        onDelete={() =>
+                            ask({
+                                title: 'Delete this test?',
+                                description: `${item.title}. Its questions and learners' past results stay.`,
+                                action: 'Delete test',
+                                run: () => removeTest.mutate(item),
+                            })
+                        }
                     />
                 ))}
                 {!tests.data.tests.length && <Nothing>Name a test while uploading a CSV to add one.</Nothing>}
             </Section>
 
-            <Section title="Monthly magazines">
+            <Section title="Current affairs months">
                 {months.map((item) => (
                     <Row
                         key={item.id}
@@ -100,17 +132,20 @@ export function AdminTopics() {
                         detail={`${MONTH_NAMES[item.month - 1]} ${item.year}, ${plural(item.questionCount, 'question')}`}
                         onEdit={() => setMagazine(item)}
                         busy={removeMagazine.isPending}
-                        onDelete={() => {
-                            if (confirm(`Delete "${item.title}"${item.fileCount ? ' and its files' : ''}? Its questions stay, but they no longer belong to a month.`)) {
-                                removeMagazine.mutate(item);
-                            }
-                        }}
+                        onDelete={() =>
+                            ask({
+                                title: 'Delete this month?',
+                                description: `${item.title}${item.fileCount ? ' and its files' : ''}. Its questions stay, but they no longer belong to a month.`,
+                                action: 'Delete month',
+                                run: () => removeMagazine.mutate(item),
+                            })
+                        }
                     />
                 ))}
                 {!months.length && (
                     <Nothing>
                         Add a month under{' '}
-                        <Link to="/practice/current-affairs" className="font-semibold text-brand hover:underline">
+                        <Link to="/practice/current-affairs" className={inlineLinkClass}>
                             Current affairs
                         </Link>
                         , or while uploading a CSV.
@@ -118,6 +153,7 @@ export function AdminTopics() {
                 )}
             </Section>
 
+            {dialog}
             {label && <LabelEditor key={label.label.id} {...label} onClose={() => setLabel(null)} />}
             {test && <TestEditor key={test.id} test={test} onClose={() => setTest(null)} />}
             {magazine && <MagazineEditor key={magazine.id} magazine={magazine} onClose={() => setMagazine(null)} />}
@@ -125,20 +161,8 @@ export function AdminTopics() {
     );
 }
 
-function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-    return (
-        <section>
-            <div className="mb-2 flex min-h-9 items-center justify-between gap-3">
-                <h2 className="text-base font-semibold text-ink">{title}</h2>
-                {action}
-            </div>
-            <Card className="divide-y divide-line">{children}</Card>
-        </section>
-    );
-}
-
 function Nothing({ children }: { children: ReactNode }) {
-    return <p className="p-4 text-sm text-ink-muted lg:px-5">{children}</p>;
+    return <p className="border-t border-line py-3 text-ink-muted">{children}</p>;
 }
 
 function Row({ title, detail, busy, onEdit, onDelete }: {
@@ -149,16 +173,13 @@ function Row({ title, detail, busy, onEdit, onDelete }: {
     onDelete: () => void;
 }) {
     return (
-        <div className="flex flex-wrap items-center justify-between gap-3 p-4 lg:px-5">
-            <div className="min-w-0">
-                <p className="break-words text-sm font-semibold">{title}</p>
-                <p className="mt-0.5 text-sm text-ink-muted">{detail}</p>
-            </div>
-            <div className="flex gap-2">
-                <Button variant="secondary" size="sm" aria-label={`Edit ${title}`} onClick={onEdit}>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 border-t border-line py-2 last:border-b">
+            <RowText title={<span lang={langOf(title)}>{title}</span>} note={detail} />
+            <div className="-ml-3 flex">
+                <Button variant="ghost" size="sm" aria-label={`Edit ${title}`} onClick={onEdit}>
                     Edit
                 </Button>
-                <Button variant="danger" size="sm" aria-label={`Delete ${title}`} disabled={busy} onClick={onDelete}>
+                <Button variant="ghost" size="sm" className="text-bad" aria-label={`Delete ${title}`} disabled={busy} onClick={onDelete}>
                     Delete
                 </Button>
             </div>
@@ -169,6 +190,7 @@ function Row({ title, detail, busy, onEdit, onDelete }: {
 function LabelEditor({ label, group, onClose }: { label: LabelNode; group: LabelGroupNode; onClose: () => void }) {
     const [name, setName] = useState(label.name);
     const [intoId, setIntoId] = useState('');
+    const [deleting, setDeleting] = useState(false);
     const others = group.labels.filter(({ id }) => id !== label.id);
     const into = others.find(({ id }) => id === intoId);
 
@@ -219,21 +241,27 @@ function LabelEditor({ label, group, onClose }: { label: LabelNode; group: Label
                     </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-                    <Link to={`/admin/questions?labelId=${label.id}`} className="text-sm font-semibold text-brand hover:underline">
-                        See its questions
-                    </Link>
-                    <Button
-                        variant="danger"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => {
-                            if (confirm(`Delete "${label.name}"? Its questions stay, without this label.`)) remove.mutate(undefined);
-                        }}
-                    >
-                        Delete label
-                    </Button>
-                </div>
+                {deleting ? (
+                    <div role="alert" className="space-y-3 border-t border-line pt-4">
+                        <p>Delete {label.name}? Its questions stay, without this label.</p>
+                        <SureButtons
+                            action="Delete label"
+                            no="Keep it"
+                            busy={remove.isPending}
+                            onYes={() => remove.mutate(undefined)}
+                            onNo={() => setDeleting(false)}
+                        />
+                    </div>
+                ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-2">
+                        <Link to={`/admin/questions?labelId=${label.id}`} className={linkClass}>
+                            See its questions
+                        </Link>
+                        <Button variant="ghost" size="sm" className="-mr-3 text-bad" disabled={busy} onClick={() => setDeleting(true)}>
+                            Delete label
+                        </Button>
+                    </div>
+                )}
             </div>
         </Modal>
     );

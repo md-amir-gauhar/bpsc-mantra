@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { AdminQuestion } from '@/lib/types';
-import { cn, plural } from '@/lib/utils';
-import { Badge, Button, Card, EmptyState, Select, Skeleton } from '@/components/ui';
+import { cn, langOf, plural } from '@/lib/utils';
+import { Badge, Button, EmptyState, inlineLinkClass, LoadError, PageTitle, Select, Skeleton } from '@/components/ui';
 import { QuestionEditor } from './QuestionEditor';
-import { Pager, SearchBox, useAdminAction, useListParams } from './shared';
+import { Pager, SearchBox, useAdminAction, useAsk, useListParams } from './shared';
 
 type Action = 'hide' | 'show' | 'delete';
 const DONE: Record<Action, string> = { hide: 'hidden', show: 'shown to learners', delete: 'deleted' };
@@ -17,7 +16,7 @@ export function AdminQuestions() {
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [editing, setEditing] = useState<AdminQuestion | 'new' | null>(null);
 
-    const { data, error } = useQuery({
+    const { data, error, refetch } = useQuery({
         queryKey: ['admin', 'questions', { ...filter, page }],
         queryFn: () => api.admin.questions({ ...filter, page }),
         placeholderData: keepPreviousData,
@@ -36,15 +35,20 @@ export function AdminQuestions() {
         ({ ids, action }: { ids: string[]; action: Action }) => api.admin.changeQuestions(ids, action),
         ({ ids, action }) => `${plural(ids.length, 'question')} ${DONE[action]}`,
     );
+    const { ask, dialog } = useAsk();
     const act = (questions: AdminQuestion[], action: Action) => {
-        if (action === 'delete') {
-            const answered = questions.filter((question) => question.learners > 0).length;
-            const history = answered
-                ? ` Learners have answered ${answered === questions.length ? (answered === 1 ? 'it' : 'all of them') : `${answered} of them`}, and those answers are deleted too. Hide instead to keep them.`
-                : '';
-            if (!confirm(`Delete ${plural(questions.length, 'question')} for good?${history} This cannot be undone.`)) return;
-        }
-        change.mutate({ ids: questions.map((question) => question.id), action });
+        const run = () => change.mutate({ ids: questions.map((question) => question.id), action });
+        if (action !== 'delete') return run();
+        const answered = questions.filter((question) => question.learners > 0).length;
+        const history = answered
+            ? `Learners have answered ${answered === questions.length ? (answered === 1 ? 'it' : 'all of them') : `${answered} of them`}, and those answers are deleted too. Hide instead to keep them. `
+            : '';
+        ask({
+            title: `Delete ${plural(questions.length, 'question')} for good?`,
+            description: `${history}This cannot be undone.`,
+            action: `Delete ${plural(questions.length, 'question')}`,
+            run,
+        });
     };
 
     const chosen = rows.filter((row) => selected.has(row.id));
@@ -58,17 +62,12 @@ export function AdminQuestions() {
 
     return (
         <>
-            <header className="flex flex-wrap items-end justify-between gap-4">
-                <div>
-                    <h1 className="text-[26px] font-semibold text-ink">Questions</h1>
-                    <p className="mt-1 text-sm text-ink-muted">
-                        {data ? `${plural(data.total, 'question')}${filtered ? ' match' : ' shared with every learner'}` : 'Loading'}
-                    </p>
-                </div>
-                <Button onClick={() => setEditing('new')}>
-                    <Plus className="h-4 w-4" /> Add a question
-                </Button>
-            </header>
+            <PageTitle
+                note={data ? `${plural(data.total, 'question')}${filtered ? ' match' : ' shared with every learner'}` : 'Loading'}
+                action={<Button onClick={() => setEditing('new')}>Add a question</Button>}
+            >
+                Questions
+            </PageTitle>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_12rem_14rem]">
                 <div className="sm:col-span-2 lg:col-span-1">
@@ -95,16 +94,16 @@ export function AdminQuestions() {
                 </Select>
             </div>
             {filter.importId && (
-                <p className="text-sm text-ink-muted">
+                <p className="text-ink-muted">
                     Only questions from one upload.{' '}
-                    <button type="button" className="font-semibold text-brand hover:underline" onClick={() => set({ importId: '' })}>
+                    <button type="button" className={inlineLinkClass} onClick={() => set({ importId: '' })}>
                         Show all
                     </button>
                 </p>
             )}
 
             {error ? (
-                <EmptyState title="Could not load questions" description={error.message} />
+                <LoadError title="Could not load questions" error={error} onRetry={() => void refetch()} />
             ) : !data ? (
                 <Skeleton className="h-96" />
             ) : !rows.length ? (
@@ -113,79 +112,91 @@ export function AdminQuestions() {
                     description={filtered ? 'Try other words or filters.' : 'Add one here, or upload a CSV under Uploads.'}
                 />
             ) : (
-                <Card>
-                    <div className="sticky top-0 z-10 flex min-h-14 flex-wrap items-center gap-2 rounded-t-card border-b border-line bg-surface px-4 py-2 lg:px-5">
-                        <label className="mr-auto flex items-center gap-3 py-1 text-sm text-ink-muted">
+                <div>
+                    <div className="sticky top-0 z-10 flex min-h-12 flex-wrap items-center gap-1 border-b-2 border-ink bg-surface">
+                        <label className="mr-auto flex min-h-11 items-center gap-3 font-semibold">
                             <input
                                 type="checkbox"
-                                className="h-4 w-4 accent-brand"
+                                className="h-5 w-5 accent-brand"
                                 checked={chosen.length === rows.length}
                                 onChange={() => setSelected(new Set(chosen.length === rows.length ? [] : rows.map((row) => row.id)))}
                             />
-                            {chosen.length ? `${chosen.length} selected` : 'Select all on this page'}
+                            {chosen.length ? `${chosen.length} selected` : 'Select this page'}
                         </label>
                         {chosen.length > 0 && (
                             <>
-                                <Button variant="secondary" size="sm" disabled={change.isPending} onClick={() => act(chosen, 'hide')}>
+                                <Button variant="ghost" size="sm" disabled={change.isPending} onClick={() => act(chosen, 'hide')}>
                                     Hide
                                 </Button>
-                                <Button variant="secondary" size="sm" disabled={change.isPending} onClick={() => act(chosen, 'show')}>
+                                <Button variant="ghost" size="sm" disabled={change.isPending} onClick={() => act(chosen, 'show')}>
                                     Show
                                 </Button>
-                                <Button variant="danger" size="sm" disabled={change.isPending} onClick={() => act(chosen, 'delete')}>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-bad"
+                                    disabled={change.isPending}
+                                    onClick={() => act(chosen, 'delete')}
+                                >
                                     Delete
                                 </Button>
                             </>
                         )}
                     </div>
-                    <ul className="divide-y divide-line">
-                        {rows.map((question) => (
-                            <li key={question.id} className="flex gap-3 px-4 py-4 lg:px-5">
-                                <input
-                                    type="checkbox"
-                                    aria-label={`Select: ${question.stem.slice(0, 80)}`}
-                                    className="mt-1 h-4 w-4 shrink-0 accent-brand"
-                                    checked={selected.has(question.id)}
-                                    onChange={() => toggle(question.id)}
-                                />
-                                <div className="min-w-0 flex-1">
-                                    <button
-                                        type="button"
-                                        onClick={() => setEditing(question)}
-                                        className={cn(
-                                            'line-clamp-3 w-full whitespace-pre-line break-words text-left text-sm leading-relaxed hover:text-brand',
-                                            question.hiddenAt && 'text-ink-muted',
-                                        )}
-                                    >
-                                        {question.stem}
-                                    </button>
-                                    <p className="mt-1 text-sm text-ink-muted">
-                                        <span className="font-semibold text-good">{question.correctKey}</span>{' '}
-                                        {question.options.find((option) => option.key === question.correctKey)?.text}
-                                    </p>
-                                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                                        {question.hiddenAt && <Badge tone="warn">Hidden</Badge>}
-                                        {question.labels.map((label) => (
-                                            <span key={label.id} className="rounded-full bg-raised px-2 py-0.5 text-sm text-ink-muted">
-                                                {label.name}
-                                            </span>
-                                        ))}
-                                        {!question.explanation && <Badge>No explanation</Badge>}
-                                        {question.learners > 0 && (
-                                            <span className="text-sm text-ink-muted">Answered by {plural(question.learners, 'learner')}</span>
-                                        )}
+                    <ul>
+                        {rows.map((question) => {
+                            const answer = question.options.find((option) => option.key === question.correctKey)?.text;
+                            return (
+                                <li key={question.id} className="flex items-start border-b border-line py-1.5">
+                                    <label className="-ml-3 grid h-11 w-11 shrink-0 cursor-pointer place-items-center lg:h-8">
+                                        <input
+                                            type="checkbox"
+                                            aria-label={`Select: ${question.stem.slice(0, 80)}`}
+                                            className="h-5 w-5 accent-brand"
+                                            checked={selected.has(question.id)}
+                                            onChange={() => toggle(question.id)}
+                                        />
+                                    </label>
+                                    <div className="min-w-0 flex-1 gap-x-6 py-1 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem]">
+                                        <div>
+                                            <p
+                                                lang={langOf(question.stem)}
+                                                className={cn(
+                                                    'line-clamp-2 whitespace-pre-line break-words leading-snug',
+                                                    question.hiddenAt && 'text-ink-muted',
+                                                )}
+                                            >
+                                                {question.stem}
+                                            </p>
+                                            <p className="mt-0.5 text-sm text-ink-muted" lang={answer && langOf(answer)}>
+                                                <b className="text-good">{question.correctKey}</b> {answer}
+                                            </p>
+                                        </div>
+                                        <div className="mt-1 flex flex-wrap content-start items-center gap-x-2 gap-y-1 text-sm text-ink-muted lg:mt-0">
+                                            {question.hiddenAt && <Badge tone="warn">Hidden</Badge>}
+                                            {!question.explanation && <Badge>No explanation</Badge>}
+                                            <span>{question.labels.map(({ name }) => name).join(', ')}</span>
+                                            {question.learners > 0 && <span>Answered by {plural(question.learners, 'learner')}</span>}
+                                        </div>
                                     </div>
-                                </div>
-                                <Button variant="secondary" size="sm" className="shrink-0" onClick={() => setEditing(question)}>
-                                    Edit
-                                </Button>
-                            </li>
-                        ))}
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="-mr-2 shrink-0"
+                                        aria-label={`Edit: ${question.stem.slice(0, 80)}`}
+                                        onClick={() => setEditing(question)}
+                                    >
+                                        Edit
+                                    </Button>
+                                </li>
+                            );
+                        })}
                     </ul>
-                </Card>
+                </div>
             )}
             {data && <Pager page={page} pageSize={data.pageSize} total={data.total} onPage={(next) => set({ page: String(next) })} />}
 
+            {dialog}
             {editing && (
                 <QuestionEditor
                     key={editing === 'new' ? 'new' : editing.id}

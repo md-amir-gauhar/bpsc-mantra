@@ -1,19 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
 import Papa from 'papaparse';
-import {
-    AlertCircle,
-    ArrowLeft,
-    ArrowRight,
-    Check,
-    CheckCircle2,
-    Tag,
-    Trash2,
-    TriangleAlert,
-    Upload,
-} from 'lucide-react';
 import { toast } from 'sonner';
 import {
     CSV_FIELDS,
@@ -26,9 +14,9 @@ import {
     type ParseSummary,
 } from '@mantra/shared';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/utils';
+import { cn, langOf, plural } from '@/lib/utils';
 import { PastUploads } from '@/pages/admin/PastUploads';
-import { Button, Card, CardBody, CardHeader, CardTitle, Input, Label, Select } from '@/components/ui';
+import { Button, inlineLinkClass, Input, Label, Ledger, PageTitle, Section, Select } from '@/components/ui';
 
 type Step = 'upload' | 'map' | 'confirm';
 
@@ -44,7 +32,7 @@ const FIELD_LABELS: Record<CsvField, string> = {
     correctKey: 'Correct option *',
     correctAnswerText: 'Correct answer text',
     explanation: 'Explanation',
-    sourceRef: 'Source / page',
+    sourceRef: 'Source or page',
     difficulty: 'Difficulty',
 };
 
@@ -107,7 +95,7 @@ export function ImportPage() {
                 setStep('map');
 
                 if (!detected.mapping.stem) {
-                    toast.warning('Could not detect the question column — pick it below.');
+                    toast.warning('Choose which column holds the question.');
                 }
             },
             error: (error) => toast.error(error.message),
@@ -143,13 +131,13 @@ export function ImportPage() {
         onSuccess: (result) => {
             void queryClient.invalidateQueries();
             toast.success(
-                `Imported ${result.imported} question${result.imported === 1 ? '' : 's'}${result.duplicates ? ` · ${result.duplicates} already in your bank` : ''
+                `${plural(result.imported, 'question')} added${result.duplicates ? `, ${result.duplicates} already here` : ''
                 }`,
             );
             if (result.test) navigate(`/tests/${result.test.id}`);
             else navigate('/library');
         },
-        onError: (error) => toast.error(error instanceof Error ? error.message : 'Import failed'),
+        onError: (error) => toast.error(error instanceof Error ? error.message : 'Could not add the questions'),
     });
 
     const reset = () => {
@@ -161,440 +149,331 @@ export function ImportPage() {
         setFileName('');
     };
 
+    const labelChoices = headers.filter((header) => !Object.values(mapping).includes(header));
+
     return (
         <div className="space-y-6">
-            <header>
-                <h1 className="text-[26px] font-semibold">Import questions</h1>
-                <p className="mt-1 text-sm text-ink-muted">
-                    Any CSV with a question, its options and an answer key. Mantra figures out the rest.
-                </p>
-            </header>
+            <PageTitle note="A CSV with a question, its options and the right answer in each row.">Upload questions</PageTitle>
 
             <Stepper step={step} />
 
-            <AnimatePresence mode="wait">
-                {step === 'upload' && (
-                    <motion.div key="upload" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                        <div
-                            onDragOver={(event) => {
-                                event.preventDefault();
-                                setDragging(true);
-                            }}
-                            onDragLeave={() => setDragging(false)}
-                            onDrop={(event) => {
-                                event.preventDefault();
-                                setDragging(false);
-                                const file = event.dataTransfer.files[0];
+            {step === 'upload' && (
+                <>
+                    <div
+                        onDragOver={(event) => {
+                            event.preventDefault();
+                            setDragging(true);
+                        }}
+                        onDragLeave={() => setDragging(false)}
+                        onDrop={(event) => {
+                            event.preventDefault();
+                            setDragging(false);
+                            const file = event.dataTransfer.files[0];
+                            if (file) handleFile(file);
+                        }}
+                        className={cn('rounded border border-dashed border-edge px-4 py-8 sm:px-8', dragging && 'bg-pick')}
+                    >
+                        <input
+                            ref={fileInput}
+                            type="file"
+                            accept=".csv,.tsv,.txt,text/csv"
+                            className="hidden"
+                            onChange={(event) => {
+                                const file = event.target.files?.[0];
                                 if (file) handleFile(file);
+                                event.target.value = '';
                             }}
-                            onClick={() => fileInput.current?.click()}
-                            className={cn(
-                                'grid cursor-pointer place-items-center rounded border-2 border-dashed px-6 py-20 text-center transition-all',
-                                dragging
-                                    ? 'border-brand-500 bg-brand-500/8 scale-[1.01]'
-                                    : 'border-line hover:border-brand-500/50 hover:bg-white/2',
-                            )}
-                        >
-                            <input
-                                ref={fileInput}
-                                type="file"
-                                accept=".csv,.tsv,.txt,text/csv"
-                                className="hidden"
-                                onChange={(event) => {
-                                    const file = event.target.files?.[0];
-                                    if (file) handleFile(file);
-                                    event.target.value = '';
-                                }}
-                            />
-                            <div className="grid h-14 w-14 place-items-center rounded bg-brand-500/12 text-brand-300">
-                                <Upload className="h-6 w-6" />
-                            </div>
-                            <p className="mt-4 text-base font-semibold">Drop your CSV here</p>
-                            <p className="mt-1 text-sm text-ink-muted">or click to browse · up to {LIMITS.csvMaxRows} rows</p>
-                            <code className="mt-5 rounded border border-line bg-raised px-3 py-2 text-sm text-ink-muted">
-                                Question, Option A, Option B, Option C, Option D, Correct Option
-                            </code>
+                        />
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                            <Button onClick={() => fileInput.current?.click()}>Choose a CSV</Button>
+                            <p className="text-ink-muted">or drop it here. Up to {LIMITS.csvMaxRows} rows.</p>
                         </div>
+                        <p className="mt-5 text-ink-muted">The first row names the columns, for example:</p>
+                        <p className="font-semibold">Question, Option A, Option B, Option C, Option D, Correct Option</p>
+                    </div>
+                    <PastUploads />
+                </>
+            )}
 
-                        <PastUploads />
-                    </motion.div>
-                )}
-
-                {step === 'map' && (
-                    <motion.div
-                        key="map"
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0 }}
-                        className="space-y-5"
-                    >
-                        <Card>
-                            <CardHeader>
-                                <div>
-                                    <CardTitle>Match your columns</CardTitle>
-                                    <p className="mt-0.5 text-sm text-ink-muted">
-                                        {fileName} · {rows.length} rows · auto-detected, change anything that looks wrong
-                                    </p>
-                                </div>
-                                <Button variant="ghost" size="sm" onClick={reset}>
-                                    <Trash2 className="h-4 w-4" /> Start over
-                                </Button>
-                            </CardHeader>
-                            <CardBody className="grid gap-4 pt-4 sm:grid-cols-2 lg:grid-cols-3">
-                                {CSV_FIELDS.map((field) => (
-                                    <div key={field}>
-                                        <Label>{FIELD_LABELS[field]}</Label>
-                                        <Select
-                                            value={mapping[field] ?? ''}
-                                            onChange={(event) =>
-                                                setMapping((current) => {
-                                                    const next = { ...current };
-                                                    if (!event.target.value) delete next[field];
-                                                    else next[field] = event.target.value;
-                                                    return next;
-                                                })
-                                            }
-                                        >
-                                            <option value="">— not in file —</option>
-                                            {headers.map((header) => (
-                                                <option key={header} value={header}>
-                                                    {header}
-                                                </option>
-                                            ))}
-                                        </Select>
-                                    </div>
-                                ))}
-                            </CardBody>
-                        </Card>
-
-                        <Card>
-                            <CardHeader>
-                                <div>
-                                    <CardTitle>Turn columns into labels</CardTitle>
-                                    <p className="mt-0.5 text-sm text-ink-muted">
-                                        Each selected column becomes a filter group you can build smart tests from.
-                                    </p>
-                                </div>
-                            </CardHeader>
-                            <CardBody className="flex flex-wrap gap-2 pt-4">
-                                {headers
-                                    .filter((header) => !Object.values(mapping).includes(header))
-                                    .map((header) => {
-                                        const active = labelColumns.includes(header);
-                                        return (
-                                            <button
-                                                key={header}
-                                                type="button"
-                                                onClick={() =>
-                                                    setLabelColumns((current) =>
-                                                        active ? current.filter((c) => c !== header) : [...current, header],
-                                                    )
-                                                }
-                                                className={cn(
-                                                    'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors',
-                                                    active
-                                                        ? 'border-brand-500/40 bg-brand-500/12 text-brand-200'
-                                                        : 'border-line text-ink-muted hover:border-line hover:text-ink',
-                                                )}
-                                            >
-                                                {active ? <Check className="h-3.5 w-3.5" /> : <Tag className="h-3.5 w-3.5" />}
-                                                {header}
-                                            </button>
-                                        );
-                                    })}
-                                {headers.filter((h) => !Object.values(mapping).includes(h)).length === 0 && (
-                                    <p className="text-sm text-ink-muted">
-                                        Every column is mapped to a field. Unmap one to use it as a label.
-                                    </p>
-                                )}
-                            </CardBody>
-                        </Card>
-
-                        {summary && <PreviewTable summary={summary} />}
-
-                        <div className="flex justify-end gap-2">
-                            <Button variant="ghost" onClick={reset}>
-                                <ArrowLeft className="h-4 w-4" /> Back
+            {step === 'map' && (
+                <>
+                    <Section
+                        title="Match your columns"
+                        action={
+                            <Button variant="ghost" size="sm" className="-mr-3" onClick={reset}>
+                                Start over
                             </Button>
-                            <Button disabled={!summary?.valid.length} onClick={() => setStep('confirm')}>
-                                Continue <ArrowRight className="h-4 w-4" />
-                            </Button>
-                        </div>
-                    </motion.div>
-                )}
-
-                {step === 'confirm' && summary && (
-                    <motion.div
-                        key="confirm"
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0 }}
-                        className="space-y-5"
+                        }
                     >
-                        <div className="grid gap-4 sm:grid-cols-3">
-                            <SummaryTile tone="good" value={summary.valid.length} label="Ready to import" />
-                            <SummaryTile tone="warn" value={summary.duplicateCount} label="Duplicates skipped" />
-                            <SummaryTile
-                                tone="bad"
-                                value={summary.rows.filter((row) => row.errors.length).length}
-                                label="Rows with errors"
-                            />
-                        </div>
-
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Name your test</CardTitle>
-                            </CardHeader>
-                            <CardBody className="space-y-4 pt-4">
-                                <div>
-                                    <Label>Test name</Label>
-                                    <Input
-                                        value={testTitle}
-                                        onChange={(event) => setTestTitle(event.target.value)}
-                                        placeholder="June 2026 Current Affairs"
-                                    />
-                                    <p className="mt-1.5 text-sm text-ink-muted">
-                                        Leave blank to add the questions to your library without creating a test.
-                                    </p>
-                                    {testTitle.trim() && summary.valid.length > LIMITS.maxQuestionsPerTest && (
-                                        <p className="mt-1.5 text-sm text-warn">
-                                            A test holds up to {LIMITS.maxQuestionsPerTest} questions, so this one gets the first{' '}
-                                            {LIMITS.maxQuestionsPerTest}. All {summary.valid.length} are added to the library.
-                                        </p>
-                                    )}
-                                </div>
-
-                                <div>
-                                    <Label>Apply labels to every question</Label>
-                                    <Input
-                                        value={bulkLabels}
-                                        onChange={(event) => setBulkLabels(event.target.value)}
-                                        placeholder="Subject:Current Affairs, Exam:BPSC, Month:June 2026"
-                                    />
-                                    <p className="mt-1.5 text-sm text-ink-muted">
-                                        Comma separated, each as <span className="font-mono">Group:Label</span>.
-                                    </p>
-                                </div>
-
-                                {labelColumns.length > 0 && (
-                                    <div className="rounded border border-line bg-raised p-3">
-                                        <p className="text-sm text-ink-muted">
-                                            Label groups from your file:{' '}
-                                            {labelColumns.map((column) => (
-                                                <span key={column} className="mr-1.5 font-medium text-brand-300">
-                                                    {column}
-                                                </span>
-                                            ))}
-                                        </p>
-                                    </div>
-                                )}
-                            </CardBody>
-                        </Card>
-
-                        <Card>
-                            <CardHeader>
-                                <div>
-                                    <CardTitle>Attach to a magazine</CardTitle>
-                                    <p className="mt-0.5 text-sm text-ink-muted">
-                                        Optional. Pick an existing month or create one — not both.
-                                    </p>
-                                </div>
-                            </CardHeader>
-                            <CardBody className="space-y-4 pt-4">
-                                <div>
-                                    <Label>Magazine</Label>
+                        <p className="mb-4 text-ink-muted">
+                            <span className="break-all">{fileName}</span>, {plural(rows.length, 'row')}. Change anything that looks wrong.
+                        </p>
+                        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+                            {CSV_FIELDS.map((field) => (
+                                <div key={field}>
+                                    <Label htmlFor={`column-${field}`}>{FIELD_LABELS[field]}</Label>
                                     <Select
-                                        value={magazineMode === 'existing' ? magazineId : magazineMode}
-                                        onChange={(event) => {
-                                            const value = event.target.value;
-                                            if (value === 'none' || value === 'new') {
-                                                setMagazineMode(value);
-                                                setMagazineId('');
-                                                return;
-                                            }
-                                            setMagazineMode('existing');
-                                            setMagazineId(value);
-                                        }}
+                                        id={`column-${field}`}
+                                        value={mapping[field] ?? ''}
+                                        onChange={(event) =>
+                                            setMapping((current) => {
+                                                const next = { ...current };
+                                                if (!event.target.value) delete next[field];
+                                                else next[field] = event.target.value;
+                                                return next;
+                                            })
+                                        }
                                     >
-                                        <option value="none">Skip — library only</option>
-                                        <option value="new">Create a new magazine</option>
-                                        {(magazines.data?.magazines ?? []).filter((magazine) => magazine.shared).map((magazine) => (
-                                            <option key={magazine.id} value={magazine.id}>
-                                                {magazine.title} · {MONTH_NAMES[magazine.month - 1]} {magazine.year}
+                                        <option value="">Not in the file</option>
+                                        {headers.map((header) => (
+                                            <option key={header} value={header}>
+                                                {header}
                                             </option>
                                         ))}
                                     </Select>
                                 </div>
-
-                                {magazineMode === 'new' && (
-                                    <div className="grid gap-3 sm:grid-cols-[1.4fr_1fr_0.8fr]">
-                                        <div>
-                                            <Label>Title</Label>
-                                            <Input
-                                                value={newMagazineTitle}
-                                                onChange={(event) => setNewMagazineTitle(event.target.value)}
-                                                placeholder={`${MONTH_NAMES[newMagazineMonth - 1]} Current Affairs`}
-                                            />
-                                        </div>
-                                        <div>
-                                            <Label>Month</Label>
-                                            <Select
-                                                value={String(newMagazineMonth)}
-                                                onChange={(event) => setNewMagazineMonth(Number(event.target.value))}
-                                            >
-                                                {MONTH_NAMES.map((name, index) => (
-                                                    <option key={name} value={index + 1}>
-                                                        {name}
-                                                    </option>
-                                                ))}
-                                            </Select>
-                                        </div>
-                                        <div>
-                                            <Label>Year</Label>
-                                            <Input
-                                                type="number"
-                                                min={2000}
-                                                max={2100}
-                                                value={newMagazineYear}
-                                                onChange={(event) => setNewMagazineYear(Number(event.target.value))}
-                                            />
-                                        </div>
-                                    </div>
-                                )}
-                            </CardBody>
-                        </Card>
-
-                        <div className="flex justify-end gap-2">
-                            <Button variant="ghost" onClick={() => setStep('map')}>
-                                <ArrowLeft className="h-4 w-4" /> Back
-                            </Button>
-                            <Button
-                                loading={commit.isPending}
-                                disabled={!summary.valid.length}
-                                onClick={() => commit.mutate()}
-                            >
-                                Import {summary.valid.length} questions <ArrowRight className="h-4 w-4" />
-                            </Button>
+                            ))}
                         </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-        </div>
-    );
-}
+                    </Section>
 
-function Stepper({ step }: { step: Step }) {
-    const steps: { id: Step; label: string }[] = [
-        { id: 'upload', label: 'Upload' },
-        { id: 'map', label: 'Map columns' },
-        { id: 'confirm', label: 'Confirm' },
-    ];
-    const activeIndex = steps.findIndex((s) => s.id === step);
+                    <Section title="Use columns as labels">
+                        <p className="text-ink-muted">
+                            {labelChoices.length
+                                ? 'Learners can filter and practise by each column you tick, such as Subject or Topic.'
+                                : 'Every column is already matched above. Set one to "Not in the file" to use it as a label.'}
+                        </p>
+                        <div className="mt-2 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+                            {labelChoices.map((header) => (
+                                <label key={header} className="flex min-h-11 cursor-pointer items-center gap-3 border-t border-line">
+                                    <input
+                                        type="checkbox"
+                                        className="h-5 w-5 accent-brand"
+                                        checked={labelColumns.includes(header)}
+                                        onChange={(event) =>
+                                            setLabelColumns((current) =>
+                                                event.target.checked ? [...current, header] : current.filter((c) => c !== header),
+                                            )
+                                        }
+                                    />
+                                    {header}
+                                </label>
+                            ))}
+                        </div>
+                    </Section>
 
-    return (
-        <div className="flex items-center gap-3">
-            {steps.map((item, index) => (
-                <div key={item.id} className="flex items-center gap-3">
-                    <div className="flex items-center gap-2">
-                        <span
-                            className={cn(
-                                'grid h-6 w-6 place-items-center rounded-full text-sm font-semibold transition-colors',
-                                index < activeIndex && 'bg-good/15 text-good',
-                                index === activeIndex && 'bg-brand-600 text-white',
-                                index > activeIndex && 'bg-white/5 text-ink-muted',
-                            )}
-                        >
-                            {index < activeIndex ? <Check className="h-3 w-3" /> : index + 1}
-                        </span>
-                        <span className={cn('text-sm', index === activeIndex ? 'font-medium text-ink' : 'text-ink-muted')}>
-                            {item.label}
-                        </span>
+                    {summary && <Preview summary={summary} />}
+
+                    <div className="flex justify-between gap-2 border-t border-line pt-4">
+                        <Button variant="secondary" onClick={reset}>
+                            Back
+                        </Button>
+                        <Button disabled={!summary?.valid.length} onClick={() => setStep('confirm')}>
+                            Continue
+                        </Button>
                     </div>
-                    {index < steps.length - 1 && <span className="h-px w-8 bg-line" />}
-                </div>
-            ))}
-        </div>
-    );
-}
+                </>
+            )}
 
-function SummaryTile({ tone, value, label }: { tone: 'good' | 'warn' | 'bad'; value: number; label: string }) {
-    const tones = {
-        good: 'bg-good/10 text-good border-good/25',
-        warn: 'bg-warn/10 text-warn border-warn/25',
-        bad: 'bg-bad/10 text-bad border-bad/25',
-    } as const;
-    return (
-        <div className={cn('rounded border p-4', tones[tone])}>
-            <p className="num text-[28px] font-semibold leading-none">{value}</p>
-            <p className="mt-1.5 text-sm opacity-80">{label}</p>
-        </div>
-    );
-}
+            {step === 'confirm' && summary && (
+                <div className="max-w-[640px] space-y-6">
+                    <Ledger
+                        rows={[
+                            { label: 'Ready to add', value: summary.valid.length },
+                            { label: 'Repeated in the file, left out', value: summary.duplicateCount },
+                            { label: 'Rows with errors, left out', value: failedRows(summary), tone: failedRows(summary) ? 'bad' : undefined },
+                        ]}
+                        className="border-b border-line"
+                    />
 
-function PreviewTable({ summary }: { summary: ParseSummary }) {
-    const problemRows = summary.rows.filter((row) => row.errors.length || row.warnings.length);
+                    <Section title="Make a test from them">
+                        <Label htmlFor="test-name">Test name</Label>
+                        <Input
+                            id="test-name"
+                            value={testTitle}
+                            onChange={(event) => setTestTitle(event.target.value)}
+                            placeholder="June 2026 Current Affairs"
+                        />
+                        <p className="mt-1.5 text-sm text-ink-muted">Leave it empty to add the questions without a test.</p>
+                        {testTitle.trim() && summary.valid.length > LIMITS.maxQuestionsPerTest && (
+                            <p className="mt-1.5 text-sm text-warn">
+                                A test holds up to {LIMITS.maxQuestionsPerTest} questions, so this one gets the first{' '}
+                                {LIMITS.maxQuestionsPerTest}. All {summary.valid.length} are added to the question bank.
+                            </p>
+                        )}
+                    </Section>
 
-    return (
-        <Card>
-            <CardHeader>
-                <div>
-                    <CardTitle>Preview</CardTitle>
-                    <p className="mt-0.5 text-sm text-ink-muted">
-                        {summary.valid.length} valid · {summary.errorCount} errors · {summary.warningCount} warnings
-                    </p>
-                </div>
-            </CardHeader>
-            <CardBody className="space-y-4 pt-4">
-                <div className="space-y-2">
-                    {summary.rows
-                        .filter((row) => row.question)
-                        .slice(0, 3)
-                        .map((row) => (
-                            <div key={row.rowNumber} className="rounded border border-line bg-raised p-3.5">
-                                <p className="text-sm font-medium leading-relaxed">{row.question!.stem}</p>
-                                <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
-                                    {row.question!.options.map((option) => (
-                                        <div
-                                            key={option.key}
-                                            className={cn(
-                                                'flex items-start gap-2 rounded px-2.5 py-1.5 text-sm',
-                                                option.key === row.question!.correctKey
-                                                    ? 'bg-good/10 text-good'
-                                                    : 'text-ink-muted',
-                                            )}
-                                        >
-                                            <span className="font-semibold">{option.key}</span>
-                                            <span className="min-w-0 flex-1">{option.text}</span>
-                                            {option.key === row.question!.correctKey && (
-                                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                                            )}
-                                        </div>
-                                    ))}
+                    <Section title="Labels">
+                        {labelColumns.length > 0 && <p className="mb-4">From your file: {labelColumns.join(', ')}.</p>}
+                        <Label htmlFor="bulk-labels">Add to every question</Label>
+                        <Input
+                            id="bulk-labels"
+                            value={bulkLabels}
+                            onChange={(event) => setBulkLabels(event.target.value)}
+                            placeholder="Subject:Current Affairs, Exam:BPSC"
+                        />
+                        <p className="mt-1.5 text-sm text-ink-muted">Write each as Group:Label, with commas between them.</p>
+                    </Section>
+
+                    <Section title="Current affairs month">
+                        <Label htmlFor="upload-month">Add them to a month</Label>
+                        <Select
+                            id="upload-month"
+                            value={magazineMode === 'existing' ? magazineId : magazineMode}
+                            onChange={(event) => {
+                                const value = event.target.value;
+                                if (value === 'none' || value === 'new') {
+                                    setMagazineMode(value);
+                                    setMagazineId('');
+                                    return;
+                                }
+                                setMagazineMode('existing');
+                                setMagazineId(value);
+                            }}
+                        >
+                            <option value="none">No month</option>
+                            <option value="new">A new month</option>
+                            {(magazines.data?.magazines ?? []).filter((magazine) => magazine.shared).map((magazine) => (
+                                <option key={magazine.id} value={magazine.id}>
+                                    {magazine.title}, {MONTH_NAMES[magazine.month - 1]} {magazine.year}
+                                </option>
+                            ))}
+                        </Select>
+                        {magazines.isError && (
+                            <p className="mt-1.5 text-sm text-ink-muted">
+                                Could not load the months you have.{' '}
+                                <button type="button" className={inlineLinkClass} onClick={() => void magazines.refetch()}>
+                                    Try again
+                                </button>
+                            </p>
+                        )}
+
+                        {magazineMode === 'new' && (
+                            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-[1.4fr_1fr_0.8fr]">
+                                <div className="col-span-2 sm:col-span-1">
+                                    <Label htmlFor="new-month-title">Title</Label>
+                                    <Input
+                                        id="new-month-title"
+                                        value={newMagazineTitle}
+                                        onChange={(event) => setNewMagazineTitle(event.target.value)}
+                                        placeholder={`${MONTH_NAMES[newMagazineMonth - 1]} Current Affairs`}
+                                    />
+                                </div>
+                                <div>
+                                    <Label htmlFor="new-month-month">Month</Label>
+                                    <Select
+                                        id="new-month-month"
+                                        value={String(newMagazineMonth)}
+                                        onChange={(event) => setNewMagazineMonth(Number(event.target.value))}
+                                    >
+                                        {MONTH_NAMES.map((name, index) => (
+                                            <option key={name} value={index + 1}>
+                                                {name}
+                                            </option>
+                                        ))}
+                                    </Select>
+                                </div>
+                                <div>
+                                    <Label htmlFor="new-month-year">Year</Label>
+                                    <Input
+                                        id="new-month-year"
+                                        type="number"
+                                        min={2000}
+                                        max={2100}
+                                        value={newMagazineYear}
+                                        onChange={(event) => setNewMagazineYear(Number(event.target.value))}
+                                    />
                                 </div>
                             </div>
-                        ))}
-                </div>
-
-                {problemRows.length > 0 && (
-                    <div className="max-h-64 space-y-1.5 overflow-y-auto rounded border border-line bg-raised p-3">
-                        {problemRows.slice(0, 60).map((row) =>
-                            [...row.errors.map((e) => ({ ...e, level: 'error' as const })), ...row.warnings.map((w) => ({ ...w, level: 'warning' as const }))].map(
-                                (issue, index) => (
-                                    <div key={`${row.rowNumber}-${index}`} className="flex items-start gap-2 text-sm">
-                                        {issue.level === 'error' ? (
-                                            <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0 text-bad" />
-                                        ) : (
-                                            <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0 text-warn" />
-                                        )}
-                                        <span className="num shrink-0 text-ink-muted">Row {issue.rowNumber}</span>
-                                        <span className="text-ink-muted">{issue.message}</span>
-                                    </div>
-                                ),
-                            ),
                         )}
+                    </Section>
+
+                    <div className="flex justify-between gap-2 border-t border-line pt-4">
+                        <Button variant="secondary" onClick={() => setStep('map')}>
+                            Back
+                        </Button>
+                        <Button loading={commit.isPending} disabled={!summary.valid.length} onClick={() => commit.mutate()}>
+                            Add {plural(summary.valid.length, 'question')}
+                        </Button>
                     </div>
-                )}
-            </CardBody>
-        </Card>
+                </div>
+            )}
+        </div>
+    );
+}
+
+const failedRows = (summary: ParseSummary) => summary.rows.filter((row) => row.errors.length).length;
+
+const STEPS: { id: Step; label: string }[] = [
+    { id: 'upload', label: 'Choose' },
+    { id: 'map', label: 'Match' },
+    { id: 'confirm', label: 'Add' },
+];
+
+function Stepper({ step }: { step: Step }) {
+    return (
+        <ol className="num flex gap-6">
+            {STEPS.map(({ id, label }, index) => (
+                <li
+                    key={id}
+                    aria-current={id === step ? 'step' : undefined}
+                    className={id === step ? 'font-semibold' : 'text-ink-muted'}
+                >
+                    {index + 1}. {label}
+                </li>
+            ))}
+        </ol>
+    );
+}
+
+function Preview({ summary }: { summary: ParseSummary }) {
+    const issues = summary.rows.flatMap((row) => [
+        ...row.errors.map((issue) => ({ ...issue, level: 'Error' as const })),
+        ...row.warnings.map((issue) => ({ ...issue, level: 'Check' as const })),
+    ]);
+
+    return (
+        <Section title="Preview">
+            <p className="mb-3 text-ink-muted">
+                {summary.valid.length} ready, {plural(summary.errorCount, 'error')}, {plural(summary.warningCount, 'warning')}. The first
+                three questions:
+            </p>
+            <div className="grid gap-x-8 lg:grid-cols-3">
+                {summary.rows.flatMap(({ question, rowNumber }) => (question ? [{ question, rowNumber }] : [])).slice(0, 3).map(({ question, rowNumber }) => (
+                    <div key={rowNumber} className="border-t border-line py-3">
+                        <p className="font-semibold leading-snug" lang={langOf(question.stem)}>
+                            {question.stem}
+                        </p>
+                        <ul className="mt-1.5">
+                            {question.options.map((option) => {
+                                const right = option.key === question.correctKey;
+                                return (
+                                    <li key={option.key} className={cn('flex gap-2', right ? 'font-semibold text-good' : 'text-ink-muted')}>
+                                        <span>{option.key}</span>
+                                        <span lang={langOf(option.text)}>
+                                            {option.text}
+                                            {right && ' (right answer)'}
+                                        </span>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </div>
+                ))}
+            </div>
+
+            {issues.length > 0 && (
+                <ul tabIndex={0} aria-label="Problems in the file" className="max-h-72 overflow-y-auto border-y border-line">
+                    {issues.slice(0, 60).map((issue, index) => (
+                        <li key={index} className="flex gap-3 border-b border-line py-2 last:border-b-0">
+                            <span className={cn('w-12 shrink-0 font-semibold', issue.level === 'Error' ? 'text-bad' : 'text-warn')}>
+                                {issue.level}
+                            </span>
+                            <span className="num shrink-0 text-ink-muted">Row {issue.rowNumber}</span>
+                            <span>{issue.message}</span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Section>
     );
 }

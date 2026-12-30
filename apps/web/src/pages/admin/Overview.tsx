@@ -1,19 +1,21 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { ChevronRight } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { Card, EmptyState, Skeleton } from '@/components/ui';
+import { inlineLinkClass, LoadError, PageTitle, rowClass, Section, Skeleton } from '@/components/ui';
 
 export function AdminOverview() {
-    const { data, isPending, error } = useQuery({ queryKey: ['admin', 'overview'], queryFn: api.admin.overview });
+    const { data, isPending, error, refetch } = useQuery({ queryKey: ['admin', 'overview'], queryFn: api.admin.overview });
 
     if (isPending) return <Skeleton className="h-64" />;
-    if (error) return <EmptyState title="Could not load the overview" description={error.message} />;
+    if (error) return <LoadError title="Could not load the overview" error={error} onRetry={() => void refetch()} />;
 
     const { users, questions } = data;
     return (
         <>
-            <h1 className="text-[26px] font-semibold text-ink">Overview</h1>
+            <PageTitle>Overview</PageTitle>
+            <div className="grid gap-x-14 gap-y-6 lg:grid-cols-2">
             <Group
                 title="Users"
                 items={[
@@ -32,11 +34,12 @@ export function AdminOverview() {
                     { label: 'No explanation', value: questions.noExplanation, to: '/admin/questions?show=no-explanation', gap: true },
                 ]}
             />
-            <p className="text-sm text-ink-muted">
+            </div>
+            <p className="max-w-[60ch] text-ink-muted">
                 {questions.live + questions.hidden === 0 ? (
                     <>
                         There are no questions yet.{' '}
-                        <Link to="/admin/uploads" className="font-semibold text-brand hover:underline">
+                        <Link to="/admin/uploads" className={inlineLinkClass}>
                             Upload a CSV
                         </Link>{' '}
                         to start.
@@ -59,31 +62,28 @@ interface Item {
 
 function Group({ title, items }: { title: string; items: Item[] }) {
     return (
-        <section>
-            <h2 className="mb-3 text-base font-semibold text-ink">{title}</h2>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                {items.map(({ label, value, to, gap }) => {
-                    const body = (
-                        <>
-                            <span className={cn('num block text-2xl font-semibold', gap && value > 0 ? 'text-warn' : 'text-ink')}>
-                                {value.toLocaleString('en-IN')}
-                            </span>
-                            <span className="mt-1 block text-sm text-ink-muted">{label}</span>
-                        </>
-                    );
-                    return (
-                        <Card key={label}>
-                            {to ? (
-                                <Link to={to} className="block rounded p-4 transition-colors hover:bg-raised">
-                                    {body}
-                                </Link>
-                            ) : (
-                                <div className="p-4">{body}</div>
-                            )}
-                        </Card>
-                    );
-                })}
-            </div>
-        </section>
+        <Section title={title}>
+            {items.map(({ label, value, to, gap }) => {
+                const figure = (
+                    <span className={cn('num text-[19px] font-semibold', gap && value > 0 && 'text-warn')}>
+                        {value.toLocaleString('en-IN')}
+                    </span>
+                );
+                return to ? (
+                    <Link key={label} to={to} className={cn(rowClass, 'min-h-12')}>
+                        <span>{label}</span>
+                        <span className="flex items-center gap-2">
+                            {figure}
+                            <ChevronRight className="h-5 w-5 text-brand" />
+                        </span>
+                    </Link>
+                ) : (
+                    <p key={label} className="flex min-h-12 items-center justify-between gap-3 border-t border-line py-2 pr-7">
+                        <span>{label}</span>
+                        {figure}
+                    </p>
+                );
+            })}
+        </Section>
     );
 }

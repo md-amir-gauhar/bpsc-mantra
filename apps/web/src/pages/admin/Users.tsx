@@ -3,8 +3,8 @@ import { api } from '@/lib/api';
 import type { AdminUser, Me } from '@/lib/types';
 import { plural } from '@/lib/utils';
 import { relativeDay } from '@/components/Heatmap';
-import { Badge, Button, Card, EmptyState, Select, Skeleton } from '@/components/ui';
-import { Pager, SearchBox, shortDate, useAdminAction, useListParams } from './shared';
+import { Badge, Button, EmptyState, LoadError, PageTitle, Select, Skeleton } from '@/components/ui';
+import { Pager, SearchBox, shortDate, useAdminAction, useAsk, useListParams } from './shared';
 
 type Change = { isAdmin?: boolean; plan?: 'free' | 'pro'; blocked?: boolean };
 
@@ -13,7 +13,7 @@ export function AdminUsers({ me }: { me: Me }) {
     const show = get('show') || 'all';
     const search = get('search');
 
-    const { data, error } = useQuery({
+    const { data, error, refetch } = useQuery({
         queryKey: ['admin', 'users', { show, search, page }],
         queryFn: () => api.admin.users({ show, search, page }),
         placeholderData: keepPreviousData,
@@ -24,15 +24,15 @@ export function AdminUsers({ me }: { me: Me }) {
         ({ done }) => done,
     );
 
+    const { ask, dialog } = useAsk();
+
     return (
         <>
-            <header>
-                <h1 className="text-[26px] font-semibold text-ink">Users</h1>
-                <p className="mt-1 text-sm text-ink-muted">
-                    {data ? `${plural(data.total, 'user')}. ` : ''}Their answers and scores stay private to them.
-                    {me.earlyAccess && ' Pro makes no difference while everything is free for everyone.'}
-                </p>
-            </header>
+            <PageTitle
+                note={`${data ? `${plural(data.total, 'user')}. ` : ''}Their answers and scores stay private to them.${me.earlyAccess ? ' Pro makes no difference while everything is free for everyone.' : ''}`}
+            >
+                Users
+            </PageTitle>
 
             <div className="flex flex-col gap-3 sm:flex-row">
                 <SearchBox label="Search users" placeholder="Name or email" value={search} onSearch={(value) => set({ search: value })} />
@@ -50,25 +50,27 @@ export function AdminUsers({ me }: { me: Me }) {
             </div>
 
             {error ? (
-                <EmptyState title="Could not load users" description={error.message} />
+                <LoadError title="Could not load users" error={error} onRetry={() => void refetch()} />
             ) : !data ? (
                 <Skeleton className="h-64" />
             ) : !data.users.length ? (
                 <EmptyState title="No users match" description="Try another name, email or filter." />
             ) : (
-                <Card className="divide-y divide-line">
+                <ul className="border-b border-line">
                     {data.users.map((user) => (
                         <UserRow
                             key={user.id}
                             user={user}
                             isMe={user.id === me.id}
                             busy={change.isPending}
+                            ask={ask}
                             onChange={(update, done) => change.mutate({ user, change: update, done })}
                         />
                     ))}
-                </Card>
+                </ul>
             )}
             {data && <Pager page={page} pageSize={data.pageSize} total={data.total} onPage={(next) => set({ page: String(next) })} />}
+            {dialog}
         </>
     );
 }
@@ -77,63 +79,74 @@ function UserRow({
     user,
     isMe,
     busy,
+    ask,
     onChange,
 }: {
     user: AdminUser;
     isMe: boolean;
     busy: boolean;
+    ask: ReturnType<typeof useAsk>['ask'];
     onChange: (change: Change, done: string) => void;
 }) {
     const name = user.displayName || user.email;
     return (
-        <div className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between lg:px-5">
+        <li className="grid gap-x-6 gap-y-1 border-t border-line py-2.5 lg:grid-cols-[minmax(0,1fr)_17rem_19rem] lg:items-center">
             <div className="min-w-0">
-                <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
+                <p className="flex flex-wrap items-center gap-1.5 font-semibold leading-snug">
                     <span className="break-words">{name}</span>
                     {isMe && <Badge>You</Badge>}
                     {user.isAdmin && <Badge tone="brand">Admin</Badge>}
                     {user.plan === 'pro' && <Badge tone="good">Pro</Badge>}
                     {user.blockedAt && <Badge tone="bad">Blocked</Badge>}
                 </p>
-                <p className="mt-0.5 break-all text-sm text-ink-muted">{user.email}</p>
-                <p className="mt-0.5 text-sm text-ink-muted">
-                    Joined {shortDate(user.createdAt)}. Last seen {relativeDay(user.lastSeenAt)}.
-                </p>
+                <p className="break-all text-sm text-ink-muted">{user.email}</p>
             </div>
-            <div className="flex shrink-0 flex-wrap gap-2">
+            <p className="text-sm text-ink-muted">
+                Joined {shortDate(user.createdAt)}. <span className="lg:block">Last seen {relativeDay(user.lastSeenAt)}.</span>
+            </p>
+            <div className="-ml-3 flex flex-wrap lg:justify-end">
                 {user.plan === 'pro' ? (
-                    <Button variant="secondary" size="sm" disabled={busy} onClick={() => onChange({ plan: 'free' }, `${name} is on the free plan`)}>
+                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => onChange({ plan: 'free' }, `${name} is on the free plan`)}>
                         Remove Pro
                     </Button>
                 ) : (
-                    <Button variant="secondary" size="sm" disabled={busy} onClick={() => onChange({ plan: 'pro' }, `${name} has Pro`)}>
+                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => onChange({ plan: 'pro' }, `${name} has Pro`)}>
                         Give Pro
                     </Button>
                 )}
                 {!isMe && (
                     <>
                         <Button
-                            variant="secondary"
+                            variant="ghost"
                             size="sm"
                             disabled={busy}
                             onClick={() => {
                                 if (user.isAdmin) onChange({ isAdmin: false }, `${name} is no longer an admin`);
-                                else if (confirm(`Make ${user.email} an admin? They can then manage every user and question, as you can.`)) {
-                                    onChange({ isAdmin: true }, `${name} is an admin`);
-                                }
+                                else
+                                    ask({
+                                        title: 'Make this user an admin?',
+                                        description: `${user.email} can then manage every user and question, as you can.`,
+                                        action: 'Make admin',
+                                        run: () => onChange({ isAdmin: true }, `${name} is an admin`),
+                                    });
                             }}
                         >
                             {user.isAdmin ? 'Remove admin' : 'Make admin'}
                         </Button>
                         <Button
-                            variant={user.blockedAt ? 'secondary' : 'danger'}
+                            variant="ghost"
                             size="sm"
+                            className={user.blockedAt ? undefined : 'text-bad'}
                             disabled={busy}
                             onClick={() => {
                                 if (user.blockedAt) onChange({ blocked: false }, `${name} can use the app again`);
-                                else if (confirm(`Block ${user.email}? They cannot use the app until you unblock them. Their progress is kept.`)) {
-                                    onChange({ blocked: true }, `${name} is blocked`);
-                                }
+                                else
+                                    ask({
+                                        title: 'Block this user?',
+                                        description: `${user.email} cannot use the app until you unblock them. Their progress is kept.`,
+                                        action: 'Block',
+                                        run: () => onChange({ blocked: true }, `${name} is blocked`),
+                                    });
                             }}
                         >
                             {user.blockedAt ? 'Unblock' : 'Block'}
@@ -141,6 +154,6 @@ function UserRow({
                     </>
                 )}
             </div>
-        </div>
+        </li>
     );
 }

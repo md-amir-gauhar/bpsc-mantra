@@ -92,4 +92,5 @@ In a mock a blank costs 1/3 mark and E, "Not attempted", costs nothing.
 
 ## Admin
 
-Denser and made for a desktop: tables from 768px, 36px controls, filters in one row. It still works at 360px.
+Denser and made for a desktop: rows in columns from 1024px, 36px controls, filters in one row. It still works at 360px.
+Anything that cannot be undone asks first in a dialog that says what is lost and what stays (`useAsk`), never with the browser's `confirm()`.

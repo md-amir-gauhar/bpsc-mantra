@@ -16,7 +16,6 @@
         "clsx": "^2.1.1",
         "date-fns": "^4.1.0",
         "firebase": "^11.1.0",
-        "framer-motion": "^11.18.0",
         "lucide-react": "^0.469.0",
         "papaparse": "^5.4.1",
         "pdfjs-dist": "^6.5.438",

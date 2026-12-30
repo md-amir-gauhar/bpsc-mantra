@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { DIFFICULTIES, MONTH_NAMES, OPTION_KEYS, adminQuestionSchema, type AdminQuestionInput, type Difficulty } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { AdminQuestion, LabelGroupNode } from '@/lib/types';
 import { Button, Input, Label, Modal, Select, Textarea } from '@/components/ui';
-import { useAdminAction } from './shared';
+import { SureButtons, useAdminAction } from './shared';
 
 /** The groups practice and weak areas are built on are always offered. */
 const USUAL_GROUPS = ['Subject', 'Topic'];
@@ -35,6 +35,7 @@ export function QuestionEditor({
     const [sourceRef, setSourceRef] = useState(question?.sourceRef ?? '');
     const [problem, setProblem] = useState('');
     const [changed, setChanged] = useState(false);
+    const [leaving, setLeaving] = useState(false);
 
     const magazines = useQuery({ queryKey: ['magazines'], queryFn: api.magazines.list });
     const save = useAdminAction(
@@ -78,14 +79,23 @@ export function QuestionEditor({
     };
 
     const close = () => {
-        if (!changed || confirm('Close without saving your changes?')) onClose();
+        if (changed) setLeaving(true);
+        else onClose();
     };
+
+    if (leaving) {
+        return (
+            <Modal open onClose={() => setLeaving(false)} title="Close without saving?" description="Your changes to this question will be lost.">
+                <SureButtons action="Close without saving" no="Keep editing" onYes={onClose} onNo={() => setLeaving(false)} />
+            </Modal>
+        );
+    }
 
     return (
         <Modal
             open
             onClose={close}
-           
+            size="lg"
             title={question ? 'Edit question' : 'Add a question'}
             description={question?.learners ? 'Changes apply from now on. Past scores stay as they are.' : undefined}
         >
@@ -103,15 +113,15 @@ export function QuestionEditor({
                 </div>
 
                 <fieldset>
-                    <legend className="mb-1.5 text-sm font-medium text-ink-muted">Options. Select the correct one.</legend>
+                    <legend className="mb-1.5 font-semibold">Options. Select the correct one.</legend>
                     <div className="space-y-2">
                         {options.map((text, index) => (
                             <div key={index} className="flex items-center gap-3">
-                                <label className="flex h-11 items-center gap-2 text-sm font-semibold text-ink">
+                                <label className="flex h-12 items-center gap-2 font-semibold">
                                     <input
                                         type="radio"
                                         name="correct"
-                                        className="h-4 w-4 accent-brand"
+                                        className="h-5 w-5 accent-brand"
                                         aria-label={`Option ${OPTION_KEYS[index]} is correct`}
                                         checked={correct === index}
                                         onChange={() => setCorrect(index)}
@@ -127,8 +137,8 @@ export function QuestionEditor({
                         ))}
                     </div>
                     {options.length < OPTION_KEYS.length && (
-                        <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => setOptions([...options, ''])}>
-                            <Plus className="h-3.5 w-3.5" /> Add option {OPTION_KEYS[options.length]}
+                        <Button type="button" variant="ghost" size="sm" className="-ml-3 mt-1" onClick={() => setOptions([...options, ''])}>
+                            Add option {OPTION_KEYS[options.length]}
                         </Button>
                     )}
                 </fieldset>
@@ -139,7 +149,7 @@ export function QuestionEditor({
                 </div>
 
                 <fieldset>
-                    <legend className="mb-1.5 text-sm font-medium text-ink-muted">Labels</legend>
+                    <legend className="mb-1.5 font-semibold">Labels</legend>
                     <div className="space-y-2">
                         {labels.map((label, index) => {
                             const update = (change: Partial<typeof label>) =>
@@ -178,7 +188,7 @@ export function QuestionEditor({
                                             setChanged(true);
                                         }}
                                     >
-                                        <X className="h-4 w-4" />
+                                        <X className="h-5 w-5" />
                                     </Button>
                                 </div>
                             );
@@ -187,8 +197,8 @@ export function QuestionEditor({
                     <datalist id="label-groups">
                         {groups.map(({ id, name }) => <option key={id} value={name} />)}
                     </datalist>
-                    <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => setLabels([...labels, { group: '', name: '' }])}>
-                        <Plus className="h-3.5 w-3.5" /> Add a label
+                    <Button type="button" variant="ghost" size="sm" className="-ml-3 mt-1" onClick={() => setLabels([...labels, { group: '', name: '' }])}>
+                        Add a label
                     </Button>
                 </fieldset>
 
@@ -205,7 +215,7 @@ export function QuestionEditor({
                         </Select>
                     </div>
                     <div>
-                        <Label htmlFor="question-month">Monthly magazine</Label>
+                        <Label htmlFor="question-month">Current affairs month</Label>
                         <Select id="question-month" value={magazineId} onChange={(event) => setMagazineId(event.target.value)}>
                             <option value="">None</option>
                             {magazines.data?.magazines.filter((magazine) => magazine.shared).map((magazine) => (
@@ -223,7 +233,7 @@ export function QuestionEditor({
 
                 <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
                     {problem && (
-                        <p role="alert" className="mr-auto text-sm text-bad">
+                        <p role="alert" className="w-full text-bad sm:mr-auto sm:w-auto">
                             {problem}
                         </p>
                     )}

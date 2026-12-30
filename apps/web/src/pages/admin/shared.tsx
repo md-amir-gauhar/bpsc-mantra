@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Button, Input } from '@/components/ui';
+import { ApiError } from '@/lib/api';
+import { Button, Input, Modal } from '@/components/ui';
 
 /** An admin change. Learner pages show the same content, so everything is fetched again. */
 export function useAdminAction<Input>(run: (input: Input) => Promise<unknown>, done: (input: Input) => string, after?: () => void) {
@@ -14,8 +15,54 @@ export function useAdminAction<Input>(run: (input: Input) => Promise<unknown>, d
             toast.success(done(input));
             after?.();
         },
-        onError: (error) => toast.error(error.message),
+        onError: (error) =>
+            toast.error(error instanceof ApiError ? error.message : 'Could not save that. Check your internet and try again.'),
     });
+}
+
+interface Question {
+    title: string;
+    description: string;
+    /** What the button does, such as "Delete test". */
+    action: string;
+    run: () => void;
+}
+
+/** Asks before something that cannot be taken back. Not for use inside another dialog. */
+export function useAsk() {
+    const [question, ask] = useState<Question | null>(null);
+    const dialog = (
+        <Modal open={Boolean(question)} onClose={() => ask(null)} title={question?.title ?? ''} description={question?.description}>
+            <SureButtons
+                action={question?.action ?? ''}
+                onYes={() => {
+                    question?.run();
+                    ask(null);
+                }}
+                onNo={() => ask(null)}
+            />
+        </Modal>
+    );
+    return { ask, dialog };
+}
+
+export function SureButtons({ action, no = 'Cancel', busy, onYes, onNo }: {
+    action: string;
+    no?: string;
+    busy?: boolean;
+    onYes: () => void;
+    onNo: () => void;
+}) {
+    return (
+        <div className="flex flex-col gap-2 sm:flex-row-reverse">
+            <Button type="button" variant="danger" loading={busy} onClick={onYes}>
+                {action}
+            </Button>
+            <Button type="button" variant="secondary" onClick={onNo}>
+                {no}
+            </Button>
+        </div>
+    );
 }
 
 export function Pager({
@@ -36,7 +83,7 @@ export function Pager({
             <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
                 Previous
             </Button>
-            <span className="num text-sm text-ink-muted">
+            <span className="num text-ink-muted">
                 Page {page} of {pages}
             </span>
             <Button variant="secondary" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>
