@@ -67,7 +67,7 @@ export function PdfReader({ url, startPage, onPage, onError }: {
             if (settled) latest.current.onPage(pageNumber);
         });
         eventBus.on('pagerendered', ({ error }: { error?: Error }) => {
-            if (error && !closed) latest.current.onError('This page could not be loaded.');
+            if (error && !closed) latest.current.onError('A page could not be loaded. Check your internet, then try again.');
         });
 
         // These folders are copied from pdf.js by vite.config.ts; scans and older PDFs need them.
@@ -91,7 +91,7 @@ export function PdfReader({ url, startPage, onPage, onError }: {
                     ? 'This PDF is locked with a password.'
                     : error.name === 'InvalidPDFException'
                         ? 'This PDF is damaged.'
-                        : 'The file could not be loaded.',
+                        : 'It could not be loaded. Check your internet, then try again.',
             );
         });
 
@@ -122,7 +122,7 @@ export function PdfReader({ url, startPage, onPage, onError }: {
                     Page {place.page} of {place.pages}
                 </ReaderBar>
             ) : (
-                <p className="absolute inset-0 grid place-items-center text-sm text-ink-muted" role="status">
+                <p className="absolute inset-0 grid place-items-center text-ink-muted" role="status">
                     Opening…
                 </p>
             )}

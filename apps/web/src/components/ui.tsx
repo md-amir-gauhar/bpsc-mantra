@@ -189,6 +189,7 @@ export function Choices<T extends string>({
                 >
                     <input
                         type="radio"
+                        required
                         name={label}
                         checked={value === option.value}
                         onChange={() => onChange(option.value)}

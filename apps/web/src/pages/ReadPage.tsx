@@ -5,7 +5,7 @@ import { ArrowLeft } from 'lucide-react';
 import { api } from '@/lib/api';
 import { PdfReader } from '@/components/PdfReader';
 import { ReaderBar } from '@/components/ReaderBar';
-import { Button, EmptyState } from '@/components/ui';
+import { Button, EmptyState, LoadError } from '@/components/ui';
 
 export function ReadPage() {
     const { id = '' } = useParams();
@@ -19,43 +19,47 @@ export function ReadPage() {
         refetchOnReconnect: false,
     });
     const savePage = useSavedPage(id);
-    const problem = failure ?? opened.error?.message;
 
     return (
         <main className="flex h-dvh flex-col bg-raised">
-            <header className="flex items-center gap-3 border-b border-line bg-surface px-3 py-2">
+            <header className="flex h-14 shrink-0 items-center gap-1 border-b border-line bg-surface pl-1 pr-4">
                 <Link
                     to="/practice/current-affairs"
                     aria-label="Back to current affairs"
-                    className="grid h-10 w-10 shrink-0 place-items-center rounded text-ink-muted hover:bg-raised"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded hover:bg-raised"
                 >
                     <ArrowLeft className="h-5 w-5" />
                 </Link>
-                <h1 className="truncate text-base font-semibold text-ink">{opened.data?.file.name}</h1>
+                <h1 className="truncate font-semibold">{opened.data?.file.name}</h1>
             </header>
-            {problem ? (
-                <div className="grid flex-1 place-items-center p-5">
-                    <EmptyState
-                        title="Could not open this file"
-                        description={problem}
-                        action={
-                            <Button
-                                loading={opened.isFetching}
-                                onClick={() => void opened.refetch().then(({ isSuccess }) => isSuccess && setFailure(null))}
-                            >
-                                Try again
-                            </Button>
-                        }
-                    />
+            {failure || opened.isError ? (
+                <div className="p-4 lg:p-12">
+                    {failure ? (
+                        <EmptyState
+                            title="Could not open this file"
+                            description={failure}
+                            action={
+                                <Button
+                                    variant="secondary"
+                                    loading={opened.isFetching}
+                                    onClick={() => void opened.refetch().then(({ isSuccess }) => isSuccess && setFailure(null))}
+                                >
+                                    Try again
+                                </Button>
+                            }
+                        />
+                    ) : (
+                        <LoadError title="Could not open this file" error={opened.error} onRetry={() => void opened.refetch()} />
+                    )}
                 </div>
             ) : !opened.data ? (
-                <p className="grid flex-1 place-items-center text-sm text-ink-muted" role="status">
+                <p className="grid flex-1 place-items-center text-ink-muted" role="status">
                     Opening…
                 </p>
             ) : opened.data.file.type === 'application/pdf' ? (
                 <PdfReader url={opened.data.url} startPage={opened.data.file.page} onPage={savePage} onError={setFailure} />
             ) : (
-                <ImageReader url={opened.data.url} name={opened.data.file.name} onError={() => setFailure('The file could not be loaded.')} />
+                <ImageReader url={opened.data.url} name={opened.data.file.name} onError={() => setFailure('It could not be loaded. Check your internet, then try again.')} />
             )}
         </main>
     );

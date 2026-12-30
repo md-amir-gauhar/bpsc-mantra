@@ -1,41 +1,47 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Plus, Trash2, Upload } from 'lucide-react';
+import { format, parseISO } from 'date-fns';
+import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { MAGAZINE_BOX_DAYS, MONTH_NAMES } from '@mantra/shared';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
+import type { MagazineFile, MagazineSummary } from '@/lib/types';
+import { useMe } from '@/lib/useMe';
 import { useQuickTest } from '@/lib/useQuickTest';
-import { relativeDay } from '@/components/Heatmap';
+import { langOf, plural } from '@/lib/utils';
 import {
     Badge,
     Button,
-    Card,
     EmptyState,
     Input,
     Label,
+    LoadError,
     Modal,
+    PageTitle,
+    rowClass,
+    RowText,
     Select,
     Skeleton,
 } from '@/components/ui';
-import type { MagazineFile, MagazineSummary } from '@/lib/types';
-import { useMe } from '@/lib/useMe';
 
 export function MagazinesPage() {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const quickTest = useQuickTest();
     const [createOpen, setCreateOpen] = useState(false);
+    const [deleting, setDeleting] = useState<MagazineSummary | null>(null);
     const [choosing, setChoosing] = useState<{ title: string; files: MagazineFile[] } | null>(null);
     const isAdmin = useMe().data?.user.isAdmin;
 
-    const { data, isLoading } = useQuery({ queryKey: ['magazines'], queryFn: api.magazines.list });
+    const { data, isLoading, error, refetch } = useQuery({ queryKey: ['magazines'], queryFn: api.magazines.list });
 
     const remove = useMutation({
         mutationFn: (id: string) => api.magazines.remove(id),
         onSuccess: () => {
             void queryClient.invalidateQueries({ queryKey: ['magazines'] });
             void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+            setDeleting(null);
             toast.success('Month deleted');
         },
         onError: (error) => toast.error(error instanceof Error ? error.message : 'Could not delete'),
@@ -48,164 +54,151 @@ export function MagazinesPage() {
             if (ready.length === 1) navigate(`/read/${ready[0]!.id}`);
             else setChoosing({ title, files: ready });
         },
-        onError: (error) => toast.error(error.message),
+        onError: (error) =>
+            toast.error(error instanceof ApiError ? error.message : 'Could not open it. Check your internet and try again.'),
     });
 
-    const startDrill = (magazine: MagazineSummary, status: 'all' | 'wrong') => {
-        if (status === 'wrong' && magazine.wrongCount === 0) {
-            toast.error('No missed questions in this month yet');
-            return;
-        }
-        if (magazine.questionCount === 0) {
-            toast.error('Import questions into this month first');
-            return;
-        }
+    const practise = (magazine: MagazineSummary, status: 'all' | 'wrong') =>
         quickTest.mutate({
             title: `${magazine.title} · ${status === 'wrong' ? 'Missed' : 'Full'}`,
-            filter: {
-                magazineIds: [magazine.id],
-                status,
-                limit: 300,
-            },
+            filter: { magazineIds: [magazine.id], status, limit: 300 },
         });
-    };
 
     return (
         <div className="space-y-6">
-            <header className="flex flex-wrap items-end justify-between gap-4">
-                <div>
-                    <h1 className="text-[26px] font-semibold text-ink">Current affairs by month</h1>
-                    <p className="mt-1 text-sm text-ink-muted">
-                        Practise a whole month, or only the questions you missed. Each month comes back on its own schedule.
-                    </p>
-                </div>
-                {isAdmin && <div className="flex gap-2">
-                    <Button variant="secondary" onClick={() => navigate('/import')}>
-                        <Upload className="h-4 w-4" /> Import
-                    </Button>
-                    <Button onClick={() => setCreateOpen(true)}>
-                        <Plus className="h-4 w-4" /> New month
-                    </Button>
-                </div>}
-            </header>
+            <PageTitle
+                note="Read a month, practise all of it, or go over only your mistakes. Each month comes back on its own dates."
+                action={
+                    isAdmin && (
+                        <div className="flex gap-2">
+                            <Button size="sm" variant="secondary" onClick={() => setCreateOpen(true)}>
+                                New month
+                            </Button>
+                            <Button size="sm" variant="secondary" onClick={() => navigate('/import')}>
+                                Upload a CSV
+                            </Button>
+                        </div>
+                    )
+                }
+            >
+                Current affairs
+            </PageTitle>
 
             {isLoading ? (
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    {Array.from({ length: 6 }).map((_, i) => (
-                        <Skeleton key={i} className="h-[188px]" />
+                <div className="space-y-3">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                        <Skeleton key={i} className="h-28" />
                     ))}
                 </div>
-            ) : data?.magazines.length ? (
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            ) : !data ? (
+                <LoadError title="Could not load current affairs" error={error} onRetry={() => void refetch()} />
+            ) : data.magazines.length ? (
+                <ul className="grid gap-x-14 lg:grid-cols-2">
                     {data.magazines.map((magazine) => (
-                        <Card key={magazine.id} className="flex h-full flex-col p-4">
-                            <div className="flex items-start justify-between gap-2">
-                                <Badge tone={magazine.due ? 'warn' : 'neutral'}>
-                                    {magazine.due ? 'Due' : 'On schedule'}
-                                </Badge>
-                                {(!magazine.shared || isAdmin) && <button
-                                    type="button"
-                                    onClick={() => {
-                                        if (
-                                            confirm(
-                                                `Delete "${magazine.title}"${magazine.fileCount ? ' and its files' : ''}? Questions stay in the library, unlinked from this month.`,
-                                            )
-                                        ) {
-                                            remove.mutate(magazine.id);
-                                        }
-                                    }}
-                                    className="-mr-1.5 -mt-1.5 grid h-9 w-9 place-items-center rounded text-ink-muted transition-colors hover:bg-bad/10 hover:text-bad"
-                                    aria-label="Delete magazine"
-                                >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                </button>}
+                        <li key={magazine.id} className="border-t border-line pb-2 pt-3">
+                            <div className="flex items-start justify-between gap-3">
+                                <RowText
+                                    title={<span lang={langOf(magazine.title)}>{magazine.title}</span>}
+                                    note={monthNote(magazine)}
+                                />
+                                {magazine.due && magazine.nextDueAt && <Badge tone="warn">Due</Badge>}
                             </div>
-
-                            <div className="mt-3 flex-1">
-                                <p className="line-clamp-2 text-base font-semibold leading-snug">{magazine.title}</p>
-                                <p className="mt-1 text-sm text-ink-muted">
-                                    {MONTH_NAMES[magazine.month - 1]} {magazine.year}
-                                </p>
-                            </div>
-
-                            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-muted">
-                                <span className="num">{magazine.questionCount} questions</span>
-                                {magazine.wrongCount > 0 && (
-                                    <span className="num flex items-center gap-1 text-warn">
-                                        <AlertTriangle className="h-3 w-3" /> {magazine.wrongCount} missed
-                                    </span>
+                            <div className="-ml-3 mt-1 flex flex-wrap items-center">
+                                {magazine.fileCount > 0 && (
+                                    <Button size="sm" variant="ghost" disabled={read.isPending} onClick={() => read.mutate(magazine)}>
+                                        Read
+                                    </Button>
                                 )}
-                                <span className="num">
-                                    every {MAGAZINE_BOX_DAYS[Math.min(magazine.box, MAGAZINE_BOX_DAYS.length - 1)]} days
-                                </span>
-                            </div>
-
-                            <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3">
-                                <span className="text-sm text-ink-muted">
-                                    {magazine.due
-                                        ? 'Due now'
-                                        : magazine.nextDueAt
-                                            ? `Next ${relativeDay(magazine.nextDueAt)}`
-                                            : 'Never reviewed'}
-                                </span>
-                                <div className="flex gap-1.5">
-                                    {magazine.fileCount > 0 && (
-                                        <Button size="sm" disabled={read.isPending} onClick={() => read.mutate(magazine)}>
-                                            Read
-                                        </Button>
-                                    )}
+                                {magazine.questionCount > 0 && (
                                     <Button
                                         size="sm"
-                                        variant="secondary"
-                                        disabled={magazine.wrongCount === 0 || quickTest.isPending}
-                                        onClick={() => startDrill(magazine, 'wrong')}
+                                        variant="ghost"
+                                        disabled={quickTest.isPending}
+                                        onClick={() => practise(magazine, 'all')}
                                     >
-                                        Missed
+                                        Practise all
                                     </Button>
+                                )}
+                                {magazine.wrongCount > 0 && (
                                     <Button
                                         size="sm"
-                                        variant="secondary"
-                                        disabled={magazine.questionCount === 0 || quickTest.isPending}
-                                        onClick={() => startDrill(magazine, 'all')}
+                                        variant="ghost"
+                                        disabled={quickTest.isPending}
+                                        onClick={() => practise(magazine, 'wrong')}
                                     >
-                                        Full
+                                        Mistakes ({magazine.wrongCount})
                                     </Button>
-                                </div>
+                                )}
+                                {(!magazine.shared || isAdmin) && (
+                                    <Button
+                                        size="icon"
+                                        variant="ghost"
+                                        className="ml-auto text-ink-muted"
+                                        aria-label={`Delete ${magazine.title}`}
+                                        onClick={() => setDeleting(magazine)}
+                                    >
+                                        <Trash2 className="h-5 w-5" />
+                                    </Button>
+                                )}
                             </div>
-                        </Card>
-                    ))}
-                </div>
-            ) : (
-                <EmptyState
-                    title="No months yet"
-                    description={isAdmin ? 'Create a month folder, then import a CSV into it.' : 'Months appear here as they are added.'}
-                    action={
-                        isAdmin && <div className="flex gap-2">
-                            <Button variant="secondary" onClick={() => navigate('/import')}>
-                                Import CSV
-                            </Button>
-                            <Button onClick={() => setCreateOpen(true)}>New month</Button>
-                        </div>
-                    }
-                />
-            )}
-
-            <Modal open={Boolean(choosing)} onClose={() => setChoosing(null)} title={choosing?.title ?? ''}>
-                <ul className="divide-y divide-line">
-                    {choosing?.files.map((file) => (
-                        <li key={file.id}>
-                            <Link to={`/read/${file.id}`} className="flex items-center gap-3 py-3 text-sm font-medium hover:text-brand">
-                                <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                                {file.page > 1 && <span className="num text-sm text-ink-muted">Page {file.page}</span>}
-                            </Link>
                         </li>
                     ))}
                 </ul>
+            ) : (
+                <EmptyState
+                    title="No months yet"
+                    description={isAdmin ? 'Create a month, then upload a CSV into it.' : 'Months appear here as they are added.'}
+                    action={isAdmin && <Button onClick={() => setCreateOpen(true)}>New month</Button>}
+                />
+            )}
+
+            <Modal open={Boolean(choosing)} onClose={() => setChoosing(null)} title={choosing?.title ?? ''} description="Choose what to read.">
+                {choosing?.files.map((file) => (
+                    <Link key={file.id} to={`/read/${file.id}`} className={rowClass}>
+                        <RowText
+                            title={<span className="[overflow-wrap:anywhere]">{file.name}</span>}
+                            note={`${file.type === 'application/pdf' ? 'PDF' : 'Image'}, ${fileSize(file.sizeBytes)}${file.page > 1 ? `, you are on page ${file.page}` : ''}`}
+                        />
+                    </Link>
+                ))}
+            </Modal>
+
+            <Modal
+                open={Boolean(deleting)}
+                onClose={() => setDeleting(null)}
+                title="Delete this month?"
+                description={
+                    deleting
+                        ? `${deleting.title}${deleting.fileCount ? ' and its files' : ''}. Its questions stay in the question bank.`
+                        : undefined
+                }
+            >
+                <div className="flex flex-col gap-2 sm:flex-row-reverse">
+                    <Button variant="danger" loading={remove.isPending} onClick={() => deleting && remove.mutate(deleting.id)}>
+                        Delete month
+                    </Button>
+                    <Button variant="secondary" onClick={() => setDeleting(null)}>
+                        Keep it
+                    </Button>
+                </div>
             </Modal>
 
             <CreateMagazineModal open={createOpen} onClose={() => setCreateOpen(false)} />
         </div>
     );
+}
+
+/** On a slow connection the size decides whether to open it now. */
+const fileSize = (bytes: number) => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
+
+function monthNote({ month, year, questionCount, box, nextDueAt, due }: MagazineSummary): string {
+    const gap = MAGAZINE_BOX_DAYS[Math.min(box, MAGAZINE_BOX_DAYS.length - 1)]!;
+    const when = !nextDueAt
+        ? 'Not practised yet.'
+        : due
+          ? `Comes back ${gap === 1 ? 'every day' : `every ${gap} days`}.`
+          : `Comes back on ${format(parseISO(nextDueAt), 'd MMM')}, then after about ${plural(gap, 'day')}.`;
+    return `${MONTH_NAMES[month - 1]} ${year}, ${plural(questionCount, 'question')}. ${when}`;
 }
 
 function CreateMagazineModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -237,12 +230,13 @@ function CreateMagazineModal({ open, onClose }: { open: boolean; onClose: () => 
             open={open}
             onClose={onClose}
             title="New month"
-            description="A month folder. Add questions by CSV, and files to read under Admin → Topics and tests."
+            description="Add its questions by CSV, and files to read under Admin, Topics and tests."
         >
             <div className="space-y-4">
                 <div>
-                    <Label>Title</Label>
+                    <Label htmlFor="month-title">Title</Label>
                     <Input
+                        id="month-title"
                         value={title}
                         onChange={(event) => setTitle(event.target.value)}
                         placeholder={`${MONTH_NAMES[month - 1]} Current Affairs`}
@@ -250,8 +244,8 @@ function CreateMagazineModal({ open, onClose }: { open: boolean; onClose: () => 
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                     <div>
-                        <Label>Month</Label>
-                        <Select value={String(month)} onChange={(event) => setMonth(Number(event.target.value))}>
+                        <Label htmlFor="month-month">Month</Label>
+                        <Select id="month-month" value={String(month)} onChange={(event) => setMonth(Number(event.target.value))}>
                             {MONTH_NAMES.map((name, index) => (
                                 <option key={name} value={index + 1}>
                                     {name}
@@ -260,8 +254,9 @@ function CreateMagazineModal({ open, onClose }: { open: boolean; onClose: () => 
                         </Select>
                     </div>
                     <div>
-                        <Label>Year</Label>
+                        <Label htmlFor="month-year">Year</Label>
                         <Input
+                            id="month-year"
                             type="number"
                             min={2000}
                             max={2100}
@@ -270,14 +265,9 @@ function CreateMagazineModal({ open, onClose }: { open: boolean; onClose: () => 
                         />
                     </div>
                 </div>
-                <div className="flex justify-end gap-2 pt-2">
-                    <Button variant="ghost" onClick={onClose}>
-                        Cancel
-                    </Button>
-                    <Button loading={create.isPending} onClick={() => create.mutate()}>
-                        Create
-                    </Button>
-                </div>
+                <Button className="w-full" loading={create.isPending} onClick={() => create.mutate()}>
+                    Create month
+                </Button>
             </div>
         </Modal>
     );

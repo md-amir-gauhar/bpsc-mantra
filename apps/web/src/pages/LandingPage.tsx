@@ -1,82 +1,40 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
 import { CCE_PATTERN, FREE_LIMITS } from '@mantra/shared';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/utils';
 import { Logo } from '@/components/AppShell';
 import { PlanCards } from '@/components/PlanCards';
+import { Explanation, Options } from '@/components/Question';
 import { ScreenTabs } from '@/components/ScreenTabs';
 import { SpacingCurve } from '@/components/SpacingCurve';
-import { buttonClass } from '@/components/ui';
+import { Button, buttonClass } from '@/components/ui';
+import { Step } from '@/pages/LoginPage';
 
-const PROBLEMS = [
-    { title: 'Topics fade', body: 'What you finished in June is hard to recall in December.' },
-    { title: 'Revision is uneven', body: 'Some topics get five rounds and others get none.' },
-    { title: 'Weak areas stay hidden', body: 'Without a record of your answers, you cannot see what costs you marks.' },
-    { title: 'Every day starts with a choice', body: 'Deciding what to study next takes time you could spend studying.' },
-    { title: 'Progress is hard to see', body: 'Hours studied do not tell you whether you are getting more right.' },
-];
-
-const PILLARS = [
-    { title: 'Practice', body: 'Answer MCQs by subject, topic or paper. The right answer appears as soon as you choose.' },
-    { title: 'Remember', body: 'Every question you answer gets a date to come back. The gap grows as you keep getting it right.' },
-    { title: 'Improve', body: 'See your accuracy by subject and topic, then practise the weakest one in a tap.' },
+const HELPS = [
+    { title: 'Topics fade', body: 'Every question you answer gets a date to come back. The gap grows as you keep getting it right.' },
+    { title: 'Revision is uneven', body: 'Revise shows each topic that is due and how late it is, so none is left out.' },
+    { title: 'Weak areas stay hidden', body: 'Progress lists your subjects and topics, weakest first, from your own answers.' },
+    { title: 'Every day starts with a choice', body: 'Home gives you one thing to do now, then the rest of the day.' },
 ];
 
 const REVISION_STEPS = [
     { title: 'Learn', body: 'Answer a question for the first time.' },
     { title: 'Revisit', body: 'It returns after about 1, 3, 7, 14 and 30 days. A wrong answer returns the next day.' },
-    { title: 'Strengthen', body: 'Say whether you guessed, were unsure or were sure. That changes the next gap.' },
+    { title: 'Say how sure you were', body: 'Guessed, unsure or sure. That changes the next gap.' },
     { title: 'Keep', body: 'Questions you know well come back months apart, so your time goes to the rest.' },
 ];
 
-const FEATURES = [
+const PARTS = [
+    { title: 'Practice', body: 'By subject, topic or previous-year paper. The right answer appears as soon as you choose.' },
+    { title: 'Revision', body: 'What is due today, grouped by topic.' },
     {
-        title: 'Smart Revision',
-        body: 'Due questions grouped by topic, with how late each one is.',
-        image: 'part-revision',
-        alt: 'A revision card for Current Affairs showing questions due, when they were last practised and how late they are.',
+        title: 'Mocks',
+        body: `${CCE_PATTERN.questions} questions in ${CCE_PATTERN.durationMinutes / 60} hours, with one-third off for a wrong answer or a blank, as in the BPSC CCE prelims.`,
     },
-    {
-        title: 'Daily MCQ practice',
-        body: 'One question at a time, with the reason behind the answer where we have one.',
-        image: 'part-question',
-        alt: 'A question on Multi-Lane Free Flow tolling with the right option marked and an explanation.',
-    },
-    {
-        title: 'Previous-year questions',
-        body: 'Practise one paper at a time. Papers appear here as they are added.',
-        image: 'part-papers',
-        alt: 'The previous-year section of Practice, with subjects listed below it.',
-    },
-    {
-        title: 'Mock tests',
-        body: `${CCE_PATTERN.questions} questions in ${CCE_PATTERN.durationMinutes / 60} hours, with one-third off for a wrong answer, as in the BPSC CCE prelims.`,
-        image: 'part-mock',
-        alt: 'A mock report adding up marks for right answers, wrong answers and blanks.',
-    },
-    {
-        title: 'Performance analytics',
-        body: 'Every subject and topic, weakest first, from your own answers.',
-        image: 'part-topics',
-        alt: 'Accuracy by topic with a practise button beside each one.',
-    },
-    {
-        title: 'Personalised study plan',
-        body: 'Each day: what to revise, how many new questions, and when a mock is due.',
-        image: 'part-plan',
-        alt: "Today's plan listing revision due, new questions to practise and a mock for the week.",
-    },
-];
-
-const STEPS = [
-    { title: 'Select your exam', body: 'Add the date if you know it, and a daily target.' },
-    { title: 'Start practising', body: 'Your plan opens with questions you have not tried.' },
-    { title: 'Revise when it is due', body: 'Home shows what has come back today.' },
-    { title: 'Track your performance', body: 'See which topics are rising and which are not.' },
-    { title: 'Improve through consistency', body: 'A small target met on most days adds up.' },
+    { title: 'Current affairs', body: 'Read a month as a PDF or picture, then practise its questions.' },
+    { title: 'Progress', body: 'Accuracy by week, subject and topic. No rankings against other learners.' },
 ];
 
 function questions(earlyAccess: boolean | undefined): { q: string; a: string }[] {
@@ -87,11 +45,11 @@ function questions(earlyAccess: boolean | undefined): { q: string; a: string }[]
             a: 'Anyone preparing for BPSC CCE, BPSC TRE, BSSC, Bihar Police or another Bihar government exam. The full mock follows the BPSC CCE prelims. Other exams do not have their own mock pattern yet.',
         },
         {
-            q: 'How does Smart Revision work?',
+            q: 'How does revision work?',
             a: 'Each question you answer gets a date to come back. Right answers return after longer and longer gaps, and wrong ones return the next day. While revising you also say how sure you were, which changes the next gap. If you set an exam date, new revision dates fall before it.',
         },
         {
-            q: 'Is it suitable for beginners?',
+            q: 'Can a beginner use it?',
             a: 'Yes. You do not need a test score to begin. Pick a daily target, 20 questions is enough to start, and the plan gives you questions you have not tried.',
         },
         {
@@ -100,7 +58,7 @@ function questions(earlyAccess: boolean | undefined): { q: string; a: string }[]
         },
         {
             q: 'How is my progress tracked?',
-            a: 'From your own answers only. You see accuracy by week, the days you practised, your revision backlog and each subject and topic. There are no rankings against other learners.',
+            a: 'From your own answers only. You see accuracy by week, the days you practised, the revision waiting for you and each subject and topic. There are no rankings against other learners.',
         },
         {
             q: 'What does the free plan include?',
@@ -122,13 +80,19 @@ export function LandingPage() {
 
     return (
         <>
-            <header className="border-b border-line bg-surface">
-                <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-5 py-3 lg:px-8">
+            <header className="border-b border-line">
+                <div className="mx-auto flex h-14 max-w-[1120px] items-center justify-between gap-6 px-4">
                     <Logo />
-                    <nav aria-label="Page" className="ml-auto hidden gap-6 text-sm font-medium text-ink-muted md:flex">
-                        <a className="hover:text-ink" href="#how-it-works">How it works</a>
-                        <a className="hover:text-ink" href="#plans">Free and Pro</a>
-                        <a className="hover:text-ink" href="#questions">Questions</a>
+                    <nav aria-label="Page" className="ml-auto hidden gap-6 md:flex">
+                        {[
+                            ['#how-it-works', 'How it works'],
+                            ['#plans', 'Free and Pro'],
+                            ['#questions', 'Questions'],
+                        ].map(([href, label]) => (
+                            <a key={href} href={href} className="flex min-h-11 items-center text-ink-muted hover:text-ink">
+                                {label}
+                            </a>
+                        ))}
                     </nav>
                     <Link to="/login" className={buttonClass({ variant: 'secondary', size: 'sm' })}>
                         Sign in
@@ -137,90 +101,50 @@ export function LandingPage() {
             </header>
 
             <main>
-                <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-12 lg:grid-cols-[1.1fr_1fr] lg:px-8 lg:py-20">
+                <section className="mx-auto grid max-w-[1120px] items-start gap-x-16 gap-y-10 px-4 pb-12 pt-8 lg:grid-cols-2 lg:pb-20 lg:pt-16">
                     <div>
-                        <h1 className="text-[min(32px,6.8vw)] font-semibold leading-[1.15] text-ink sm:text-[40px]">
-                            {/* Each promise on its own line, sized to fit one on a phone. */}
+                        <h1 className="text-[min(30px,7.4vw)] font-semibold leading-[1.15] sm:text-[40px]">
                             <span className="block">Prepare for BPSC. </span>
-                            <span className="block">Remember What You Study. </span>
-                            <span className="block">Improve Every Day.</span>
+                            <span className="block">Remember what you study. </span>
+                            <span className="block">Improve every day.</span>
                         </h1>
-                        <p className="mt-5 max-w-[52ch] text-[17px] leading-relaxed text-ink-muted">
-                            An intelligent preparation platform combining daily MCQ practice, smart revision, and
-                            performance tracking to help you prepare more systematically for Bihar government
-                            examinations.
+                        <p className="mt-4 max-w-[52ch] text-[17px] text-ink-muted">
+                            Daily practice, revision on the right day and a clear record of what you get wrong, for BPSC CCE,
+                            BPSC TRE, BSSC, Bihar Police and other Bihar government exams.
                         </p>
-                        <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+                        <div className="mt-6 flex flex-col gap-2 sm:flex-row">
                             <Link to="/login" className={buttonClass({})}>
-                                Start Your Preparation
+                                Start your preparation
                             </Link>
                             <a href="#how-it-works" className={buttonClass({ variant: 'secondary' })}>
-                                Explore How It Works
+                                See how it works
                             </a>
                         </div>
-                        <p className="mt-6 text-sm text-ink-muted">
-                            For BPSC CCE, BPSC TRE, BSSC and Bihar Police aspirants.
-                        </p>
+                        <p className="mt-3 text-ink-muted">Sign in with Google, choose your exam, and your first set is ready.</p>
                     </div>
-                    <div>
-                        <div className="flex items-start justify-center gap-5">
-                            <Phone image="home-phone" alt="Home: today's plan with revision due, new questions and a weekly mock." />
-                            <Phone
-                                image="question-phone"
-                                alt="A revision question after answering, asking how sure you were and showing when it will return."
-                                className="mt-12 hidden sm:block"
-                            />
-                        </div>
-                        <SampleNote className="text-center" />
-                    </div>
+                    <SampleQuestion />
                 </section>
 
-                <section className="border-y border-line bg-surface">
-                    <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 lg:grid-cols-[1fr_1.6fr] lg:px-8 lg:py-20">
-                        <Heading title="Where months of study slip away">
-                            Most aspirants work hard. These are the gaps that hard work alone does not close.
-                        </Heading>
-                        <dl className="divide-y divide-line">
-                            {PROBLEMS.map(({ title, body }) => (
-                                <div key={title} className="grid gap-1 py-4 first:pt-0 last:pb-0 sm:grid-cols-[15rem_1fr] sm:gap-6">
-                                    <dt className="font-semibold text-ink">{title}</dt>
-                                    <dd className="text-ink-muted">{body}</dd>
-                                </div>
-                            ))}
-                        </dl>
-                    </div>
-                </section>
-
-                <Section>
-                    <Heading title="Practice, remember, improve">Three habits in one place, each feeding the next.</Heading>
-                    <dl className="mt-10 grid gap-8 md:grid-cols-3">
-                        {PILLARS.map(({ title, body }) => (
-                            <div key={title} className="border-t-2 border-brand pt-5">
-                                <dt className="text-xl font-semibold text-ink">{title}</dt>
-                                <dd className="mt-2 leading-relaxed text-ink-muted">{body}</dd>
-                            </div>
-                        ))}
-                    </dl>
-                </Section>
+                <hr className="border-line" />
+                <Part>
+                    <Heading title="Where months of study slip away">What makes hard work fade, and what the app does about it.</Heading>
+                    <Rows rows={HELPS} />
+                </Part>
 
                 <section id="how-it-works" className="scroll-mt-4 bg-raised">
-                    <div className="mx-auto max-w-6xl px-5 py-16 lg:px-8 lg:py-20">
-                        <h2 className="text-balance text-[26px] font-semibold sm:text-[32px]">
-                            How Smart Revision works
-                        </h2>
-                        <p className="mt-3 max-w-[60ch] text-[17px] text-white/80">
-                            What you see once fades quickly. Coming back to it as it starts to fade helps it last longer
-                            each time.
-                        </p>
-                        <div className="mt-10 grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.25fr_1fr]">
+                    <div className="mx-auto max-w-[1120px] px-4 py-12 lg:py-20">
+                        <Heading title="How revision works">
+                            What you see once fades quickly. Coming back to it as it starts to fade helps it last longer each time.
+                        </Heading>
+                        <div className="mt-8 grid grid-cols-1 items-center gap-x-16 gap-y-10 lg:grid-cols-2">
                             <SpacingCurve />
-                            <ol className="space-y-5">
+                            <ol className="space-y-4">
                                 {REVISION_STEPS.map(({ title, body }, i) => (
-                                    <li key={title} className="flex gap-4">
-                                        <Step number={i + 1} onNavy />
+                                    <li key={title} className="flex gap-3">
+                                        <Step>{i + 1}</Step>
                                         <div>
-                                            <h3 className="font-semibold">{title}</h3>
-                                            <p className="mt-0.5 text-white/80">{body}</p>
+                                            <h3 className="font-semibold leading-snug">{title}</h3>
+                                            <p className="text-ink-muted">{body}</p>
                                         </div>
                                     </li>
                                 ))}
@@ -229,139 +153,132 @@ export function LandingPage() {
                     </div>
                 </section>
 
-                <Section>
-                    <Heading title="What you will use">Six tools that share one record of your answers.</Heading>
-                    <ul className="mt-10 grid gap-x-6 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
-                        {FEATURES.map(({ title, body, image, alt }) => (
-                            <li key={title} className="flex flex-col">
-                                <h3 className="font-semibold text-ink">{title}</h3>
-                                <p className="mb-4 mt-1 text-ink-muted">{body}</p>
-                                <div className="mt-auto h-64 overflow-hidden rounded border border-line bg-canvas px-5 pt-5">
-                                    <img
-                                        src={`/landing/${image}.webp`}
-                                        alt={alt}
-                                        loading="lazy"
-                                        className="mx-auto h-auto w-full max-w-[350px] rounded"
-                                    />
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-                    <SampleNote />
-                </Section>
-
-                <section className="border-y border-line bg-surface">
-                    <div className="mx-auto max-w-6xl px-5 py-16 lg:px-8 lg:py-20">
-                        <Heading title="From first question to steady routine" />
-                        <ol className="mt-10 grid gap-7 lg:grid-cols-5 lg:gap-6">
-                            {STEPS.map(({ title, body }, i) => (
-                                <li key={title} className="flex gap-4 lg:block">
-                                    <Step number={i + 1} />
-                                    <div className="lg:mt-4">
-                                        <h3 className="font-semibold text-ink">{title}</h3>
-                                        <p className="mt-1 text-ink-muted">{body}</p>
-                                    </div>
-                                </li>
-                            ))}
-                        </ol>
-                    </div>
-                </section>
-
-                <Section>
-                    <Heading title="Look inside">The same screens you get after signing in.</Heading>
-                    <div className="mt-8">
+                <Part>
+                    <Heading title="What is inside">Five parts that share one record of your answers.</Heading>
+                    <Rows rows={PARTS} />
+                    <div className="mt-10">
                         <ScreenTabs />
+                        <p className="mt-3 text-sm text-ink-muted">Real screens from the app, with a sample learner.</p>
                     </div>
-                    <SampleNote />
-                </Section>
+                </Part>
 
-                <section id="plans" className="scroll-mt-4 border-y border-line bg-surface">
-                    <div className="mx-auto max-w-6xl px-5 py-16 lg:px-8 lg:py-20">
+                <section id="plans" className="scroll-mt-4 border-y border-line">
+                    <div className="mx-auto max-w-[1120px] px-4 py-12 lg:py-20">
                         <Heading title="Free and Pro">
                             {earlyAccess
                                 ? 'The app is in early access, so everything in Pro is open to everyone for now, free of charge.'
                                 : 'Start on Free. Pro removes the daily limits and adds mocks and deeper analysis. It is not on sale yet.'}
                         </Heading>
-                        <div className="mt-8">
+                        <div className="mt-6">
                             <PlanCards />
                         </div>
                     </div>
                 </section>
 
-                <section id="questions" className="mx-auto max-w-3xl scroll-mt-4 px-5 py-16 lg:py-20">
+                <section id="questions" className="mx-auto max-w-[1120px] scroll-mt-4 px-4 py-12 lg:py-20">
                     <Heading title="Questions before you start" />
-                    <div className="mt-6 divide-y divide-line border-y border-line">
+                    <div className="mt-4 max-w-[760px] border-b border-line">
                         {questions(earlyAccess).map(({ q, a }) => (
-                            <details key={q} className="group">
-                                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold text-ink hover:text-brand [&::-webkit-details-marker]:hidden">
+                            <details key={q} className="group border-t border-line">
+                                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-2 font-semibold hover:bg-raised [&::-webkit-details-marker]:hidden">
                                     {q}
-                                    <ChevronDown className="h-5 w-5 shrink-0 text-ink-muted group-open:rotate-180" aria-hidden="true" />
+                                    <ChevronDown className="h-5 w-5 shrink-0 text-brand group-open:rotate-180" aria-hidden="true" />
                                 </summary>
-                                <p className="pb-5 leading-relaxed text-ink-muted">{a}</p>
+                                <p className="pb-4 text-ink-muted">{a}</p>
                             </details>
                         ))}
                     </div>
                 </section>
 
                 <section className="bg-raised">
-                    <div className="mx-auto max-w-3xl px-5 py-16 text-center lg:py-20">
-                        <h2 className="text-balance text-[28px] font-semibold leading-tight sm:text-[36px]">
-                            Your Next Attempt Deserves a Better Preparation Strategy.
+                    <div className="mx-auto max-w-[1120px] px-4 py-12 lg:py-16">
+                        <h2 className="max-w-[24ch] text-balance text-[26px] font-semibold leading-tight sm:text-[36px]">
+                            Your next attempt deserves a better preparation strategy.
                         </h2>
-                        <Link to="/login" className={buttonClass({}, 'mt-8')}>
-                            Start Preparing Smarter
+                        <Link to="/login" className={buttonClass({}, 'mt-6 w-full sm:w-auto')}>
+                            Start your preparation
                         </Link>
                     </div>
                 </section>
             </main>
 
-            <footer className="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-8 text-sm text-ink-muted sm:flex-row sm:items-center sm:justify-between lg:px-8">
-                <Logo className="text-sm" />
+            <footer className="mx-auto flex max-w-[1120px] flex-col gap-3 px-4 py-8 text-sm text-ink-muted sm:flex-row sm:items-center sm:justify-between">
+                <Logo className="text-ink" />
                 <p>An independent preparation app, not connected with the Bihar Public Service Commission.</p>
             </footer>
         </>
     );
 }
 
-function Section({ children }: { children: ReactNode }) {
-    return <section className="mx-auto max-w-6xl px-5 py-16 lg:px-8 lg:py-20">{children}</section>;
+const SAMPLE = {
+    stem: 'In which year did Gandhi begin the satyagraha in Champaran, Bihar?',
+    options: [
+        { key: 'A', text: '1915' },
+        { key: 'B', text: '1917' },
+        { key: 'C', text: '1919' },
+        { key: 'D', text: '1920' },
+    ],
+    correctKey: 'B',
+    explanation:
+        'He came to Champaran in April 1917 to take up the case of farmers who were made to grow indigo. It was his first satyagraha in India.',
+};
+
+/** One question to try before signing in, on the app's own question parts. */
+function SampleQuestion() {
+    const [picked, setPicked] = useState<string | null>(null);
+    return (
+        <section aria-label="Try a question" className="rounded border border-edge px-4 pb-4 pt-4">
+            <p className="font-semibold text-brand">Try one now</p>
+            <h2 className="mt-1 text-[19px] font-semibold leading-normal">{SAMPLE.stem}</h2>
+            <Options
+                options={SAMPLE.options}
+                selected={picked}
+                correctKey={picked ? SAMPLE.correctKey : undefined}
+                onSelect={setPicked}
+            />
+            <div aria-live="polite">
+                {picked ? (
+                    <>
+                        <Explanation>{SAMPLE.explanation}</Explanation>
+                        <p className="mt-2 text-ink-muted">
+                            {picked === SAMPLE.correctKey
+                                ? 'In the app, this question would come back in a few days, then after longer gaps.'
+                                : 'In the app, this question would come back tomorrow.'}
+                        </p>
+                        <Button variant="ghost" size="sm" className="-ml-3" onClick={() => setPicked(null)}>
+                            Try again
+                        </Button>
+                    </>
+                ) : (
+                    <p className="mt-3 text-ink-muted">Tap an answer to see how practice works.</p>
+                )}
+            </div>
+        </section>
+    );
+}
+
+function Part({ children }: { children: ReactNode }) {
+    return <section className="mx-auto max-w-[1120px] px-4 py-12 lg:py-20">{children}</section>;
+}
+
+function Rows({ rows }: { rows: { title: string; body: string }[] }) {
+    return (
+        <dl className="mt-6 border-b border-line">
+            {rows.map(({ title, body }) => (
+                <div key={title} className="grid gap-x-8 border-t border-line py-3 sm:grid-cols-[16rem_1fr]">
+                    <dt className="font-semibold">{title}</dt>
+                    <dd className="text-ink-muted">{body}</dd>
+                </div>
+            ))}
+        </dl>
+    );
 }
 
 function Heading({ title, children }: { title: string; children?: ReactNode }) {
     return (
         <div>
-            <h2 className="text-balance text-[26px] font-semibold leading-tight text-ink sm:text-[32px]">{title}</h2>
-            {children && <p className="mt-3 max-w-[60ch] text-[17px] text-ink-muted">{children}</p>}
+            <h2 className="text-balance text-[26px] font-semibold leading-tight sm:text-[32px]">{title}</h2>
+            {children && <p className="mt-2 max-w-[60ch] text-[17px] text-ink-muted">{children}</p>}
         </div>
     );
-}
-
-function Step({ number, onNavy }: { number: number; onNavy?: boolean }) {
-    return (
-        <span
-            aria-hidden="true"
-            className={cn(
-                'num grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-semibold',
-                onNavy ? 'border border-white/40' : 'bg-brand/10 text-brand',
-            )}
-        >
-            {number}
-        </span>
-    );
-}
-
-function Phone({ image, alt, className }: { image: string; alt: string; className?: string }) {
-    return (
-        <img
-            src={`/landing/${image}.webp`}
-            alt={alt}
-            width={390}
-            height={760}
-            className={cn('h-auto w-full min-w-0 max-w-[272px] rounded-[1.75rem] border-[5px] border-navy sm:w-1/2', className)}
-        />
-    );
-}
-
-function SampleNote({ className }: { className?: string }) {
-    return <p className={cn('mt-5 text-sm text-ink-muted', className)}>Real screens from the app, with a sample learner.</p>;
 }

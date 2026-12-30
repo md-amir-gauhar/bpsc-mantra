@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -6,10 +6,10 @@ import { DEFAULT_MEDIAN_MS, EXAM_IDS, EXAMS, formatDay, type ExamId } from '@man
 import { api } from '@/lib/api';
 import type { Me } from '@/lib/types';
 import { useMe } from '@/lib/useMe';
-import { cn, plural } from '@/lib/utils';
+import { plural } from '@/lib/utils';
 import { Logo } from '@/components/AppShell';
 import { FreeTargetNote } from '@/components/Pro';
-import { Button, EmptyState, Input, Skeleton } from '@/components/ui';
+import { Button, Choices, Input, Label, LoadError, PageTitle, Skeleton } from '@/components/ui';
 
 const TARGETS = [20, 30, 50, 100];
 
@@ -19,14 +19,14 @@ export function WelcomePage() {
 
     return (
         <div className="min-h-dvh">
-            <header className="border-b border-line bg-surface px-5 py-3">
-                <Logo className="mx-auto max-w-xl" />
+            <header className="flex h-14 items-center border-b border-line px-4 lg:px-12">
+                <Logo />
             </header>
-            <main className="mx-auto max-w-xl px-5 py-8">
+            <main className="mx-auto max-w-[560px] px-4 py-6 lg:py-12">
                 {me.data ? (
                     <SetupForm user={me.data.user} />
                 ) : me.isError ? (
-                    <EmptyState title="Could not load your account" description={me.error.message} />
+                    <LoadError title="Could not load your account" error={me.error} onRetry={() => void me.refetch()} />
                 ) : (
                     <Skeleton className="h-96" />
                 )}
@@ -50,38 +50,34 @@ function SetupForm({ user }: { user: Me }) {
             void queryClient.invalidateQueries({ queryKey: ['me'] });
             navigate('/', { replace: true });
         },
-        onError: () => toast.error('Could not save your answers. Check your connection and try again.'),
+        onError: () => toast.error('Could not save your answers. Check your internet and try again.'),
     });
 
     return (
         <form
-            className="space-y-9"
+            className="space-y-7"
             onSubmit={(event) => {
                 event.preventDefault();
                 save.mutate();
             }}
         >
-            <div>
-                <h1 className="text-[26px] font-semibold text-ink">Set up your plan</h1>
-                <p className="mt-1 text-ink-muted">Three quick answers. You can change them later in Profile.</p>
-            </div>
+            <PageTitle note="Three quick answers. You can change them later in Profile.">Set up your plan</PageTitle>
 
-            <fieldset>
-                <legend className="mb-3 font-semibold text-ink">Which exam are you preparing for?</legend>
-                <div className="space-y-2.5">
-                    {EXAM_IDS.map((id) => (
-                        <Choice key={id} name="exam" checked={exam === id} onChange={() => setExam(id)}>
-                            {EXAMS[id].name}
-                        </Choice>
-                    ))}
-                </div>
-            </fieldset>
+            <section>
+                <h2 className="mb-2 text-[17px] font-semibold">Which exam are you preparing for?</h2>
+                <Choices<ExamId>
+                    label="Which exam are you preparing for?"
+                    value={exam}
+                    onChange={setExam}
+                    options={EXAM_IDS.map((id) => ({ value: id, title: EXAMS[id].name }))}
+                />
+            </section>
 
-            <div>
-                <label htmlFor="exam-date" className="mb-1 block font-semibold text-ink">
+            <section>
+                <Label htmlFor="exam-date" className="mb-0 text-[17px]">
                     When is it?
-                </label>
-                <p id="exam-date-help" className="mb-3 text-sm text-ink-muted">
+                </Label>
+                <p id="exam-date-help" className="mb-2 text-ink-muted">
                     Leave this empty if the date is not announced yet.
                 </p>
                 <Input
@@ -92,53 +88,29 @@ function SetupForm({ user }: { user: Me }) {
                     value={examDate}
                     onChange={(event) => setExamDate(event.target.value)}
                 />
-            </div>
+            </section>
 
-            <fieldset>
-                <legend className="mb-1 font-semibold text-ink">How many questions a day?</legend>
-                <p className="mb-3 text-sm text-ink-muted">Due revision comes first, then new questions up to this number.</p>
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    {[...new Set([...TARGETS, user.dailyGoal])]
+            <section>
+                <h2 className="text-[17px] font-semibold">How many questions a day?</h2>
+                <p className="mb-2 text-ink-muted">Revision that is due comes first, then new questions up to this number.</p>
+                <Choices<`${number}`>
+                    label="How many questions a day?"
+                    value={`${target}`}
+                    onChange={(next) => setTarget(Number(next))}
+                    options={[...new Set([...TARGETS, user.dailyGoal])]
                         .sort((a, b) => a - b)
-                        .map((count) => (
-                            <Choice key={count} name="target" checked={target === count} onChange={() => setTarget(count)}>
-                                <span className="num font-semibold">{count}</span>
-                                <span className="block text-sm text-ink-muted">
-                                    about {plural(Math.round((count * DEFAULT_MEDIAN_MS) / 60_000), 'minute')}
-                                </span>
-                            </Choice>
-                        ))}
-                </div>
+                        .map((count) => ({
+                            value: `${count}` as const,
+                            title: <span className="num">{count} questions</span>,
+                            note: `About ${plural(Math.round((count * DEFAULT_MEDIAN_MS) / 60_000), 'minute')}`,
+                        }))}
+                />
                 <FreeTargetNote limits={user.limits} target={target} />
-            </fieldset>
+            </section>
 
             <Button type="submit" className="w-full" loading={save.isPending}>
-                Create my plan
+                Make my plan
             </Button>
         </form>
-    );
-}
-
-function Choice({
-    name,
-    checked,
-    onChange,
-    children,
-}: {
-    name: string;
-    checked: boolean;
-    onChange: () => void;
-    children: ReactNode;
-}) {
-    return (
-        <label
-            className={cn(
-                'flex cursor-pointer items-center gap-3 rounded border bg-surface p-3.5 text-base transition-colors hover:border-brand hover:bg-brand/5',
-                checked ? 'border-brand bg-brand/5' : 'border-line',
-            )}
-        >
-            <input type="radio" required name={name} checked={checked} onChange={onChange} className="h-4 w-4 shrink-0 accent-brand" />
-            <span>{children}</span>
-        </label>
     );
 }

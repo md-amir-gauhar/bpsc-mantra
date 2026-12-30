@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Tabs } from '@/components/ui';
 
 const SCREENS = {
-    home: { tab: 'Home', alt: "Home: today's plan with revision due, new questions and a weekly mock, above late topics and the week so far." },
-    revision: { tab: 'Revision', alt: 'Smart Revision: due questions grouped by topic, with when each was last practised and how late it is.' },
-    question: { tab: 'Question', alt: 'A question after answering: the right option, why it is right, and a choice of guessed, unsure or sure.' },
-    progress: { tab: 'Progress', alt: 'My Progress: accuracy week by week, days practised and accuracy by topic.' },
+    home: { tab: 'Home', alt: "Home: one thing to do now, then the rest of today, short sessions and the week so far." },
+    revision: { tab: 'Revise', alt: 'Revise: due questions grouped by topic, with how late each topic is.' },
+    question: { tab: 'Question', alt: 'A question after answering, with your option and the right one marked, and what to do next.' },
+    progress: { tab: 'Progress', alt: 'Progress: accuracy week by week, days practised and accuracy by topic.' },
 };
 type Screen = keyof typeof SCREENS;
 
@@ -14,7 +14,8 @@ export function ScreenTabs() {
     const [screen, setScreen] = useState<Screen>('home');
     return (
         <div>
-            <Tabs<Screen> label="Screens"
+            <Tabs<Screen>
+                label="Screens"
                 value={screen}
                 onChange={setScreen}
                 options={(Object.keys(SCREENS) as Screen[]).map((value) => ({ value, label: SCREENS[value].tab }))}

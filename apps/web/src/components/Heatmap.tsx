@@ -9,9 +9,9 @@ interface HeatmapProps {
 
 const LEVELS = [
     'bg-line',
-    'bg-brand/25',
-    'bg-brand/50',
-    'bg-brand/75',
+    'bg-brand/40',
+    'bg-brand/60',
+    'bg-brand/80',
     'bg-brand',
 ] as const;
 
@@ -24,7 +24,7 @@ function level(count: number, ceiling: number): number {
     return 1;
 }
 
-/** GitHub-style consistency grid — the single best nudge for daily practice. */
+/** A square for each day, darker for more questions. */
 export function Heatmap({ data, days = 133 }: HeatmapProps) {
     const { weeks, ceiling } = useMemo(() => {
         const counts = new Map(data.map((d) => [d.day, d.questionsAnswered]));
@@ -48,7 +48,8 @@ export function Heatmap({ data, days = 133 }: HeatmapProps) {
 
     return (
         <div className="space-y-2">
-            <div className="flex gap-[3px] overflow-x-auto pb-1">
+            {/* The numbers under it say the same, so a screen reader can skip the squares. */}
+            <div aria-hidden="true" className="flex gap-[3px] overflow-x-auto pb-1">
                 {weeks.map((week, weekIndex) => (
                     <div key={weekIndex} className="flex flex-col gap-[3px]">
                         {week.map(({ key, count, date }) => (
@@ -56,7 +57,7 @@ export function Heatmap({ data, days = 133 }: HeatmapProps) {
                                 key={key}
                                 title={`${count} question${count === 1 ? '' : 's'} on ${format(date, 'd MMM yyyy')}`}
                                 className={cn(
-                                    'h-[11px] w-[11px] rounded-[3px]',
+                                    'h-[11px] w-[11px] rounded-[2px]',
                                     LEVELS[level(count, ceiling)],
                                 )}
                             />
@@ -64,10 +65,10 @@ export function Heatmap({ data, days = 133 }: HeatmapProps) {
                     </div>
                 ))}
             </div>
-            <div className="flex items-center justify-end gap-1.5 text-sm text-ink-muted">
+            <div aria-hidden="true" className="flex items-center gap-1.5 text-sm text-ink-muted">
                 Less
                 {LEVELS.map((cls, i) => (
-                    <span key={i} className={cn('h-[10px] w-[10px] rounded-[3px]', cls)} />
+                    <span key={i} className={cn('h-[10px] w-[10px] rounded-[2px]', cls)} />
                 ))}
                 More
             </div>

@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, BellOff, Send, Smartphone } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { disablePush, enablePush, getExistingSubscription, pushPermission } from '@/lib/push';
 import type { Me } from '@/lib/types';
-import { Button, Card, CardBody, CardHeader, CardTitle, Label, Select, Switch } from '@/components/ui';
+import { Button, Label, RowText, Section, Select, Skeleton, Switch } from '@/components/ui';
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => ({
     value: hour,
@@ -58,78 +57,76 @@ export function NotificationSettings({ user }: { user: Me }) {
         onSuccess: (result) =>
             result.sent > 0
                 ? toast.success(`Sent to ${result.sent} device${result.sent === 1 ? '' : 's'}`)
-                : toast.error('No devices are subscribed yet'),
+                : toast.error('Reminders are not on for any device yet'),
+        onError: () => toast.error('Could not send a test. Check your internet and try again.'),
     });
 
     const unsupported = permission === 'unsupported';
     const serverReady = capability.data?.enabled ?? false;
 
     return (
-        <Card>
-            <CardHeader>
-                <div>
-                    <CardTitle>
-                        <Bell className="mr-1.5 inline h-4 w-4" /> Reminders
-                    </CardTitle>
-                    <p className="mt-0.5 text-sm text-ink-muted">
-                        A reminder on days when questions are due for revision.
-                    </p>
-                </div>
-            </CardHeader>
-
-            <CardBody className="space-y-5 pt-4">
-                {unsupported ? (
-                    <p className="rounded border border-line bg-raised px-3.5 py-3 text-sm text-ink-muted">
-                        This browser can't do push notifications. On iPhone, add BPSC Mantra to your home screen
-                        first — Safari only allows push for installed apps.
-                    </p>
-                ) : !serverReady ? (
-                    <p className="rounded border border-warn/25 bg-warn/8 px-3.5 py-3 text-sm text-warn">
-                        Push isn't configured on the server. Add <span className="font-mono">VAPID_PUBLIC_KEY</span>{' '}
-                        and <span className="font-mono">VAPID_PRIVATE_KEY</span> to the API environment.
-                    </p>
-                ) : (
-                    <div className="flex items-center justify-between gap-4 rounded border border-line bg-raised px-4 py-3">
-                        <div className="flex items-center gap-3">
-                            <span className="grid h-9 w-9 place-items-center rounded bg-brand/12 text-brand">
-                                {subscribed ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
-                            </span>
-                            <div>
-                                <p className="text-sm font-medium">This device</p>
-                                <p className="text-sm text-ink-muted">
-                                    {permission === 'denied'
-                                        ? 'Blocked in browser settings'
-                                        : subscribed
-                                            ? 'Subscribed'
-                                            : 'Not subscribed'}
-                                </p>
-                            </div>
-                        </div>
+        <Section title="Reminders">
+            {unsupported ? (
+                <p className="text-ink-muted">
+                    This browser cannot show reminders. On an iPhone, add BPSC Mantra to your home screen first, then open it
+                    from there.
+                </p>
+            ) : capability.isLoading ? (
+                <Skeleton className="h-15" />
+            ) : capability.isError ? (
+                <p className="text-ink-muted">Could not check reminders on this device. Check your internet.</p>
+            ) : !serverReady ? (
+                <p className="text-ink-muted">
+                    Reminders are not set up on the server yet.
+                    {user.isAdmin && ' Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY to its settings.'}
+                </p>
+            ) : (
+                <div className="flex min-h-15 items-center justify-between gap-4 border-t border-line py-2">
+                    <RowText
+                        title="On this device"
+                        note={
+                            permission === 'denied'
+                                ? 'Blocked. Allow notifications for this site in your browser settings.'
+                                : subscribed
+                                  ? 'Reminders are on. Turn them on for each device you study on.'
+                                  : 'Reminders are off.'
+                        }
+                    />
+                    <div className="flex shrink-0">
+                        {subscribed && (
+                            <Button variant="ghost" size="sm" loading={sendTest.isPending} onClick={() => sendTest.mutate()}>
+                                Send a test
+                            </Button>
+                        )}
                         <Button
                             size="sm"
-                            variant={subscribed ? 'secondary' : 'primary'}
+                            variant="secondary"
                             loading={toggleDevice.isPending || (checking && permission === 'granted')}
                             disabled={permission === 'denied'}
                             onClick={() => toggleDevice.mutate(!subscribed)}
                         >
-                            {subscribed ? 'Turn off' : 'Enable'}
+                            {subscribed ? 'Turn off' : 'Turn on'}
                         </Button>
                     </div>
-                )}
+                </div>
+            )}
 
-                <div className="space-y-4">
-                    <Switch
-                        checked={user.remindersEnabled}
-                        onChange={(next) => savePrefs.mutate({ remindersEnabled: next })}
-                        label="Daily digest of everything due"
-                    />
-
-                    <div className={user.remindersEnabled ? '' : 'pointer-events-none opacity-45'}>
-                        <Label>Send it at</Label>
+            <div className="mt-2 border-t border-line py-1">
+                <Switch
+                    checked={user.remindersEnabled}
+                    onChange={(next) => savePrefs.mutate({ remindersEnabled: next })}
+                    label="Remind me on days when revision is due"
+                />
+                {user.remindersEnabled && (
+                    <div className="flex items-center justify-between gap-4 py-2">
+                        <Label htmlFor="reminder-hour" className="mb-0 font-normal">
+                            At <span className="text-sm text-ink-muted">({user.timezone} time)</span>
+                        </Label>
                         <Select
+                            id="reminder-hour"
                             value={user.reminderHour}
                             onChange={(event) => savePrefs.mutate({ reminderHour: Number(event.target.value) })}
-                            className="max-w-[200px]"
+                            className="w-32"
                         >
                             {HOURS.map((hour) => (
                                 <option key={hour.value} value={hour.value}>
@@ -137,29 +134,16 @@ export function NotificationSettings({ user }: { user: Me }) {
                                 </option>
                             ))}
                         </Select>
-                        <p className="mt-1.5 text-sm text-ink-muted">
-                            Your local time ({user.timezone}).
-                        </p>
-                    </div>
-
-                    <Switch
-                        checked={user.streakNudgeEnabled}
-                        onChange={(next) => savePrefs.mutate({ streakNudgeEnabled: next })}
-                        label="Warn me at 9pm if my streak is about to break"
-                    />
-                </div>
-
-                {subscribed && (
-                    <div className="flex items-center justify-between border-t border-line pt-4">
-                        <span className="flex items-center gap-2 text-sm text-ink-muted">
-                            <Smartphone className="h-3.5 w-3.5" /> Enable this on every device you study on.
-                        </span>
-                        <Button variant="ghost" size="sm" loading={sendTest.isPending} onClick={() => sendTest.mutate()}>
-                            <Send className="h-3.5 w-3.5" /> Send test
-                        </Button>
                     </div>
                 )}
-            </CardBody>
-        </Card>
+            </div>
+            <div className="border-t border-line py-1">
+                <Switch
+                    checked={user.streakNudgeEnabled}
+                    onChange={(next) => savePrefs.mutate({ streakNudgeEnabled: next })}
+                    label="Remind me at 9pm if my streak is about to end"
+                />
+            </div>
+        </Section>
     );
 }

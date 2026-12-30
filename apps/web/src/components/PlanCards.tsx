@@ -1,47 +1,57 @@
 import { FREE_LIMITS } from '@mantra/shared';
-import { Card } from '@/components/ui';
+import { cn } from '@/lib/utils';
 
 const ROWS: { name: string; free: string | null; pro: string }[] = [
     { name: 'Practice', free: `${FREE_LIMITS.practicePerDay} questions a day`, pro: 'No daily limit' },
     {
-        name: 'Smart Revision',
+        name: 'Revision',
         free: `${FREE_LIMITS.revisionPerDay} questions a day`,
         pro: 'Everything that is due, up to the limit you set',
     },
     {
         name: 'Progress',
-        free: 'Accuracy, consistency and revision backlog',
+        free: 'Accuracy, days practised and revision waiting',
         pro: 'Also how each subject and topic is changing, and recall after a gap',
     },
     {
-        name: 'Question bank',
+        name: 'Questions',
         free: 'Practise by subject, topic and paper',
         pro: 'Also search, filter and build your own sets',
     },
     { name: 'Daily plan', free: 'Within the free limits', pro: 'Sized to your own target, with a weekly mock' },
-    { name: 'Mock tests', free: null, pro: 'Full-length, subject and previous-year papers with BPSC marking' },
+    { name: 'Mocks', free: null, pro: 'Full-length, subject and previous-year papers with BPSC marking' },
 ];
 
 /** What each plan includes. `price` appears only when one has been decided. */
 export function PlanCards({ price }: { price?: string }) {
     return (
-        <div className="grid gap-5 md:grid-cols-2">
-            {(['free', 'pro'] as const).map((plan) => (
-                <Card key={plan} className="p-5 sm:p-6">
-                    <h2 className="text-lg font-semibold text-ink">{plan === 'free' ? 'Free' : 'Pro'}</h2>
-                    {plan === 'pro' && price && <p className="mt-1 text-ink-muted">{price}</p>}
-                    <dl className="mt-4 divide-y divide-line">
-                        {ROWS.map((row) => (
-                            <div key={row.name} className="py-3 last:pb-0">
-                                <dt className="text-sm text-ink-muted">{row.name}</dt>
-                                <dd className={row[plan] ? 'mt-0.5 text-sm font-medium' : 'mt-0.5 text-sm text-ink-muted'}>
-                                    {row[plan] ?? 'Not included'}
-                                </dd>
-                            </div>
-                        ))}
-                    </dl>
-                </Card>
-            ))}
-        </div>
+        <table className="block w-full text-left md:table">
+            <thead className="block md:table-header-group">
+                <tr className="grid grid-cols-2 gap-x-4 border-b-2 border-ink py-2 md:table-row">
+                    <th scope="col" className="hidden md:table-cell">
+                        <span className="sr-only">Part of the app</span>
+                    </th>
+                    <th scope="col" className="text-[19px] font-semibold md:py-2">
+                        Free
+                    </th>
+                    <th scope="col" className="text-[19px] font-semibold md:py-2">
+                        Pro {price && <span className="text-base font-normal text-ink-muted">{price}</span>}
+                    </th>
+                </tr>
+            </thead>
+            <tbody className="block md:table-row-group">
+                {ROWS.map((row) => (
+                    <tr key={row.name} className="grid grid-cols-2 gap-x-4 border-b border-line py-3 md:table-row">
+                        <th scope="row" className="col-span-2 text-sm font-normal text-ink-muted md:w-1/5 md:py-3 md:text-base">
+                            {row.name}
+                        </th>
+                        <td className={cn('leading-snug md:w-2/5 md:py-3 md:pr-6', !row.free && 'text-ink-muted')}>
+                            {row.free ?? 'Not included'}
+                        </td>
+                        <td className="leading-snug md:w-2/5 md:py-3">{row.pro}</td>
+                    </tr>
+                ))}
+            </tbody>
+        </table>
     );
 }

@@ -1,39 +1,74 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { LogOut } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { EXAM_IDS, EXAMS, type ExamId } from '@mantra/shared';
 import { useAuth } from '@/auth/AuthProvider';
 import { api } from '@/lib/api';
+import { setThemeChoice, themeChoice, type ThemeChoice } from '@/lib/theme';
+import type { Me } from '@/lib/types';
 import { NotificationSettings } from '@/components/NotificationSettings';
 import { useMe } from '@/lib/useMe';
 import { FreeTargetNote } from '@/components/Pro';
 import { planStatus } from '@/pages/PlansPage';
-import { Button, Card, CardBody, CardHeader, CardTitle, Input, Label, Select, Skeleton } from '@/components/ui';
+import {
+    Button,
+    Input,
+    Label,
+    LoadError,
+    PageTitle,
+    rowClass,
+    RowText,
+    Section,
+    Select,
+    Skeleton,
+    Tabs,
+} from '@/components/ui';
 
 export function SettingsPage() {
     const { signOut } = useAuth();
-    const queryClient = useQueryClient();
-    const navigate = useNavigate();
-
     const me = useMe();
+    const user = me.data?.user;
 
-    const [displayName, setDisplayName] = useState('');
-    const [dailyGoal, setDailyGoal] = useState(30);
-    const [reviewDailyCap, setReviewDailyCap] = useState(200);
-    const [targetExam, setTargetExam] = useState<ExamId | ''>('');
-    const [examDate, setExamDate] = useState('');
+    return (
+        <div className="max-w-[640px] space-y-6">
+            <PageTitle note={user?.email}>Profile</PageTitle>
 
-    useEffect(() => {
-        const user = me.data?.user;
-        if (!user) return;
-        setDisplayName(user.displayName ?? '');
-        setDailyGoal(user.dailyGoal);
-        setReviewDailyCap(user.reviewDailyCap);
-        setTargetExam(user.targetExam ?? '');
-        setExamDate(user.examDate ?? '');
-    }, [me.data]);
+            {me.isLoading ? (
+                <Skeleton className="h-96" />
+            ) : !user ? (
+                // Never the form without the saved answers: saving it would replace them with its starting values.
+                <LoadError title="Could not load your profile" error={me.error} onRetry={() => void me.refetch()} />
+            ) : (
+                <>
+                    <Preparation user={user} />
+                    <NotificationSettings user={user} />
+                    <Section title="Your plan">
+                        <Link to="/plans" className={rowClass}>
+                            <RowText title="Free and Pro" note={planStatus(user)} />
+                            <ChevronRight className="h-5 w-5 shrink-0 text-brand" />
+                        </Link>
+                    </Section>
+                </>
+            )}
+            <Appearance />
+            <Section>
+                <Button variant="secondary" className="w-full sm:w-auto" onClick={signOut}>
+                    Sign out
+                </Button>
+            </Section>
+        </div>
+    );
+}
+
+function Preparation({ user }: { user: Me }) {
+    const queryClient = useQueryClient();
+    const [displayName, setDisplayName] = useState(user.displayName ?? '');
+    const [dailyGoal, setDailyGoal] = useState(user.dailyGoal);
+    const [reviewDailyCap, setReviewDailyCap] = useState(user.reviewDailyCap);
+    const [targetExam, setTargetExam] = useState<ExamId | ''>(user.targetExam ?? '');
+    const [examDate, setExamDate] = useState(user.examDate ?? '');
 
     const save = useMutation({
         mutationFn: () =>
@@ -48,106 +83,108 @@ export function SettingsPage() {
             void queryClient.invalidateQueries();
             toast.success('Changes saved');
         },
-        onError: (error) => toast.error(error instanceof Error ? error.message : 'Could not save'),
+        onError: () => toast.error('Could not save your changes. Check your internet and try again.'),
     });
 
-    if (me.isLoading) return <Skeleton className="h-96" />;
-
     return (
-        <div className="mx-auto max-w-2xl space-y-6">
-            <header>
-                <h1 className="text-[26px] font-semibold text-ink">Profile</h1>
-                <p className="mt-1 text-sm text-ink-muted">{me.data?.user.email}</p>
-            </header>
+        <Section title="Your preparation">
+            <form
+                className="space-y-4"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    save.mutate();
+                }}
+            >
+                <div>
+                    <Label htmlFor="target-exam">Exam</Label>
+                    <Select
+                        id="target-exam"
+                        value={targetExam}
+                        onChange={(event) => setTargetExam(event.target.value as ExamId)}
+                    >
+                        {!targetExam && <option value="">Choose an exam</option>}
+                        {EXAM_IDS.map((id) => (
+                            <option key={id} value={id}>
+                                {EXAMS[id].name}
+                            </option>
+                        ))}
+                    </Select>
+                </div>
+                <div>
+                    <Label htmlFor="exam-date">Exam date</Label>
+                    <Input
+                        id="exam-date"
+                        type="date"
+                        aria-describedby="exam-date-help"
+                        value={examDate}
+                        onChange={(event) => setExamDate(event.target.value)}
+                    />
+                    <p id="exam-date-help" className="mt-1.5 text-sm text-ink-muted">
+                        With a date set, new revision dates fall before your exam.
+                    </p>
+                </div>
+                <div>
+                    <Label htmlFor="daily-goal">Questions a day</Label>
+                    <Input
+                        id="daily-goal"
+                        type="number"
+                        inputMode="numeric"
+                        required
+                        min={5}
+                        max={500}
+                        value={dailyGoal || ''}
+                        onChange={(event) => setDailyGoal(Number(event.target.value))}
+                    />
+                    <FreeTargetNote limits={user.limits} target={dailyGoal} />
+                </div>
+                <div>
+                    <Label htmlFor="review-cap">Most revision questions a day</Label>
+                    <Input
+                        id="review-cap"
+                        type="number"
+                        inputMode="numeric"
+                        required
+                        min={10}
+                        max={1000}
+                        value={reviewDailyCap || ''}
+                        onChange={(event) => setReviewDailyCap(Number(event.target.value))}
+                    />
+                </div>
+                <div>
+                    <Label htmlFor="display-name">Your name</Label>
+                    <Input
+                        id="display-name"
+                        autoComplete="name"
+                        value={displayName}
+                        onChange={(event) => setDisplayName(event.target.value)}
+                    />
+                </div>
+                <Button type="submit" className="w-full sm:w-auto" loading={save.isPending}>
+                    Save changes
+                </Button>
+            </form>
+        </Section>
+    );
+}
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Preparation</CardTitle>
-                </CardHeader>
-                <CardBody className="space-y-4 pt-4">
-                    <div>
-                        <Label>Display name</Label>
-                        <Input value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
-                    </div>
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <div>
-                            <Label>Daily target (questions)</Label>
-                            <Input
-                                type="number"
-                                min={5}
-                                max={500}
-                                value={dailyGoal}
-                                onChange={(event) => setDailyGoal(Number(event.target.value))}
-                            />
-                            <FreeTargetNote limits={me.data?.user.limits} target={dailyGoal} />
-                        </div>
-                        <div>
-                            <Label>Most revision questions per day</Label>
-                            <Input
-                                type="number"
-                                min={10}
-                                max={1000}
-                                value={reviewDailyCap}
-                                onChange={(event) => setReviewDailyCap(Number(event.target.value))}
-                            />
-                        </div>
-                    </div>
-
-                    <div>
-                        <Label htmlFor="target-exam">Exam</Label>
-                        <Select
-                            id="target-exam"
-                            value={targetExam}
-                            onChange={(event) => setTargetExam(event.target.value as ExamId)}
-                        >
-                            {!targetExam && <option value="">Choose an exam</option>}
-                            {EXAM_IDS.map((id) => (
-                                <option key={id} value={id}>
-                                    {EXAMS[id].name}
-                                </option>
-                            ))}
-                        </Select>
-                    </div>
-
-                    <div>
-                        <Label htmlFor="exam-date">Exam date</Label>
-                        <Input
-                            id="exam-date"
-                            type="date"
-                            value={examDate}
-                            onChange={(event) => setExamDate(event.target.value)}
-                        />
-                        <p className="mt-1.5 text-sm text-ink-muted">
-                            With a date set, new revision dates fall before your exam.
-                        </p>
-                    </div>
-
-                    <div className="flex justify-end">
-                        <Button loading={save.isPending} onClick={() => save.mutate()}>
-                            Save changes
-                        </Button>
-                    </div>
-                </CardBody>
-            </Card>
-
-            {me.data && <NotificationSettings user={me.data.user} />}
-
-            <Card>
-                <CardBody className="flex items-center justify-between gap-4">
-                    <div>
-                        <p className="text-sm font-medium">Plan</p>
-                        {me.data && <p className="mt-0.5 text-sm text-ink-muted">{planStatus(me.data.user)}</p>}
-                    </div>
-                    <Button variant="secondary" size="sm" className="shrink-0" onClick={() => navigate('/plans')}>
-                        Free and Pro
-                    </Button>
-                </CardBody>
-            </Card>
-
-            <Button variant="danger" className="w-full" onClick={signOut}>
-                <LogOut className="h-4 w-4" /> Sign out
-            </Button>
-        </div>
+function Appearance() {
+    const [choice, setChoice] = useState(themeChoice);
+    return (
+        <Section title="Light or dark">
+            <Tabs<ThemeChoice>
+                label="Light or dark"
+                value={choice}
+                onChange={(next) => {
+                    setThemeChoice(next);
+                    setChoice(next);
+                }}
+                options={[
+                    { value: 'device', label: 'Same as device' },
+                    { value: 'light', label: 'Light' },
+                    { value: 'dark', label: 'Dark' },
+                ]}
+            />
+            <p className="mt-2 text-sm text-ink-muted">Saved on this device only.</p>
+        </Section>
     );
 }

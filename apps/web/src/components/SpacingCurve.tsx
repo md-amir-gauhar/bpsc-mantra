@@ -17,7 +17,7 @@ const revised =
     VISITS.map(({ x, low }, i) => `${fall(VISITS[i - 1]?.x ?? START, x, low)}V${TOP}`).join('') +
     fall(VISITS.at(-1)!.x, END, 76);
 
-/** Why revision is spaced: each return makes the next fall gentler. For use on navy. */
+/** Why revision is spaced: each return makes the next fall gentler. */
 export function SpacingCurve() {
     return (
         <figure>
@@ -27,23 +27,22 @@ export function SpacingCurve() {
                 role="img"
                 aria-label="Recall falls quickly after you first learn something. After each revision, at growing gaps of 1, 3, 7 and 14 days, it falls more slowly. Without revision it keeps falling."
             >
-                <path d={`M${START} 20V210H${END}`} fill="none" stroke="#fff" strokeOpacity=".3" strokeWidth="1.5" />
+                <path d={`M${START} 20V210H${END}`} fill="none" className="stroke-edge" strokeWidth="1.5" />
                 <path
                     d={`M${START} ${TOP}C60 150 150 186 ${END} 198`}
                     fill="none"
-                    stroke="#fff"
-                    strokeOpacity=".55"
+                    className="stroke-ink-muted"
                     strokeWidth="2"
                     strokeDasharray="5 6"
                 />
-                <path d={revised} fill="none" stroke="#9DB6F2" strokeWidth="3" strokeLinejoin="round" />
-                <g className="fill-warn">
+                <path d={revised} fill="none" className="stroke-brand" strokeWidth="3" strokeLinejoin="round" />
+                <g className="fill-ink">
                     {VISITS.map(({ x }) => (
                         <circle key={x} cx={x} cy={TOP} r="6.5" />
                     ))}
                 </g>
                 {/* Larger in drawing units on phones, where the drawing is shrunk. */}
-                <g className="fill-white text-[22px] sm:text-base" textAnchor="middle">
+                <g className="fill-ink text-[22px] sm:text-base" textAnchor="middle">
                     {VISITS.map(({ x, gap }, i) => (
                         <text key={gap} x={(x + (VISITS[i - 1]?.x ?? START)) / 2} y="236">
                             {gap}
@@ -51,10 +50,10 @@ export function SpacingCurve() {
                     ))}
                 </g>
                 <g className="text-[22px] sm:text-base" textAnchor="end">
-                    <text x={END} y="104" fill="#C5D3F7">
+                    <text x={END} y="104" className="fill-brand font-semibold">
                         With revision
                     </text>
-                    <text x={END} y="180" fill="#fff" fillOpacity=".8">
+                    <text x={END} y="180" className="fill-ink-muted">
                         Without revision
                     </text>
                 </g>

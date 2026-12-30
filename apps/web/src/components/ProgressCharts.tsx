@@ -14,10 +14,12 @@ import { format, parseISO } from 'date-fns';
 import { shiftDay, type accuracyByWeek } from '@mantra/shared';
 import { pct, plural } from '@/lib/utils';
 
-const BLUE = '#315bce';
-const GRID = '#e3e7ed';
-const AXIS = { tick: { fill: '#4f5c73', fontSize: 12 }, axisLine: false, tickLine: false } as const;
-const MARGIN = { top: 8, right: 8, left: -16, bottom: 0 };
+/* Tokens, so the charts follow the theme. */
+const BLUE = 'var(--color-brand)';
+const GRID = 'var(--color-line)';
+const RING = 'var(--color-surface)';
+const AXIS = { tick: { fill: 'var(--color-ink-muted)', fontSize: 14 }, axisLine: false, tickLine: false } as const;
+const MARGIN = { top: 8, right: 8, left: -8, bottom: 0 };
 
 const shortDay = (day: string) => format(parseISO(day), 'd MMM');
 
@@ -32,11 +34,11 @@ export function AccuracyChart({ weeks }: { weeks: Week[] }) {
             <Frame>
                 <LineChart data={weeks} margin={MARGIN}>
                     <CartesianGrid vertical={false} stroke={GRID} />
-                    <XAxis dataKey="start" tickFormatter={shortDay} minTickGap={24} {...AXIS} />
+                    <XAxis tickMargin={6} dataKey="start" tickFormatter={shortDay} minTickGap={28} {...AXIS} />
                     <YAxis domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} tickFormatter={(v: number) => pct(v)} {...AXIS} />
                     <Tooltip
                         filterNull={false}
-                        cursor={{ stroke: '#c3cad6' }}
+                        cursor={{ stroke: 'var(--color-edge)' }}
                         content={({ active, payload }) => {
                             const week = payload?.[0]?.payload as Week | undefined;
                             if (!active || !week) return null;
@@ -52,8 +54,8 @@ export function AccuracyChart({ weeks }: { weeks: Week[] }) {
                         dataKey="accuracy"
                         stroke={BLUE}
                         strokeWidth={2}
-                        dot={{ r: 4, fill: BLUE, stroke: '#fff', strokeWidth: 2 }}
-                        activeDot={{ r: 6, fill: BLUE, stroke: '#fff', strokeWidth: 2 }}
+                        dot={{ r: 4, fill: BLUE, stroke: RING, strokeWidth: 2 }}
+                        activeDot={{ r: 6, fill: BLUE, stroke: RING, strokeWidth: 2 }}
                         isAnimationActive={false}
                     />
                 </LineChart>
@@ -81,17 +83,17 @@ export function BacklogChart({ forecast, today }: { forecast: { day: string; cou
             <Frame>
                 <BarChart data={days} margin={MARGIN}>
                     <CartesianGrid vertical={false} stroke={GRID} />
-                    <XAxis dataKey="day" tickFormatter={name} interval="preserveStart" minTickGap={16} {...AXIS} />
+                    <XAxis tickMargin={6} dataKey="day" tickFormatter={name} interval="preserveStart" minTickGap={16} {...AXIS} />
                     <YAxis allowDecimals={false} {...AXIS} />
                     <Tooltip
-                        cursor={{ fill: '#eef1f5' }}
+                        cursor={{ fill: 'var(--color-raised)' }}
                         content={({ active, payload }) => {
                             const row = payload?.[0]?.payload as (typeof days)[number] | undefined;
                             if (!active || !row) return null;
                             return <Readout value={plural(row.count, 'question')}>{name(row.day)}</Readout>;
                         }}
                     />
-                    <Bar dataKey="count" fill={BLUE} radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
+                    <Bar dataKey="count" fill={BLUE} radius={[2, 2, 0, 0]} maxBarSize={22} isAnimationActive={false} />
                 </BarChart>
             </Frame>
             <DataTable
@@ -114,7 +116,7 @@ function Frame({ children }: { children: ReactElement }) {
 
 function Readout({ value, children }: { value: string; children: ReactNode }) {
     return (
-        <div className="border border-line bg-surface rounded px-3 py-2 text-sm">
+        <div className="rounded border border-edge bg-surface px-3 py-2 text-sm">
             <p className="num font-semibold">{value}</p>
             <p className="text-ink-muted">{children}</p>
         </div>

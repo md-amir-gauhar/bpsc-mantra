@@ -45,7 +45,7 @@ export function ProNote({ title, body }: { title: string; body: string }) {
 export function FreeTargetNote({ limits, target }: { limits: PlanLimits | null | undefined; target: number }) {
     if (!limits || target <= limits.practicePerDay) return null;
     return (
-        <p className="mt-2 text-sm text-ink-muted">
+        <p className="mt-1.5 text-sm text-ink-muted">
             Free includes {limits.practicePerDay} practice and {limits.revisionPerDay} revision questions a day.
         </p>
     );

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { compareAccuracy, WEAK_TOPIC } from '@mantra/shared';
 import type { TopicProgress as Topic } from '@/lib/types';
 import { useQuickTest } from '@/lib/useQuickTest';
-import { pct, plural } from '@/lib/utils';
+import { langOf, pct, plural } from '@/lib/utils';
 import { Badge, Button, Progress, Tabs } from '@/components/ui';
 
 const SHOWN = 6;
@@ -26,7 +26,7 @@ export function TopicProgress({ topics }: { topics: Topic[] }) {
 
     if (!topics.length) {
         return (
-            <p className="text-sm text-ink-muted">
+            <p className="text-ink-muted">
                 The questions you have tried have no subject or topic yet, so they cannot be grouped here.
             </p>
         );
@@ -48,14 +48,14 @@ export function TopicProgress({ topics }: { topics: Topic[] }) {
                 />
             )}
             {shown.length > 0 && (
-                <ul className="divide-y divide-line">
+                <ul className="grid gap-x-14 lg:grid-cols-2">
                     {shown.map((topic) => (
                         <TopicRow key={topic.id} topic={topic} />
                     ))}
                 </ul>
             )}
             {ranked.length > SHOWN && (
-                <Button variant="ghost" size="sm" onClick={() => setAll(!all)}>
+                <Button variant="ghost" size="sm" className="-ml-3" onClick={() => setAll(!all)}>
                     {all ? 'Show fewer' : `Show all ${ranked.length}`}
                 </Button>
             )}
@@ -74,26 +74,26 @@ function TopicRow({ topic }: { topic: Topic }) {
     const change = changeText(topic);
 
     return (
-        <li className="flex items-center gap-4 py-3.5 first:pt-0 last:pb-0">
-            <div className="min-w-0 flex-1 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:items-center sm:gap-6">
-                <div className="flex items-center gap-2">
-                    <span className="truncate text-sm font-semibold">{topic.name}</span>
-                    {accuracy(topic) < WEAK_TOPIC.maxAccuracy && <Badge tone="warn">Weak</Badge>}
+        <li className="flex items-center gap-3 border-b border-line py-3">
+            <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-3">
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+                        <span lang={langOf(topic.name)} className="font-semibold">
+                            {topic.name}
+                        </span>
+                        {accuracy(topic) < WEAK_TOPIC.maxAccuracy && <Badge tone="warn">Weak</Badge>}
+                    </span>
+                    <b className="num shrink-0">{pct(accuracy(topic))}</b>
                 </div>
-                <div>
-                    <div className="my-1.5 flex items-center gap-3 sm:mt-0">
-                        <Progress value={accuracy(topic)} />
-                        <span className="num w-10 shrink-0 text-right text-sm font-semibold">{pct(accuracy(topic))}</span>
-                    </div>
-                    <p className="text-sm text-ink-muted">
-                        {topic.correct} of {plural(topic.answers, 'answer')} right{change && `. ${change}`}
-                    </p>
-                </div>
+                <Progress value={accuracy(topic)} className="my-1.5" />
+                <p className="text-sm text-ink-muted">
+                    {topic.correct} of {plural(topic.answers, 'answer')} right{change && `. ${change}`}
+                </p>
             </div>
             <Button
-                variant="secondary"
+                variant="ghost"
                 size="sm"
-                className="shrink-0"
+                className="-mr-2 shrink-0"
                 disabled={quickTest.isPending}
                 aria-label={`Practise ${topic.name}`}
                 onClick={() =>

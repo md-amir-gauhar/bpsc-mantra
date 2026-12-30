@@ -1,17 +1,18 @@
 import type { Me } from '@/lib/types';
 import { useMe } from '@/lib/useMe';
 import { PlanCards } from '@/components/PlanCards';
+import { BackLink, PageTitle } from '@/components/ui';
 
 export function PlansPage() {
     const user = useMe().data?.user;
     return (
         <div className="space-y-6">
-            <header>
-                <h1 className="text-[26px] font-semibold text-ink">Free and Pro</h1>
-                {user && <p className="mt-1 max-w-2xl text-ink-muted">{planStatus(user)}</p>}
-            </header>
+            <div>
+                <BackLink to="/profile">Profile</BackLink>
+                <PageTitle note={user && planStatus(user)}>Free and Pro</PageTitle>
+            </div>
             <PlanCards />
-            <p className="text-sm text-ink-muted">
+            <p className="text-ink-muted">
                 Daily limits reset at midnight. Your answers, progress and past results stay yours on either plan.
             </p>
         </div>

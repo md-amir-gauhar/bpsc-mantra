@@ -15,12 +15,12 @@ import {
 import { api } from '@/lib/api';
 import type { Dashboard, RevisionSummary } from '@/lib/types';
 import { useLimits } from '@/lib/useMe';
-import { cn, pct, plural } from '@/lib/utils';
+import { langOf, pct, plural } from '@/lib/utils';
 import { Heatmap, relativeDay } from '@/components/Heatmap';
 import { AccuracyChart, BacklogChart } from '@/components/ProgressCharts';
 import { ProOnly } from '@/components/Pro';
 import { TopicProgress } from '@/components/TopicProgress';
-import { Button, Card, CardBody, CardHeader, CardTitle, EmptyState, Progress, Skeleton } from '@/components/ui';
+import { Button, EmptyState, Ledger, LoadError, PageTitle, Progress, rowClass, RowText, Section, Skeleton } from '@/components/ui';
 
 /** Four whole weeks, so every weekday counts the same number of times. */
 const PERIOD = 28;
@@ -36,51 +36,52 @@ export function ProgressPage() {
     if (dashboard.isLoading) return <ProgressSkeleton />;
 
     const data = dashboard.data;
-    if (!data) return <EmptyState title="Could not load your progress" description={dashboard.error?.message} />;
+    if (!data) {
+        return <LoadError title="Could not load your progress" error={dashboard.error} onRetry={() => void dashboard.refetch()} />;
+    }
     const today = formatDay(new Date(), data.user.timezone);
 
-    return (
-        <div className="space-y-6">
-            <header>
-                <h1 className="text-[26px] font-semibold text-ink">My Progress</h1>
-                {data.bank.attempted > 0 && (
-                    <p className="mt-1 text-ink-muted">
-                        You have tried {data.bank.attempted} of {plural(data.bank.totalQuestions, 'question')}.
-                    </p>
-                )}
-            </header>
-
-            {data.bank.attempted === 0 ? (
+    if (data.bank.attempted === 0) {
+        return (
+            <div className="space-y-6">
+                <PageTitle>Progress</PageTitle>
                 <EmptyState
                     title="Nothing to show yet"
                     description="Answer a few questions and your accuracy, weak topics and revision will appear here."
                     action={<Button onClick={() => navigate('/')}>Go to today's plan</Button>}
                 />
-            ) : (
-                <>
-                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                        <Accuracy data={data} today={today} />
-                        <Consistency data={data} today={today} />
-                    </div>
+            </div>
+        );
+    }
 
-                    <ProOnly feature="analysis">
-                        <Topics />
-                    </ProOnly>
+    return (
+        <div className="space-y-6">
+            <PageTitle note={`You have tried ${data.bank.attempted} of ${plural(data.bank.totalQuestions, 'question')}.`}>
+                Progress
+            </PageTitle>
 
-                    <div className={cn('grid grid-cols-1 gap-5', !limits && 'lg:grid-cols-2')}>
-                        <Loaded query={summary}>
-                            {(revision) => (
-                                <Loaded query={forecast}>
-                                    {(ahead) => <Backlog summary={revision} forecast={ahead.forecast} today={today} />}
-                                </Loaded>
-                            )}
+            <div className="grid grid-cols-1 items-start gap-x-14 gap-y-6 lg:grid-cols-2">
+                <Accuracy data={data} today={today} />
+                <Consistency data={data} today={today} />
+            </div>
+
+            <ProOnly feature="analysis">
+                <Topics />
+            </ProOnly>
+
+            <div className="grid grid-cols-1 items-start gap-x-14 gap-y-6 lg:grid-cols-2">
+                <Loaded title="Could not load your revision" query={summary}>
+                    {(revision) => (
+                        <Loaded title="Could not load what is coming up" query={forecast}>
+                            {(ahead) => <Backlog summary={revision} forecast={ahead.forecast} today={today} />}
                         </Loaded>
-                        {!limits && <Recall />}
-                    </div>
-
+                    )}
+                </Loaded>
+                <div className="min-w-0 space-y-6">
+                    {!limits && <Recall />}
                     <RecentSessions attempts={data.recentAttempts} />
-                </>
-            )}
+                </div>
+            </div>
         </div>
     );
 }
@@ -89,7 +90,7 @@ function Topics() {
     const query = useQuery({ queryKey: ['topics'], queryFn: api.stats.topics, staleTime: 0 });
     return (
         <Panel title="Subjects and topics" lead="Weakest first, from every answer you have given.">
-            <Loaded query={query}>{({ topics }) => <TopicProgress topics={topics} />}</Loaded>
+            <Loaded title="Could not load your topics" query={query}>{({ topics }) => <TopicProgress topics={topics} />}</Loaded>
         </Panel>
     );
 }
@@ -121,7 +122,7 @@ function Accuracy({ data, today }: { data: Dashboard; today: string }) {
             {weeks.filter((week) => week.accuracy !== null).length > 1 ? (
                 <>
                     <AccuracyChart weeks={weeks} />
-                    <p className="mt-3 text-sm text-ink-muted">
+                    <p className="mt-2 text-sm text-ink-muted">
                         Counts every answer, including questions you had seen before. Weeks with fewer than{' '}
                         {MIN_ACCURACY_ANSWERS} answers are left out.
                     </p>
@@ -151,21 +152,15 @@ function Consistency({ data, today }: { data: Dashboard; today: string }) {
             }
         >
             <Heatmap data={heatmap} />
-            <dl className="mt-4 divide-y divide-line text-sm">
-                <Fact name={`Reached your target of ${user.dailyGoal} questions`} value={plural(goalDays, 'day')} />
-                <Fact name="Current streak" value={plural(user.streak, 'day')} />
-                <Fact name="Longest streak" value={plural(user.longestStreak, 'day')} />
-            </dl>
+            <Ledger
+                className="mt-3"
+                rows={[
+                    { label: `Reached your target of ${user.dailyGoal} questions`, value: plural(goalDays, 'day') },
+                    { label: 'Streak now', value: plural(user.streak, 'day') },
+                    { label: 'Longest streak', value: plural(user.longestStreak, 'day') },
+                ]}
+            />
         </Panel>
-    );
-}
-
-function Fact({ name, value }: { name: string; value: string }) {
-    return (
-        <div className="flex justify-between gap-4 py-2.5">
-            <dt className="text-ink-muted">{name}</dt>
-            <dd className="num font-semibold">{value}</dd>
-        </div>
     );
 }
 
@@ -183,7 +178,7 @@ function Backlog({
     const { due, overdue, dailyLimit, doneToday } = summary;
     const days = catchUpDays(forecast, today, dailyLimit, doneToday);
 
-    const waiting = `${due} due now${overdue > 0 ? `, ${overdue} of them overdue` : ''}.`;
+    const waiting = `${plural(due, 'question')} due${overdue > 0 ? `, ${overdue} of them late` : ''}.`;
     const pace =
         days === 1
             ? 'That fits in today.'
@@ -192,7 +187,7 @@ function Backlog({
                 : `At your limit of ${dailyLimit} a day you catch up in about ${days} days.`;
 
     return (
-        <Panel title="Revision backlog" lead={due > 0 ? `${waiting} ${pace}` : 'Nothing is waiting for you right now.'}>
+        <Panel title="Revision waiting" lead={due > 0 ? `${waiting} ${pace}` : 'Nothing is waiting for you right now.'}>
             {forecast.length > 0 ? (
                 <BacklogChart forecast={forecast} today={today} />
             ) : (
@@ -200,7 +195,7 @@ function Backlog({
             )}
             {summary.nextSession > 0 && (
                 <Button
-                    variant={overdue > 0 ? 'primary' : 'secondary'}
+                    variant="secondary"
                     className="mt-4 w-full sm:w-auto"
                     onClick={() => navigate('/review/session')}
                 >
@@ -223,7 +218,7 @@ const GAP_NAMES: Record<string, string> = {
 
 function Recall() {
     const query = useQuery({ queryKey: ['retention'], queryFn: api.reviews.retention, staleTime: 0 });
-    return <Loaded query={query}>{({ curve }) => <RecallPanel curve={curve} />}</Loaded>;
+    return <Loaded title="Could not load your recall" query={query}>{({ curve }) => <RecallPanel curve={curve} />}</Loaded>;
 }
 
 function RecallPanel({ curve }: { curve: { bucket: string; reviews: number; recalled: number; retention: number }[] }) {
@@ -243,8 +238,8 @@ function RecallPanel({ curve }: { curve: { bucket: string; reviews: number; reca
                 <ul className="space-y-4">
                     {gaps.map((gap) => (
                         <li key={gap.bucket}>
-                            <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
-                                <span className="font-medium">{GAP_NAMES[gap.bucket]}</span>
+                            <div className="mb-1 flex items-baseline justify-between gap-3">
+                                <span>{GAP_NAMES[gap.bucket]}</span>
                                 <span className="num text-ink-muted">
                                     {gap.reviews >= WEAK_TOPIC.minAnswers
                                         ? `${pct(gap.retention)}, ${gap.recalled} of ${gap.reviews}`
@@ -256,7 +251,7 @@ function RecallPanel({ curve }: { curve: { bucket: string; reviews: number; reca
                     ))}
                 </ul>
             ) : (
-                <Quiet>This fills in as questions come back in Smart Revision.</Quiet>
+                <Quiet>This fills in as questions come back in Revise.</Quiet>
             )}
         </Panel>
     );
@@ -266,26 +261,19 @@ function RecentSessions({ attempts }: { attempts: Dashboard['recentAttempts'] })
     return (
         <Panel title="Recent sessions">
             {attempts.length ? (
-                <ul className="-my-1 divide-y divide-line">
-                    {attempts.map((attempt) => (
-                        <li key={attempt.id}>
-                            <Link
-                                to={`/attempt/${attempt.id}/result`}
-                                className="-mx-2 flex items-center justify-between gap-4 rounded px-2 py-3 hover:bg-raised"
-                            >
-                                <span className="min-w-0">
-                                    <span className="block truncate text-sm font-medium">{attempt.testTitle}</span>
-                                    <span className="block text-sm text-ink-muted">{relativeDay(attempt.submittedAt)}</span>
-                                </span>
-                                <span className="num shrink-0 text-sm text-ink-muted">
-                                    {attempt.correctCount + attempt.wrongCount
-                                        ? `${attempt.correctCount} of ${attempt.correctCount + attempt.wrongCount + attempt.skippedCount} right`
-                                        : 'Nothing answered'}
-                                </span>
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
+                attempts.map((attempt) => (
+                    <Link key={attempt.id} to={`/attempt/${attempt.id}/result`} className={rowClass}>
+                        <RowText
+                            title={<span lang={langOf(attempt.testTitle)}>{attempt.testTitle}</span>}
+                            note={relativeDay(attempt.submittedAt)}
+                        />
+                        <span className="num shrink-0 text-ink-muted">
+                            {attempt.correctCount + attempt.wrongCount
+                                ? `${attempt.correctCount} of ${attempt.correctCount + attempt.wrongCount + attempt.skippedCount} right`
+                                : 'Nothing answered'}
+                        </span>
+                    </Link>
+                ))
             ) : (
                 <Quiet>Finish a practice set or a mock to see it here.</Quiet>
             )}
@@ -293,27 +281,32 @@ function RecentSessions({ attempts }: { attempts: Dashboard['recentAttempts'] })
     );
 }
 
-/** One panel that fails to load should not take the page with it. */
-function Loaded<T>({ query, children }: { query: UseQueryResult<T>; children: (data: T) => ReactNode }) {
+/** One part that fails to load should not take the page with it. */
+function Loaded<T>({
+    title,
+    query,
+    children,
+}: {
+    title: string;
+    query: UseQueryResult<T>;
+    children: (data: T) => ReactNode;
+}) {
     if (query.data) return children(query.data);
     if (query.isLoading) return <Skeleton className="h-64" />;
-    return <Quiet>Could not load this part. {query.error?.message}</Quiet>;
+    return <LoadError title={title} error={query.error} onRetry={() => void query.refetch()} />;
 }
 
 function Panel({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
     return (
-        <Card className="min-w-0">
-            <CardHeader className="flex-col gap-1">
-                <CardTitle>{title}</CardTitle>
-                {lead && <p className="text-sm text-ink-muted">{lead}</p>}
-            </CardHeader>
-            <CardBody className="pt-4">{children}</CardBody>
-        </Card>
+        <Section title={title} className="min-w-0">
+            {lead && <p className="-mt-1 mb-4">{lead}</p>}
+            {children}
+        </Section>
     );
 }
 
 function Quiet({ children }: { children: ReactNode }) {
-    return <p className="py-2 text-sm text-ink-muted">{children}</p>;
+    return <p className="text-ink-muted">{children}</p>;
 }
 
 function ProgressSkeleton() {
