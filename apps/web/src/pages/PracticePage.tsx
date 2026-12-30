@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { ChevronDown } from 'lucide-react';
 import { practiceLeft } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { PracticeLabel, SmartFilter } from '@/lib/types';
 import { useLimits, useMe } from '@/lib/useMe';
 import { useQuickTest } from '@/lib/useQuickTest';
-import { pct, plural } from '@/lib/utils';
+import { langOf, pct, plural } from '@/lib/utils';
 import { DrillRow } from '@/components/DrillRow';
 import { ProNote } from '@/components/Pro';
-import { Button, Card, EmptyState, Tabs, Skeleton } from '@/components/ui';
+import { Button, EmptyState, LoadError, PageTitle, RowText, Section, Skeleton, Tabs } from '@/components/ui';
 
 const SIZES = ['10', '20', '50'] as const;
 /** Fewer answers than this say too little to show an accuracy. */
@@ -21,16 +22,16 @@ export function PracticePage() {
     const isAdmin = useMe().data?.user.isAdmin;
     const [size, setSize] = useState<(typeof SIZES)[number]>('20');
 
-    const { data, isLoading, error } = useQuery({ queryKey: ['practice'], queryFn: api.practice, staleTime: 0 });
+    const { data, isLoading, error, refetch } = useQuery({ queryKey: ['practice'], queryFn: api.practice, staleTime: 0 });
 
     if (isLoading) return <Skeleton className="h-96" />;
-    if (!data) return <EmptyState title="Could not load practice" description={error?.message} />;
+    if (!data) return <LoadError title="Could not load practice" error={error} onRetry={() => void refetch()} />;
     if (data.total === 0) {
         return (
             <EmptyState
                 title="No questions here yet"
-                description={isAdmin ? 'Upload a CSV of MCQs to start.' : 'Practice opens as soon as questions are added.'}
-                action={isAdmin && <Button onClick={() => navigate('/import')}>Import a CSV</Button>}
+                description={isAdmin ? 'Upload a CSV of questions to start.' : 'Practice opens as soon as questions are added.'}
+                action={isAdmin && <Button onClick={() => navigate('/import')}>Upload a CSV</Button>}
             />
         );
     }
@@ -42,132 +43,118 @@ export function PracticePage() {
     const subjectIds = new Set(data.subjects.map((subject) => subject.id));
     const looseTopics = data.topics.filter((topic) => !topic.subjectId || !subjectIds.has(topic.subjectId));
 
+    const topicRow = (topic: PracticeLabel) => (
+        <DrillRow
+            key={topic.id}
+            title={topic.name}
+            detail={progressText(topic)}
+            disabled={quickTest.isPending}
+            onClick={() => startLabel(topic)}
+        />
+    );
+
     return (
-        <div className="space-y-8">
-            <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                    <h1 className="text-[26px] font-semibold text-ink">Practice</h1>
-                    <p className="mt-1 text-ink-muted">Pick a set. You see the answer after each question.</p>
-                </div>
-                <div>
-                    <p className="mb-1.5 text-sm text-ink-muted">Questions per set</p>
-                    <Tabs label="Questions per set" value={size} onChange={setSize} options={SIZES.map((value) => ({ value, label: value }))} />
-                </div>
-            </header>
+        <div className="space-y-6">
+            <PageTitle
+                note="Pick a set. You see the answer after each question."
+                action={
+                    <div className="flex items-center gap-4">
+                        <span className="text-ink-muted">Questions in a set</span>
+                        <Tabs
+                            label="Questions in a set"
+                            className="border-b-0"
+                            value={size}
+                            onChange={setSize}
+                            options={SIZES.map((value) => ({ value, label: <span className="num px-1.5">{value}</span> }))}
+                        />
+                    </div>
+                }
+            >
+                Practice
+            </PageTitle>
 
             <FreePractice />
 
-            <Card className="divide-y divide-line">
-                <DrillRow
-                    title="Random"
-                    detail={`Drawn from all ${plural(data.total, 'question')}`}
-                    disabled={quickTest.isPending}
-                    onClick={() => start('Random set', {})}
-                />
-                <DrillRow
-                    title="New questions"
-                    detail={data.unseen ? `${data.unseen} you have not tried yet` : 'You have tried every question'}
-                    empty={data.unseen === 0}
-                    disabled={quickTest.isPending}
-                    onClick={() => start('New questions', { status: 'unattempted' })}
-                />
-                <DrillRow
-                    title="Your mistakes"
-                    detail={
-                        data.wrong
-                            ? `${data.wrong} you have got wrong at least once, weakest first`
-                            : 'Questions you get wrong are collected here'
-                    }
-                    empty={data.wrong === 0}
-                    disabled={quickTest.isPending}
-                    onClick={() => start('Your mistakes', { status: 'wrong', order: 'accuracy' })}
-                />
-                <DrillRow
-                    title="Bookmarked"
-                    detail={data.bookmarked ? `${data.bookmarked} you saved` : 'Bookmark a question while practising to keep it here'}
-                    empty={data.bookmarked === 0}
-                    disabled={quickTest.isPending}
-                    onClick={() => start('Bookmarked questions', { status: 'bookmarked' })}
-                />
-                <DrillRow
-                    title="Custom set"
-                    detail="Filter by subject, month, status or search, then practise the result"
-                    onClick={() => navigate('/practice/questions')}
-                />
-            </Card>
+            <div className="grid items-start gap-x-14 gap-y-6 lg:grid-cols-2">
+                <div className="border-b border-line">
+                    <DrillRow
+                        title="New questions"
+                        detail={data.unseen ? `${data.unseen} you have not tried yet` : 'You have tried every question'}
+                        empty={data.unseen === 0}
+                        disabled={quickTest.isPending}
+                        onClick={() => start('New questions', { status: 'unattempted' })}
+                    />
+                    <DrillRow
+                        title="Your mistakes"
+                        detail={
+                            data.wrong
+                                ? `${data.wrong} you got wrong at least once, weakest first`
+                                : 'Questions you get wrong are collected here'
+                        }
+                        empty={data.wrong === 0}
+                        disabled={quickTest.isPending}
+                        onClick={() => start('Your mistakes', { status: 'wrong', order: 'accuracy' })}
+                    />
+                    <DrillRow
+                        title="Bookmarked"
+                        detail={
+                            data.bookmarked ? `${data.bookmarked} you saved` : 'Bookmark a question while practising to keep it here'
+                        }
+                        empty={data.bookmarked === 0}
+                        disabled={quickTest.isPending}
+                        onClick={() => start('Bookmarked questions', { status: 'bookmarked' })}
+                    />
+                    <DrillRow
+                        title="Random"
+                        detail={`From all ${plural(data.total, 'question')}`}
+                        disabled={quickTest.isPending}
+                        onClick={() => start('Random set', {})}
+                    />
+                    <DrillRow
+                        title="Search and build a set"
+                        detail="By word, subject, month or your own record"
+                        onClick={() => navigate('/practice/questions')}
+                    />
+                </div>
 
-            {data.papers.length > 0 && (
-                <section>
-                    <h2 className="mb-3 text-base font-semibold text-ink">Previous-year questions</h2>
-                    <Card className="divide-y divide-line">
-                        {data.papers.map((paper) => (
-                            <DrillRow
-                                key={paper.id}
-                                title={paper.name}
-                                detail={progressText(paper)}
-                                disabled={quickTest.isPending}
-                                onClick={() => startLabel(paper)}
-                            />
-                        ))}
-                    </Card>
-                </section>
-            )}
-
-            {(data.subjects.length > 0 || looseTopics.length > 0) && (
-                <section>
-                    <h2 className="mb-3 text-base font-semibold text-ink">By subject and topic</h2>
-                    <div className="grid items-start gap-4 lg:grid-cols-2">
-                        {data.subjects.map((subject) => (
-                            <Card key={subject.id} className="divide-y divide-line">
-                                <div className="flex items-center justify-between gap-4 px-5 py-4">
-                                    <div>
-                                        <h3 className="font-semibold text-ink">{subject.name}</h3>
-                                        <p className="text-sm text-ink-muted">{progressText(subject)}</p>
-                                    </div>
-                                    <Button
-                                        size="sm"
-                                        variant="secondary"
-                                        className="shrink-0"
-                                        disabled={quickTest.isPending}
-                                        onClick={() => startLabel(subject)}
-                                    >
-                                        Practise
-                                    </Button>
-                                </div>
-                                {data.topics
-                                    .filter((topic) => topic.subjectId === subject.id)
-                                    .map((topic) => (
-                                        <DrillRow
-                                            key={topic.id}
-                                            title={topic.name}
-                                            detail={progressText(topic)}
-                                            disabled={quickTest.isPending}
-                                            onClick={() => startLabel(topic)}
-                                        />
-                                    ))}
-                            </Card>
-                        ))}
-                        {looseTopics.length > 0 && (
-                            <Card className="divide-y divide-line">
-                                {looseTopics.map((topic) => (
-                                    <DrillRow
-                                        key={topic.id}
-                                        title={topic.name}
-                                        detail={progressText(topic)}
-                                        disabled={quickTest.isPending}
-                                        onClick={() => startLabel(topic)}
-                                    />
-                                ))}
-                            </Card>
-                        )}
-                    </div>
-                </section>
-            )}
+                <div className="space-y-6">
+                    {(data.subjects.length > 0 || looseTopics.length > 0) && (
+                        <Section title="By subject and topic" className="lg:border-t-0 lg:pt-0">
+                            {data.subjects.map((subject) => {
+                                const topics = data.topics.filter((topic) => topic.subjectId === subject.id);
+                                if (!topics.length) return topicRow(subject);
+                                return (
+                                    <details key={subject.id} className="group border-t border-line" open={data.subjects.length < 3}>
+                                        <summary className="flex min-h-15 cursor-pointer list-none items-center justify-between gap-3 py-2 hover:bg-raised [&::-webkit-details-marker]:hidden">
+                                            <RowText
+                                                title={<span lang={langOf(subject.name)}>{subject.name}</span>}
+                                                note={`${progressText(subject)}, ${plural(topics.length, 'topic')}`}
+                                            />
+                                            <ChevronDown className="h-5 w-5 shrink-0 text-brand group-open:rotate-180" />
+                                        </summary>
+                                        <div className="pl-4">
+                                            <DrillRow
+                                                title={`All of ${subject.name}`}
+                                                detail="From every topic"
+                                                disabled={quickTest.isPending}
+                                                onClick={() => startLabel(subject)}
+                                            />
+                                            {topics.map(topicRow)}
+                                        </div>
+                                    </details>
+                                );
+                            })}
+                            {looseTopics.map(topicRow)}
+                        </Section>
+                    )}
+                    {data.papers.length > 0 && <Section title="Previous-year questions">{data.papers.map(topicRow)}</Section>}
+                </div>
+            </div>
 
             {isAdmin && (data.topics.length === 0 || data.papers.length === 0) && (
-                <p className="rounded border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-ink-muted">
+                <p className="max-w-[70ch] text-sm text-ink-muted">
                     Only admins see this. Topic practice needs Subject and Topic columns in your CSV. Previous-year practice
-                    needs a column called Previous Year, such as "70th BPSC". Importing a question again adds its labels and
+                    needs a column called Previous Year, such as "70th BPSC". Uploading a question again adds its labels and
                     fills in a missing explanation, source or difficulty.
                 </p>
             )}
@@ -183,7 +170,7 @@ function FreePractice() {
 
     const left = practiceLeft(limits, data.today);
     return left > 0 ? (
-        <p className="text-sm text-ink-muted">
+        <p className="num text-ink-muted">
             {left} of {limits.practicePerDay} free practice questions left today.
         </p>
     ) : (

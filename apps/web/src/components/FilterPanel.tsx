@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { QUESTION_STATUSES, type QuestionStatus, type SmartFilter } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { LabelGroupNode } from '@/lib/types';
-import { langOf } from '@/lib/utils';
+import { cn, langOf } from '@/lib/utils';
 import { Button, Input, Label, Select } from '@/components/ui';
 
 const STATUS_LABELS: Record<QuestionStatus, string> = {
@@ -28,10 +28,12 @@ export function FilterPanel({
     value,
     onChange,
     showLimit = true,
+    showSearch = true,
 }: {
     value: Partial<SmartFilter>;
     onChange: (next: Partial<SmartFilter>) => void;
     showLimit?: boolean;
+    showSearch?: boolean;
 }) {
     const { data } = useQuery({ queryKey: ['labels'], queryFn: api.labels.tree, staleTime: 120_000 });
     const magazines = useQuery({ queryKey: ['magazines'], queryFn: api.magazines.list, staleTime: 120_000 });
@@ -46,18 +48,20 @@ export function FilterPanel({
 
     return (
         <div className="space-y-5">
-            <div>
-                <Label htmlFor="filter-search">Words in the question</Label>
-                <Input
-                    id="filter-search"
-                    type="search"
-                    value={value.search ?? ''}
-                    onChange={(event) => onChange({ ...value, search: event.target.value })}
-                    placeholder="Panchayat, पंचायत"
-                />
-            </div>
+            {showSearch && (
+                <div>
+                    <Label htmlFor="filter-search">Words in the question</Label>
+                    <Input
+                        id="filter-search"
+                        type="search"
+                        value={value.search ?? ''}
+                        onChange={(event) => onChange({ ...value, search: event.target.value })}
+                        placeholder="Panchayat, पंचायत"
+                    />
+                </div>
+            )}
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className={cn('grid gap-4', showSearch && 'sm:grid-cols-2')}>
                 <div>
                     <Label htmlFor="filter-status">Which questions</Label>
                     <Select

@@ -1,17 +1,24 @@
-import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { ChevronDown, Play, SlidersHorizontal, Trash2, Upload } from 'lucide-react';
+import { SlidersHorizontal, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { SmartFilter } from '@mantra/shared';
 import { api } from '@/lib/api';
-import { useQuickTest } from '@/lib/useQuickTest';
-import { cn, pct } from '@/lib/utils';
-import { BookmarkButton } from '@/components/BookmarkButton';
-import { FilterPanel } from '@/components/FilterPanel';
 import { useMe } from '@/lib/useMe';
-import { Badge, Button, Card, CardBody, EmptyState, Skeleton } from '@/components/ui';
+import { useQuickTest } from '@/lib/useQuickTest';
+import { pct, plural } from '@/lib/utils';
+import { BookmarkButton } from '@/components/BookmarkButton';
+import { ExpandableQuestion } from '@/components/ExpandableQuestion';
+import { FilterPanel } from '@/components/FilterPanel';
+import { Explanation, Options, QuestionNote } from '@/components/Question';
+import { Button, EmptyState, Input, LoadError, Modal, PageTitle, Skeleton } from '@/components/ui';
+
+type QuestionRow = Awaited<ReturnType<typeof api.questions.search>>['questions'][number];
+
+const START: Partial<SmartFilter> = { limit: 50, order: 'newest', status: 'all' };
+/** Long enough that a search is sent for a word, not for each letter. */
+const TYPING_MS = 400;
 
 export function LibraryPage() {
     const navigate = useNavigate();
@@ -19,191 +26,178 @@ export function LibraryPage() {
     const quickTest = useQuickTest();
     const isAdmin = useMe().data?.user.isAdmin;
 
-    const [filter, setFilter] = useState<Partial<SmartFilter>>({
-        limit: 50,
-        order: 'newest',
-        status: 'all',
-    });
-    const [expanded, setExpanded] = useState<string | null>(null);
-    const [panelOpen, setPanelOpen] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
+    const [filter, setFilter] = useState(START);
+    const [search, setSearch] = useState('');
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    const [deleting, setDeleting] = useState<QuestionRow | null>(null);
 
-    const { data, isLoading } = useQuery({
+    useEffect(() => {
+        const timer = setTimeout(() => setFilter((now) => ({ ...now, search: search.trim() || undefined })), TYPING_MS);
+        return () => clearTimeout(timer);
+    }, [search]);
+
+    const { data, isLoading, isFetching, error, refetch } = useQuery({
         queryKey: ['questions', filter],
         queryFn: () => api.questions.search(filter),
+        placeholderData: keepPreviousData,
     });
 
     const remove = useMutation({
         mutationFn: (id: string) => api.questions.remove(id),
         onSuccess: () => {
             void queryClient.invalidateQueries({ queryKey: ['questions'] });
+            setDeleting(null);
             toast.success('Question deleted');
         },
+        onError: () => toast.error('Could not delete it. Check your internet and try again.'),
     });
 
+    const chosen =
+        Number(filter.status !== 'all') + (filter.magazineIds?.length ?? 0) + (filter.labelIds?.length ?? 0);
+    const clear = () => {
+        setSearch('');
+        setFilter(START);
+    };
+    const setSize = Math.min(data?.total ?? 0, 50);
+
     return (
-        <div className="space-y-6">
-            <header className="flex flex-wrap items-end justify-between gap-4">
-                <div>
-                    <h1 className="text-[26px] font-semibold text-ink">All questions</h1>
-                    <p className="mt-1 text-sm text-ink-muted">
-                        {data ? `${data.total} match. Practise a set of up to 50.` : 'Filter, then practise the result.'}
-                    </p>
-                </div>
-                <div className="flex gap-2">
-                    <Button variant="secondary" onClick={() => setPanelOpen((open) => !open)}>
-                        <SlidersHorizontal className="h-4 w-4" /> Filters
-                    </Button>
-                    <Button
-                        loading={quickTest.isPending}
-                        disabled={!data?.total}
-                        onClick={() =>
-                            quickTest.mutate({
-                                title: 'Custom set',
-                                filter: { ...filter, limit: Math.min(filter.limit ?? 25, 50) },
-                            })
-                        }
-                    >
-                        <Play className="h-4 w-4" /> Practise these
-                    </Button>
-                </div>
-            </header>
+        <div className="space-y-5">
+            <PageTitle note="Find questions, then practise what you found.">Questions</PageTitle>
 
-            <div className={cn('grid gap-6', panelOpen && 'lg:grid-cols-[300px_1fr]')}>
-                {panelOpen && (
-                    <aside>
-                        <Card className="lg:sticky lg:top-6">
-                            <CardBody>
-                                <FilterPanel value={filter} onChange={setFilter} showLimit={false} />
-                            </CardBody>
-                        </Card>
-                    </aside>
-                )}
-
-                <div className="min-w-0 space-y-3">
-                    {isLoading ? (
-                        Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-24" />)
-                    ) : data?.questions.length ? (
-                        data.questions.map((question) => {
-                            const open = expanded === question.id;
-                            const accuracy =
-                                question.timesAnswered > 0 ? question.timesCorrect / question.timesAnswered : null;
-
-                            return (
-                                <Card key={question.id} className="overflow-hidden">
-                                    <button
-                                        type="button"
-                                        onClick={() => setExpanded(open ? null : question.id)}
-                                        className="flex w-full items-start gap-3 p-4 text-left"
-                                    >
-                                        <div className="min-w-0 flex-1">
-                                            <p className={cn('text-base leading-relaxed', !open && 'line-clamp-2')}>
-                                                {question.stem}
-                                            </p>
-                                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                                                {question.labels.map((label) => (
-                                                    <span
-                                                        key={label.id}
-                                                        className="rounded-full bg-raised px-2 py-0.5 text-sm text-ink-muted"
-                                                    >
-                                                        {label.name}
-                                                    </span>
-                                                ))}
-                                                {question.reviewState && question.reviewState !== 'new' && (
-                                                    <Badge tone={question.reviewState === 'leech' ? 'bad' : 'neutral'}>
-                                                        {question.reviewState === 'leech' ? 'stubborn' : question.reviewState}
-                                                    </Badge>
-                                                )}
-                                                {accuracy !== null && (
-                                                    <span
-                                                        className={cn(
-                                                            'num text-sm',
-                                                            accuracy >= 0.75 ? 'text-good' : accuracy >= 0.5 ? 'text-warn' : 'text-bad',
-                                                        )}
-                                                    >
-                                                        {pct(accuracy)} over {question.timesAnswered}
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </div>
-                                        <ChevronDown
-                                            className={cn(
-                                                'mt-1 h-4 w-4 shrink-0 text-ink-muted transition-transform',
-                                                open && 'rotate-180',
-                                            )}
-                                        />
-                                    </button>
-
-                                    {open && (
-                                        <motion.div
-                                            initial={{ opacity: 0, height: 0 }}
-                                            animate={{ opacity: 1, height: 'auto' }}
-                                            className="border-t border-line px-4 py-4"
-                                        >
-                                            <div className="grid gap-2 sm:grid-cols-2">
-                                                {question.options.map((option) => (
-                                                    <div
-                                                        key={option.key}
-                                                        className={cn(
-                                                            'flex items-start gap-2.5 rounded border px-3 py-2 text-sm',
-                                                            option.key === question.correctKey
-                                                                ? 'border-good/35 bg-good/8 text-good'
-                                                                : 'border-line text-ink-muted',
-                                                        )}
-                                                    >
-                                                        <span className="num font-semibold">{option.key}</span>
-                                                        <span className="min-w-0 flex-1 leading-relaxed">{option.text}</span>
-                                                    </div>
-                                                ))}
-                                            </div>
-
-                                            {question.explanation && (
-                                                <p className="mt-3 rounded border border-line bg-raised px-3.5 py-3 text-sm leading-relaxed text-ink-muted">
-                                                    {question.explanation}
-                                                </p>
-                                            )}
-
-                                            <div className="mt-4 flex flex-wrap items-center gap-2">
-                                                <BookmarkButton question={question} />
-                                                {question.sourceRef && (
-                                                    <span className="text-sm text-ink-muted">source: {question.sourceRef}</span>
-                                                )}
-                                                {(!question.shared || isAdmin) && <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className="ml-auto text-bad hover:bg-bad/10"
-                                                    onClick={() => {
-                                                        if (confirm('Delete this question and its review history?')) {
-                                                            remove.mutate(question.id);
-                                                        }
-                                                    }}
-                                                >
-                                                    <Trash2 className="h-3.5 w-3.5" /> Delete
-                                                </Button>}
-                                            </div>
-                                        </motion.div>
-                                    )}
-                                </Card>
-                            );
-                        })
-                    ) : (
-                        <EmptyState
-                            title="No questions match"
-                            description={isAdmin ? 'Loosen the filters, or upload a CSV to the catalog.' : 'Try loosening the filters or check back when questions are added.'}
-                            action={
-                                isAdmin && <Button onClick={() => navigate('/import')}>
-                                    <Upload className="h-4 w-4" /> Import CSV
-                                </Button>
-                            }
+            <div className="grid items-start gap-x-14 gap-y-5 lg:grid-cols-[1fr_300px]">
+                <div className="min-w-0">
+                    <div className="flex gap-2">
+                        <Input
+                            type="search"
+                            aria-label="Search the questions"
+                            placeholder="Search, in Hindi or English"
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
                         />
-                    )}
+                        <Button variant="secondary" className="shrink-0 px-3.5 lg:hidden" onClick={() => setFiltersOpen(true)}>
+                            <SlidersHorizontal className="h-5 w-5" /> Filter
+                            {chosen > 0 && <span className="num rounded-full bg-brand px-2 text-sm text-on-brand">{chosen}</span>}
+                        </Button>
+                    </div>
 
-                    {data && data.total > data.questions.length && (
-                        <p className="py-4 text-center text-sm text-ink-muted">
-                            Showing {data.questions.length} of {data.total}. Narrow the filters to see the rest.
-                        </p>
+                    {isLoading ? (
+                        <div className="mt-5 space-y-3">
+                            {Array.from({ length: 5 }).map((_, i) => (
+                                <Skeleton key={i} className="h-16" />
+                            ))}
+                        </div>
+                    ) : !data ? (
+                        <div className="mt-5">
+                            <LoadError title="Could not search the questions" error={error} onRetry={() => void refetch()} />
+                        </div>
+                    ) : data.questions.length === 0 ? (
+                        <div className="mt-5">
+                            <EmptyState
+                                title="No questions match"
+                                description={search ? 'Check the spelling, or use fewer filters.' : 'Use fewer filters.'}
+                                action={
+                                    <div className="flex flex-wrap gap-2">
+                                        <Button variant="secondary" onClick={clear}>
+                                            Clear search and filters
+                                        </Button>
+                                        {isAdmin && (
+                                            <Button variant="secondary" onClick={() => navigate('/import')}>
+                                                Upload a CSV
+                                            </Button>
+                                        )}
+                                    </div>
+                                }
+                            />
+                        </div>
+                    ) : (
+                        <>
+                            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line py-3">
+                                <p role="status" className="num text-ink-muted">
+                                    {isFetching ? 'Searching…' : `${plural(data.total, 'question')} found`}
+                                </p>
+                                <Button
+                                    size="sm"
+                                    loading={quickTest.isPending}
+                                    onClick={() => quickTest.mutate({ title: 'Custom set', filter: { ...filter, limit: setSize } })}
+                                >
+                                    {data.total > setSize ? `Practise ${setSize} of these` : `Practise ${setSize === 1 ? 'it' : `these ${setSize}`}`}
+                                </Button>
+                            </div>
+                            <ul>
+                                {data.questions.map((question) => (
+                                    <ExpandableQuestion key={question.id} stem={question.stem} note={questionNote(question)}>
+                                        <Options options={question.options} selected={null} correctKey={question.correctKey} />
+                                        <Explanation>{question.explanation}</Explanation>
+                                        {question.sourceRef && (
+                                            <p className="mt-2 text-sm text-ink-muted">Source: {question.sourceRef}</p>
+                                        )}
+                                        <div className="mt-2 flex flex-wrap items-center gap-x-2">
+                                            <BookmarkButton question={question} />
+                                            <QuestionNote questionId={question.id} />
+                                            {(!question.shared || isAdmin) && (
+                                                <Button variant="ghost" size="sm" className="text-bad" onClick={() => setDeleting(question)}>
+                                                    <Trash2 className="h-5 w-5" /> Delete
+                                                </Button>
+                                            )}
+                                        </div>
+                                    </ExpandableQuestion>
+                                ))}
+                            </ul>
+                            {data.total > data.questions.length && (
+                                <p className="num py-4 text-ink-muted">
+                                    Showing the first {data.questions.length} of {data.total}. Search or filter to see the rest.
+                                </p>
+                            )}
+                        </>
                     )}
                 </div>
+
+                <aside aria-label="Filters" className="sticky top-6 hidden max-h-[calc(100dvh-3rem)] overflow-y-auto pb-2 pl-1 lg:block">
+                    <FilterPanel value={filter} onChange={setFilter} showLimit={false} showSearch={false} />
+                </aside>
             </div>
+
+            <Modal open={filtersOpen} onClose={() => setFiltersOpen(false)} title="Filter">
+                <FilterPanel value={filter} onChange={setFilter} showLimit={false} showSearch={false} />
+                <div className="sticky -bottom-5 -mx-4 mt-5 flex gap-2 border-t border-line bg-surface px-4 pb-5 pt-3">
+                    <Button className="flex-1" onClick={() => setFiltersOpen(false)}>
+                        {isFetching || !data ? 'Show questions' : `Show ${plural(data.total, 'question')}`}
+                    </Button>
+                    {chosen > 0 && (
+                        <Button variant="secondary" onClick={() => setFilter({ ...START, search: filter.search })}>
+                            Clear
+                        </Button>
+                    )}
+                </div>
+            </Modal>
+
+            <Modal
+                open={Boolean(deleting)}
+                onClose={() => setDeleting(null)}
+                title="Delete this question?"
+                description="Its revision history goes too. This cannot be undone."
+            >
+                <p className="line-clamp-3">{deleting?.stem}</p>
+                <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
+                    <Button variant="danger" loading={remove.isPending} onClick={() => deleting && remove.mutate(deleting.id)}>
+                        Delete question
+                    </Button>
+                    <Button variant="secondary" onClick={() => setDeleting(null)}>
+                        Keep it
+                    </Button>
+                </div>
+            </Modal>
         </div>
     );
+}
+
+function questionNote(question: QuestionRow): string {
+    const { timesAnswered, timesCorrect, reviewState, labels } = question;
+    return [
+        ...labels.map((label) => label.name),
+        timesAnswered > 0 ? `${pct(timesCorrect / timesAnswered)} right in ${plural(timesAnswered, 'answer')}` : 'not tried yet',
+        reviewState === 'leech' && 'stubborn',
+    ]
+        .filter(Boolean)
+        .join(', ');
 }

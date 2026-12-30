@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown } from 'lucide-react';
 import { NOT_ATTEMPTED } from '@mantra/shared';
 import { api } from '@/lib/api';
 import { useQuickTest } from '@/lib/useQuickTest';
@@ -10,6 +9,7 @@ import { cn, formatMarks, formatMs, langOf, pct } from '@/lib/utils';
 import { Breakdown, Comparison, MarksLost, marksText, TimeReport, weakestSubjects } from '@/components/MockReport';
 import { BookmarkButton } from '@/components/BookmarkButton';
 import { DrillRow } from '@/components/DrillRow';
+import { ExpandableQuestion } from '@/components/ExpandableQuestion';
 import { relativeDay } from '@/components/Heatmap';
 import { Bubble, Explanation, Options, QuestionNote, type Mark } from '@/components/Question';
 import { BackLink, Button, inlineLinkClass, LoadError, Section, Skeleton, Tabs } from '@/components/ui';
@@ -241,7 +241,6 @@ function Solutions({ attempt, questions }: { attempt: AttemptRecord; questions: 
 }
 
 function Solution({ question, number }: { question: ResultQuestion; number: number }) {
-    const [open, setOpen] = useState(false);
     const { isCorrect, selectedKey } = question;
     const mark: Mark = isCorrect === true ? 'right' : isCorrect === false ? 'wrong' : 'plain';
     let outcome: ReactNode;
@@ -251,42 +250,26 @@ function Solution({ question, number }: { question: ResultQuestion; number: numb
     else outcome = `Left blank. The answer is ${question.correctKey}.`;
 
     return (
-        <li className="border-b border-line">
-            <button
-                type="button"
-                aria-expanded={open}
-                onClick={() => setOpen(!open)}
-                className="flex w-full items-start gap-3 py-3 text-left hover:bg-raised"
-            >
+        <ExpandableQuestion
+            stem={question.stem}
+            note={outcome}
+            mark={
                 <Bubble
                     mark={mark}
                     className={cn('num', selectedKey === null && 'border-dashed border-warn text-warn', number > 99 && 'text-sm')}
                 >
                     {number}
                 </Bubble>
-                <span className="min-w-0 flex-1">
-                    <span
-                        lang={langOf(question.stem)}
-                        className={cn('block font-semibold leading-normal [overflow-wrap:anywhere]', open ? 'whitespace-pre-line' : 'line-clamp-2')}
-                    >
-                        {question.stem}
-                    </span>
-                    <span className="mt-0.5 block text-sm text-ink-muted">{outcome}</span>
-                </span>
-                <ChevronDown className={cn('mt-1 h-5 w-5 shrink-0 text-brand', open && 'rotate-180')} />
-            </button>
-            {open && (
-                <div className="max-w-[720px] px-4 pb-4 sm:pl-[42px]">
-                    <Options options={question.options} selected={selectedKey} correctKey={question.correctKey} />
-                    <Explanation>{question.explanation}</Explanation>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-2">
-                        <span className="num mr-2 text-sm text-ink-muted">You spent {formatMs(question.timeSpentMs)}</span>
-                        <BookmarkButton question={question} />
-                        <QuestionNote questionId={question.id} />
-                    </div>
-                </div>
-            )}
-        </li>
+            }
+        >
+            <Options options={question.options} selected={selectedKey} correctKey={question.correctKey} />
+            <Explanation>{question.explanation}</Explanation>
+            <div className="mt-2 flex flex-wrap items-center gap-x-2">
+                <span className="num mr-2 text-sm text-ink-muted">You spent {formatMs(question.timeSpentMs)}</span>
+                <BookmarkButton question={question} />
+                <QuestionNote questionId={question.id} />
+            </div>
+        </ExpandableQuestion>
     );
 }
 
