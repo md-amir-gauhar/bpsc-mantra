@@ -130,7 +130,7 @@ export function PracticePage() {
                                                 title={<span lang={langOf(subject.name)}>{subject.name}</span>}
                                                 note={`${progressText(subject)}, ${plural(topics.length, 'topic')}`}
                                             />
-                                            <ChevronDown className="h-5 w-5 shrink-0 text-brand group-open:rotate-180" />
+                                            <ChevronDown className="h-5 w-5 shrink-0 text-brand transition-transform group-open:rotate-180" />
                                         </summary>
                                         <div className="pl-4">
                                             <DrillRow

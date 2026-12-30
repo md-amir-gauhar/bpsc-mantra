@@ -7,6 +7,7 @@ import { api, ApiError } from '@/lib/api';
 import type { Confidence, RevisionQuestion } from '@/lib/types';
 import { plural } from '@/lib/utils';
 import { BookmarkButton } from '@/components/BookmarkButton';
+import { Reveal } from '@/components/Motion';
 import { ProNote } from '@/components/Pro';
 import { Explanation, Options, QuestionNote, QuestionScreen, Stem } from '@/components/Question';
 import { Button, EmptyState, LoadError, PageTitle, Progress, Skeleton } from '@/components/ui';
@@ -208,7 +209,10 @@ function Question({
         <QuestionScreen
             onClose={onClose}
             closeLabel="Close"
+            questionId={question.id}
+            position={position}
             progress={(position - 1) / total}
+            progressFrom={Math.max(0, position - 2) / total}
             header={
                 <>
                     <p className="min-w-0 flex-1 truncate font-semibold">Revise</p>
@@ -222,26 +226,28 @@ function Question({
                     {!selected ? (
                         <p className="text-ink-muted">Choose the answer you remember.</p>
                     ) : isRight ? (
-                        <fieldset disabled={isPending} className="w-full">
-                            <legend className="mb-1.5 font-semibold">Right. How sure were you?</legend>
-                            <div className="grid grid-cols-3 gap-2">
-                                {CONFIDENCES.map((confidence) => (
-                                    <button
-                                        key={confidence}
-                                        type="button"
-                                        onClick={() => rate(confidence)}
-                                        className="min-h-14 rounded border border-edge px-1 leading-tight hover:bg-raised disabled:opacity-45"
-                                    >
-                                        <span className="block font-semibold">{RATING_LABEL[confidence]}</span>
-                                        <span className="num block text-sm text-ink-muted">
-                                            {returnsIn(question.nextDays[confidence])}
-                                        </span>
-                                    </button>
-                                ))}
-                            </div>
-                        </fieldset>
+                        <Reveal className="w-full">
+                            <fieldset disabled={isPending}>
+                                <legend className="mb-1.5 font-semibold">Right. How sure were you?</legend>
+                                <div className="grid grid-cols-3 gap-2">
+                                    {CONFIDENCES.map((confidence) => (
+                                        <button
+                                            key={confidence}
+                                            type="button"
+                                            onClick={() => rate(confidence)}
+                                            className="min-h-14 rounded border border-edge px-1 leading-tight hover:bg-raised disabled:opacity-45"
+                                        >
+                                            <span className="block font-semibold">{RATING_LABEL[confidence]}</span>
+                                            <span className="num block text-sm text-ink-muted">
+                                                {returnsIn(question.nextDays[confidence])}
+                                            </span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </fieldset>
+                        </Reveal>
                     ) : (
-                        <div className="flex w-full items-center justify-between gap-3">
+                        <Reveal className="flex w-full items-center justify-between gap-3">
                             <p className="text-[15px] leading-snug">
                                 {isError ? (
                                     <>
@@ -256,7 +262,7 @@ function Question({
                             <Button onClick={next} loading={isPending} className="shrink-0">
                                 {isError ? 'Save again' : 'Next'}
                             </Button>
-                        </div>
+                        </Reveal>
                     )}
                 </div>
             }
@@ -280,13 +286,13 @@ function Question({
                 {selected && (isRight ? 'Right.' : `Wrong. The answer is ${question.correctKey}.`)}
             </p>
             {selected && (
-                <>
+                <Reveal>
                     <Explanation>{question.explanation}</Explanation>
                     <p className="mt-4 text-sm text-ink-muted">Why you are seeing this: {question.reason}</p>
                     <div className="-ml-3 mt-2 [&>div]:ml-3 [&>p]:mb-1 [&>p]:ml-3">
                         <QuestionNote questionId={question.id} note={question.note} />
                     </div>
-                </>
+                </Reveal>
             )}
             <p className="mt-6 hidden text-sm text-ink-muted lg:block">
                 Keys: 1 to {question.options.length} to answer, then 1 to 3 to say how sure you were.
@@ -331,7 +337,7 @@ function Finished({
                 You got {tally.correct} of {total} right.
                 {tally.tomorrow > 0 && ` ${tally.tomorrow} ${tally.tomorrow === 1 ? 'comes' : 'come'} back tomorrow.`}
             </p>
-            <Progress value={total ? tally.correct / total : 0} className="mt-4" />
+            <Progress from={0} value={total ? tally.correct / total : 0} className="mt-4" />
             {freeDone && (
                 <p className="mt-5 text-ink-muted">
                     That is today's free revision. {FREE_DONE}{' '}

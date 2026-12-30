@@ -1,3 +1,4 @@
+import { AnimatePresence, m } from 'framer-motion';
 import { ArrowLeft, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
@@ -42,7 +43,7 @@ interface ButtonLook {
 /** For links that should look like buttons. */
 export function buttonClass({ variant = 'primary', size = 'md' }: ButtonLook, className?: string) {
     return cn(
-        'inline-flex items-center justify-center rounded text-base font-semibold',
+        'inline-flex items-center justify-center rounded text-base font-semibold transition-transform motion-safe:active:scale-[0.97]',
         'disabled:pointer-events-none disabled:opacity-45',
         buttonVariants[variant],
         buttonSizes[size],
@@ -265,10 +266,17 @@ export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElem
 
 /* -------------------------------------------------------------- Progress */
 
-export function Progress({ value, className }: { value: number; className?: string }) {
+/** Moves when `value` changes. `from` makes it move on arrival too, for a result just earned. */
+export function Progress({ value, from, className }: { value: number; from?: number; className?: string }) {
+    const part = (share: number) => Math.min(1, Math.max(0, share));
     return (
         <div className={cn('h-1 w-full overflow-hidden bg-line', className)}>
-            <div className="h-full bg-brand" style={{ width: `${Math.min(100, Math.max(0, value * 100))}%` }} />
+            <m.div
+                className="h-full origin-left bg-brand"
+                initial={from === undefined ? false : { scaleX: part(from) }}
+                animate={{ scaleX: part(value) }}
+                transition={{ duration: 0.4, ease: 'easeOut' }}
+            />
         </div>
     );
 }
@@ -379,7 +387,7 @@ export function Modal({
         const before = document.activeElement as HTMLElement | null;
         root.inert = true;
         document.body.style.overflow = 'hidden';
-        if (!panel.current?.contains(document.activeElement)) panel.current?.focus();
+        if (!panel.current?.contains(document.activeElement)) panel.current?.focus({ preventScroll: true });
         return () => {
             root.inert = false;
             document.body.style.overflow = '';
@@ -396,38 +404,56 @@ export function Modal({
         return () => document.removeEventListener('keydown', onKey);
     }, [open, onClose]);
 
-    if (!open) return null;
-
     const widths = { md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-4xl' } as const;
 
+    // A sheet from the bottom on a phone, a small step up on a wide screen.
+    const away = window.matchMedia('(min-width: 640px)').matches ? { opacity: 0, y: 12 } : { opacity: 1, y: '100%' };
+
     return createPortal(
-        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
-            <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-            <div
-                ref={panel}
-                role="dialog"
-                aria-modal="true"
-                aria-label={title}
-                tabIndex={-1}
-                className={cn(
-                    'relative flex max-h-[90dvh] w-full flex-col rounded-t border-t border-edge bg-surface outline-none sm:rounded sm:border',
-                    widths[size],
-                )}
-            >
-                <div className="flex items-start justify-between gap-4 border-b border-line py-2 pl-4 pr-1 sm:pl-6 sm:pr-3">
-                    <div className="py-2">
-                        <h2 className="text-[19px] font-semibold leading-snug">{title}</h2>
-                        {description && <p className="mt-0.5 text-ink-muted">{description}</p>}
-                    </div>
-                    {onClose && (
-                        <Button variant="ghost" size="icon" className="shrink-0 text-ink" onClick={onClose} aria-label="Close">
-                            <X className="h-5 w-5" />
-                        </Button>
-                    )}
-                </div>
-                <div className="overflow-y-auto px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-6">{children}</div>
-            </div>
-        </div>,
+        <AnimatePresence>
+            {open && (
+                <m.div
+                    exit={{ pointerEvents: 'none' }}
+                    className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
+                >
+                    <m.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="absolute inset-0 bg-black/50"
+                        onClick={onClose}
+                    />
+                    <m.div
+                        ref={panel}
+                        initial={away}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={away}
+                        transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label={title}
+                        tabIndex={-1}
+                        className={cn(
+                            'relative flex max-h-[90dvh] w-full flex-col rounded-t border-t border-edge bg-surface outline-none sm:rounded sm:border',
+                            widths[size],
+                        )}
+                    >
+                        <div className="flex items-start justify-between gap-4 border-b border-line py-2 pl-4 pr-1 sm:pl-6 sm:pr-3">
+                            <div className="py-2">
+                                <h2 className="text-[19px] font-semibold leading-snug">{title}</h2>
+                                {description && <p className="mt-0.5 text-ink-muted">{description}</p>}
+                            </div>
+                            {onClose && (
+                                <Button variant="ghost" size="icon" className="shrink-0 text-ink" onClick={onClose} aria-label="Close">
+                                    <X className="h-5 w-5" />
+                                </Button>
+                            )}
+                        </div>
+                        <div className="overflow-y-auto px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-6">{children}</div>
+                    </m.div>
+                </m.div>
+            )}
+        </AnimatePresence>,
         document.body,
     );
 }
@@ -454,15 +480,14 @@ export function Switch({
             {label}
             <span
                 className={cn(
-                    'relative h-7 w-12 shrink-0 rounded-full border',
+                    'relative h-7 w-12 shrink-0 rounded-full border transition-colors',
                     checked ? 'border-brand bg-brand' : 'border-edge bg-raised',
                 )}
             >
-                <span
-                    className={cn(
-                        'absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full',
-                        checked ? 'right-[3px] bg-on-brand' : 'left-[3px] bg-edge',
-                    )}
+                <m.span
+                    initial={false}
+                    animate={{ x: checked ? 20 : 0 }}
+                    className={cn('absolute left-[3px] top-[3px] h-5 w-5 rounded-full', checked ? 'bg-on-brand' : 'bg-edge')}
                 />
             </span>
         </button>

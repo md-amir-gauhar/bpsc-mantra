@@ -1,17 +1,22 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { AnimatePresence, m } from 'framer-motion';
 import { NotebookPen, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import type { QuestionOption } from '@/lib/types';
 import { cn, langOf } from '@/lib/utils';
+import { pop } from '@/components/Motion';
 import { Button, Progress, Textarea } from '@/components/ui';
 
 /** The one question screen. Practice, revision and mocks fill in the header, the footer and what follows the options. */
 export function QuestionScreen({
     onClose,
     closeLabel,
+    questionId,
+    position,
     progress,
+    progressFrom,
     header,
     footer,
     aside,
@@ -19,8 +24,13 @@ export function QuestionScreen({
 }: {
     onClose: () => void;
     closeLabel: string;
+    questionId: string;
+    /** Its place in the set, so the next one arrives from the side the learner is moving to. */
+    position: number;
     /** From 0 to 1. */
     progress: number;
+    /** Where the bar was on the last question, when this screen is new for each one. */
+    progressFrom?: number;
     header: ReactNode;
     /** Stays at the bottom of the screen, always the same height for one kind of session. */
     footer?: ReactNode;
@@ -28,6 +38,12 @@ export function QuestionScreen({
     aside?: ReactNode;
     children: ReactNode;
 }) {
+    const before = useRef(position);
+    const from = position < before.current ? -16 : 16;
+    useEffect(() => {
+        before.current = position;
+    }, [position]);
+
     return (
         <div className="flex min-h-dvh flex-col">
             <header className="sticky top-0 z-30 bg-surface">
@@ -37,11 +53,15 @@ export function QuestionScreen({
                     </Button>
                     {header}
                 </div>
-                <Progress value={progress} />
+                <Progress value={progress} from={progressFrom} />
             </header>
             <div className="flex flex-1">
                 <div className="flex min-w-0 flex-1 flex-col">
-                    <main className="mx-auto w-full max-w-[720px] flex-1 px-4 pb-6 pt-4 lg:pt-8">{children}</main>
+                    <main className="mx-auto w-full max-w-[720px] flex-1 overflow-x-clip px-4 pb-6 pt-4 lg:pt-8">
+                        <m.div key={questionId} initial={{ opacity: 0, x: from }} animate={{ opacity: 1, x: 0 }}>
+                            {children}
+                        </m.div>
+                    </main>
                     {footer && (
                         <div className="sticky bottom-0 z-20 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
                             <div className="mx-auto max-w-[720px]">{footer}</div>
@@ -75,20 +95,46 @@ export function Stem({ children }: { children: string }) {
 
 export type Mark = 'plain' | 'picked' | 'right' | 'wrong';
 
-/** A circle with a letter, filled the way an answer sheet is. */
-export function Bubble({ mark, className, children }: { mark: Mark; className?: string; children: ReactNode }) {
+const fills = { picked: 'bg-brand', right: 'bg-good', wrong: 'bg-bad' } as const;
+
+/** A circle with a letter, filled the way an answer sheet is. `live` ones fill as they are tapped. */
+export function Bubble({
+    mark,
+    live,
+    className,
+    children,
+}: {
+    mark: Mark;
+    live?: boolean;
+    className?: string;
+    children: ReactNode;
+}) {
     return (
         <span
             className={cn(
-                'grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full border-2 text-[15px] font-semibold',
+                'relative grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full border-2 text-[15px] font-semibold',
                 mark === 'plain' && 'border-edge',
-                mark === 'picked' && 'border-brand bg-brand text-on-brand',
-                mark === 'right' && 'border-good bg-good text-canvas',
-                mark === 'wrong' && 'border-bad bg-bad text-canvas',
+                mark === 'picked' && 'border-brand text-on-brand',
+                mark === 'right' && 'border-good text-canvas',
+                mark === 'wrong' && 'border-bad text-canvas',
+                mark !== 'plain' && !live && fills[mark],
                 className,
             )}
         >
-            {children}
+            {live && (
+                <AnimatePresence initial={false}>
+                    {mark !== 'plain' && (
+                        <m.span
+                            initial={{ scale: 0 }}
+                            animate={{ scale: 1 }}
+                            exit={{ scale: 0, transition: { duration: 0.12 } }}
+                            transition={pop}
+                            className={cn('absolute -inset-px rounded-full', fills[mark])}
+                        />
+                    )}
+                </AnimatePresence>
+            )}
+            <span className={live ? 'relative' : undefined}>{children}</span>
         </span>
     );
 }
@@ -128,14 +174,26 @@ export function Options({
                                 mark === 'wrong' && 'bg-bad-soft',
                             )}
                         >
-                            <Bubble mark={mark}>{option.key}</Bubble>
+                            <m.span
+                                initial={false}
+                                animate={{ x: mark === 'wrong' ? [0, -4, 4, -2, 0] : 0 }}
+                                transition={{ duration: 0.3 }}
+                            >
+                                <Bubble mark={mark} live>
+                                    {option.key}
+                                </Bubble>
+                            </m.span>
                             <span lang={langOf(option.text)} className="min-w-0 flex-1 leading-normal [overflow-wrap:anywhere]">
                                 {option.text}
                             </span>
                             {correctKey && (right || picked) && (
-                                <span className={cn('shrink-0 text-sm font-semibold', right ? 'text-good' : 'text-bad')}>
+                                <m.span
+                                    initial={{ opacity: 0, x: 8 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    className={cn('shrink-0 text-sm font-semibold', right ? 'text-good' : 'text-bad')}
+                                >
                                     {right ? (picked ? 'You are right' : 'Right answer') : 'Your answer'}
-                                </span>
+                                </m.span>
                             )}
                         </button>
                     </li>

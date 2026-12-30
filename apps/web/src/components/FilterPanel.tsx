@@ -186,7 +186,7 @@ function LabelGroup({
                     {group.name}
                     {count > 0 && <b className="num text-brand"> {count} chosen</b>}
                 </span>
-                <ChevronDown className="h-5 w-5 text-brand group-open:rotate-180" />
+                <ChevronDown className="h-5 w-5 text-brand transition-transform group-open:rotate-180" />
             </summary>
             <div className="max-h-72 overflow-y-auto pb-2">
                 {group.labels.map((label) => (

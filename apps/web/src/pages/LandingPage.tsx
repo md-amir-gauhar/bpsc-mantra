@@ -5,6 +5,7 @@ import { ChevronDown } from 'lucide-react';
 import { CCE_PATTERN, FREE_LIMITS } from '@mantra/shared';
 import { api } from '@/lib/api';
 import { Logo } from '@/components/AppShell';
+import { Reveal } from '@/components/Motion';
 import { PlanCards } from '@/components/PlanCards';
 import { Explanation, Options } from '@/components/Question';
 import { ScreenTabs } from '@/components/ScreenTabs';
@@ -182,7 +183,7 @@ export function LandingPage() {
                             <details key={q} className="group border-t border-line">
                                 <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-2 font-semibold hover:bg-raised [&::-webkit-details-marker]:hidden">
                                     {q}
-                                    <ChevronDown className="h-5 w-5 shrink-0 text-brand group-open:rotate-180" aria-hidden="true" />
+                                    <ChevronDown className="h-5 w-5 shrink-0 text-brand transition-transform group-open:rotate-180" aria-hidden="true" />
                                 </summary>
                                 <p className="pb-4 text-ink-muted">{a}</p>
                             </details>
@@ -238,7 +239,7 @@ function SampleQuestion() {
             />
             <div aria-live="polite">
                 {picked ? (
-                    <>
+                    <Reveal>
                         <Explanation>{SAMPLE.explanation}</Explanation>
                         <p className="mt-2 text-ink-muted">
                             {picked === SAMPLE.correctKey
@@ -248,7 +249,7 @@ function SampleQuestion() {
                         <Button variant="ghost" size="sm" className="-ml-3" onClick={() => setPicked(null)}>
                             Try again
                         </Button>
-                    </>
+                    </Reveal>
                 ) : (
                     <p className="mt-3 text-ink-muted">Tap an answer to see how practice works.</p>
                 )}

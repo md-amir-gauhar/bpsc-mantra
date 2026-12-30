@@ -20,6 +20,7 @@ import { useOnline } from '@/lib/pwa';
 import type { SavedAnswer } from '@/lib/types';
 import { cn, formatClock, formatMarks, plural } from '@/lib/utils';
 import { BookmarkButton } from '@/components/BookmarkButton';
+import { Pop, Reveal } from '@/components/Motion';
 import { Bubble, Explanation, Options, QuestionNote, QuestionScreen, Stem } from '@/components/Question';
 import { countAnswers, Counts, QuestionList } from '@/components/QuestionList';
 import { Button, LoadError, Modal, Skeleton } from '@/components/ui';
@@ -304,6 +305,8 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
             <QuestionScreen
                 onClose={() => setDialog(timed ? 'leave' : 'finish')}
                 closeLabel="Leave"
+                questionId={current.id}
+                position={index}
                 progress={(answered + skipped) / questions.length}
                 header={
                     <>
@@ -344,7 +347,9 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
                                             answer.selectedKey === NOT_ATTEMPTED ? 'border-brand bg-pick' : 'border-edge hover:bg-raised',
                                         )}
                                     >
-                                        <Bubble mark={answer.selectedKey === NOT_ATTEMPTED ? 'picked' : 'plain'}>{skipLetter}</Bubble>
+                                        <Bubble key={current.id} live mark={answer.selectedKey === NOT_ATTEMPTED ? 'picked' : 'plain'}>
+                                            {skipLetter}
+                                        </Bubble>
                                         <span>
                                             <span className="block font-semibold">Not attempted</span>
                                             <span className="block text-sm">0 marks</span>
@@ -391,7 +396,9 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
                                 aria-pressed={answer.markedForReview}
                                 onClick={toggleMark}
                             >
-                                <Flag className={cn('h-5 w-5', answer.markedForReview && 'fill-current')} />
+                                <Pop on={answer.markedForReview}>
+                                    <Flag className={cn('h-5 w-5', answer.markedForReview && 'fill-current')} />
+                                </Pop>
                                 {answer.markedForReview ? 'Marked' : 'Mark'}
                             </Button>
                         )}
@@ -406,12 +413,12 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
                     onSelect={select}
                 />
                 {shown && (
-                    <>
+                    <Reveal>
                         <Explanation>{current.explanation}</Explanation>
                         <div className="-ml-3 mt-3 [&>div]:ml-3 [&>p]:mb-1 [&>p]:ml-3">
                             <QuestionNote key={current.id} questionId={current.id} />
                         </div>
-                    </>
+                    </Reveal>
                 )}
                 <p className="mt-6 hidden text-sm text-ink-muted lg:block">
                     Keys: {current.options.map((option) => option.key).join(' ')}

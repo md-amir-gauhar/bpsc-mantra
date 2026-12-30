@@ -3,6 +3,7 @@ import { Bookmark } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { Pop } from '@/components/Motion';
 import { Button } from '@/components/ui';
 
 /** Cached lists that carry a question's bookmark state. */
@@ -36,7 +37,9 @@ export function BookmarkButton({ question }: { question: { id: string; bookmarke
             onClick={() => toggle.mutate()}
             className="shrink-0 disabled:opacity-100"
         >
-            <Bookmark className={cn('h-5 w-5', question.bookmarked && 'fill-current')} />
+            <Pop on={question.bookmarked}>
+                <Bookmark className={cn('h-5 w-5', question.bookmarked && 'fill-current')} />
+            </Pop>
             {question.bookmarked ? 'Bookmarked' : 'Bookmark'}
         </Button>
     );

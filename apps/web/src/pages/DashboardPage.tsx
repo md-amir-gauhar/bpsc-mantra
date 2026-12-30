@@ -62,7 +62,7 @@ export function DashboardPage() {
                     className="flex min-h-14 w-full items-center justify-between text-left text-[17px] font-semibold lg:hidden"
                 >
                     All your topics and this week
-                    <ChevronDown className={cn('h-5 w-5 text-brand', showAll && 'rotate-180')} />
+                    <ChevronDown className={cn('h-5 w-5 text-brand transition-transform', showAll && 'rotate-180')} />
                 </button>
                 <div className={cn('space-y-6', !showAll && 'hidden lg:block')}>
                     <Week data={data} today={today} />

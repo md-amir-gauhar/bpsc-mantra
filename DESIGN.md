@@ -10,7 +10,7 @@ It is a study tool for long sessions on a low or mid-range Android phone, often 
 3. Rows and ruled lines, not cards. Use a tinted block (`bg-raised`) for one thing worth noticing, at most.
 4. Say what happened and what to do next, in plain words. Never show raw errors such as "Failed to fetch".
 5. Colour never carries meaning alone. Add a word, a letter or an icon.
-6. No gradients, no shadows on the page, no decorative movement.
+6. No gradients, no shadows on the page. Things move only to answer a tap (see Movement).
 
 ## Colour
 
@@ -81,6 +81,24 @@ In a mock a blank costs 1/3 mark and E, "Not attempted", costs nothing.
 - A line above it always says where the learner stands: **Blank** (amber), **E chosen**, or **B chosen**.
 - In the question list E is a grey bubble with a letter E. A blank is an empty bubble with a dashed amber edge.
 - Before submitting, blanks are counted with the marks they will cost.
+
+## Movement
+
+Movement shows what a tap just did. It uses `m` from `framer-motion`, set up once in `components/Motion.tsx`.
+
+| What | How |
+| --- | --- |
+| Bubble | Fills from the middle when chosen. A wrong one shakes once |
+| Right answer, explanation, "How sure were you?" | Ease in, 180 ms |
+| Next or previous question | Slides 16px from the side you are going to |
+| Dialog | Up from the bottom on a phone, a short step up on a wide screen, 220 ms |
+| Progress bar | Moves to its new length, 400 ms |
+| Mark, bookmark, switch, arrows, buttons | A small jump, slide, turn or press |
+
+- Never make the learner wait. The next tap works while something is still moving.
+- Nothing loops, and nothing moves on its own while a question is being read.
+- Move only position, size (scale) and opacity, so cheap phones keep up.
+- With reduced motion set on the phone, nothing slides, jumps or shakes. Fades stay.
 
 ## States
 

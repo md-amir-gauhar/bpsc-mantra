@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { Reveal } from '@/components/Motion';
 import { cn, langOf } from '@/lib/utils';
 
 /** A question in a list. Two lines of it until it is opened. */
@@ -37,9 +38,9 @@ export function ExpandableQuestion({
                     </span>
                     <span className="mt-0.5 block text-sm text-ink-muted">{note}</span>
                 </span>
-                <ChevronDown className={cn('mt-1 h-5 w-5 shrink-0 text-brand', open && 'rotate-180')} />
+                <ChevronDown className={cn('mt-1 h-5 w-5 shrink-0 text-brand transition-transform', open && 'rotate-180')} />
             </button>
-            {open && <div className={cn('max-w-[720px] px-4 pb-4', mark ? 'sm:pl-[42px]' : 'sm:pl-0')}>{children}</div>}
+            {open && <Reveal className={cn('max-w-[720px] px-4 pb-4', mark ? 'sm:pl-[42px]' : 'sm:pl-0')}>{children}</Reveal>}
         </li>
     );
 }

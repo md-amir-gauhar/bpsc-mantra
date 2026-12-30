@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AuthProvider } from '@/auth/AuthProvider';
 import { App } from '@/App';
+import { Motion } from '@/components/Motion';
 import { ApiError } from '@/lib/api';
 import { initPwa } from '@/lib/pwa';
 import { useTheme } from '@/lib/theme';
@@ -53,7 +54,9 @@ createRoot(document.getElementById('root')!).render(
         <QueryClientProvider client={queryClient}>
             <AuthProvider>
                 <BrowserRouter>
-                    <App />
+                    <Motion>
+                        <App />
+                    </Motion>
                     <Toasts />
                 </BrowserRouter>
             </AuthProvider>
