@@ -76,6 +76,10 @@ export type QuestionStatus = (typeof QUESTION_STATUSES)[number];
 export const PLANS = ['free', 'pro'] as const;
 export type Plan = (typeof PLANS)[number];
 
+/** `created`: not paid yet. `pending`: the learner paid and Razorpay has not collected the money yet. */
+export const PAYMENT_STATUSES = ['created', 'pending', 'paid', 'failed', 'refunded'] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
 /** Hard ceilings so a bad upload can't take the API down. */
 export const LIMITS = {
     csvMaxBytes: 8 * 1024 * 1024,

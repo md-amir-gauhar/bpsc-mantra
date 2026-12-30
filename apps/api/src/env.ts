@@ -27,6 +27,13 @@ const envSchema = z.object({
     R2_ACCESS_KEY_ID: z.string().optional(),
     R2_SECRET_ACCESS_KEY: z.string().optional(),
 
+    // Razorpay, for selling Pro. Without these, the rest of the app still works.
+    RAZORPAY_KEY_ID: z.string().optional(),
+    RAZORPAY_KEY_SECRET: z.string().optional(),
+    RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+    /** Only tests change this, to a local stand-in. */
+    RAZORPAY_API_URL: z.string().default('https://api.razorpay.com/v1'),
+
     /**
      * Local-only escape hatch so the app runs before Firebase is configured.
      * Refused outright when NODE_ENV is production.

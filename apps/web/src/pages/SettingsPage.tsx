@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { setThemeChoice, themeChoice, type ThemeChoice } from '@/lib/theme';
 import type { Me } from '@/lib/types';
 import { NotificationSettings } from '@/components/NotificationSettings';
+import { usePlansOnSale } from '@/lib/useBuyPlan';
 import { useMe } from '@/lib/useMe';
 import { FreeTargetNote } from '@/components/Pro';
 import { planStatus } from '@/pages/PlansPage';
@@ -30,6 +31,7 @@ export function SettingsPage() {
     const { signOut } = useAuth();
     const me = useMe();
     const user = me.data?.user;
+    const onSale = usePlansOnSale();
 
     return (
         <div className="max-w-[640px] space-y-6">
@@ -46,7 +48,7 @@ export function SettingsPage() {
                     <NotificationSettings user={user} />
                     <Section title="Your plan">
                         <Link to="/plans" className={rowClass}>
-                            <RowText title="Free and Pro" note={planStatus(user)} />
+                            <RowText title="Free and Pro" note={planStatus(user, onSale)} />
                             <ChevronRight className="h-5 w-5 shrink-0 text-brand" />
                         </Link>
                     </Section>

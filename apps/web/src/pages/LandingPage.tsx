@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
-import { CCE_PATTERN, FREE_LIMITS } from '@mantra/shared';
+import { CCE_PATTERN, FREE_LIMITS, planLength, rupees } from '@mantra/shared';
 import { api } from '@/lib/api';
 import { Logo } from '@/components/AppShell';
 import { Reveal } from '@/components/Motion';
@@ -38,7 +38,7 @@ const PARTS = [
     { title: 'Progress', body: 'Accuracy by week, subject and topic. No rankings against other learners.' },
 ];
 
-function questions(earlyAccess: boolean | undefined): { q: string; a: string }[] {
+function questions(earlyAccess: boolean | undefined, onSale: boolean): { q: string; a: string }[] {
     const free = `${FREE_LIMITS.practicePerDay} practice and ${FREE_LIMITS.revisionPerDay} revision questions a day, practice by subject, topic and paper, and basic progress tracking`;
     return [
         {
@@ -69,7 +69,9 @@ function questions(earlyAccess: boolean | undefined): { q: string; a: string }[]
         },
         {
             q: 'Can I cancel?',
-            a: 'There is nothing to cancel. Pro is not on sale yet, and the app does not ask for card details.',
+            a: onSale
+                ? 'There is nothing to cancel. You pay once for a fixed time, and it does not renew by itself. When it ends you are back on Free and keep your progress.'
+                : 'There is nothing to cancel. Pro is not on sale yet, and the app does not ask for card details.',
         },
     ];
 }
@@ -78,6 +80,7 @@ function questions(earlyAccess: boolean | undefined): { q: string; a: string }[]
 export function LandingPage() {
     const plans = useQuery({ queryKey: ['plans'], queryFn: api.plans, staleTime: Infinity });
     const earlyAccess = plans.data?.earlyAccess;
+    const price = plans.data?.plans.map(({ pricePaise, months }) => `${rupees(pricePaise)} for ${planLength(months)}`).join(', ');
 
     return (
         <>
@@ -168,10 +171,10 @@ export function LandingPage() {
                         <Heading title="Free and Pro">
                             {earlyAccess
                                 ? 'The app is in early access, so everything in Pro is open to everyone for now, free of charge.'
-                                : 'Start on Free. Pro removes the daily limits and adds mocks and deeper analysis. It is not on sale yet.'}
+                                : `Start on Free. Pro removes the daily limits and adds mocks and deeper analysis.${price ? '' : ' It is not on sale yet.'}`}
                         </Heading>
                         <div className="mt-6">
-                            <PlanCards />
+                            <PlanCards price={price} />
                         </div>
                     </div>
                 </section>
@@ -179,7 +182,7 @@ export function LandingPage() {
                 <section id="questions" className="mx-auto max-w-[1120px] scroll-mt-4 px-4 py-12 lg:py-20">
                     <Heading title="Questions before you start" />
                     <div className="mt-4 max-w-[760px] border-b border-line">
-                        {questions(earlyAccess).map(({ q, a }) => (
+                        {questions(earlyAccess, Boolean(price)).map(({ q, a }) => (
                             <details key={q} className="group border-t border-line">
                                 <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-2 font-semibold hover:bg-raised [&::-webkit-details-marker]:hidden">
                                     {q}

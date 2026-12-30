@@ -4,6 +4,7 @@ import { useMe } from '@/lib/useMe';
 import { ImportPage } from '@/pages/ImportPage';
 import { EmptyState, LoadError, Skeleton, tabClass } from '@/components/ui';
 import { AdminOverview } from './Overview';
+import { AdminPlans } from './Plans';
 import { AdminQuestions } from './Questions';
 import { AdminTopics } from './Topics';
 import { AdminUsers } from './Users';
@@ -11,6 +12,7 @@ import { AdminUsers } from './Users';
 const TABS = [
     { to: '/admin', label: 'Overview' },
     { to: '/admin/users', label: 'Users' },
+    { to: '/admin/plans', label: 'Plans' },
     { to: '/admin/questions', label: 'Questions' },
     { to: '/admin/topics', label: 'Topics' },
     { to: '/admin/uploads', label: 'Uploads' },
@@ -38,6 +40,7 @@ export function AdminArea() {
             <Routes>
                 <Route index element={<AdminOverview />} />
                 <Route path="users" element={<AdminUsers me={me.data.user} />} />
+                <Route path="plans" element={<AdminPlans me={me.data.user} />} />
                 <Route path="questions" element={<AdminQuestions />} />
                 <Route path="topics" element={<AdminTopics />} />
                 <Route path="uploads" element={<ImportPage />} />

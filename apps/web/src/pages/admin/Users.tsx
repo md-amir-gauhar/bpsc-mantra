@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { isProOn } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { AdminUser, Me } from '@/lib/types';
-import { plural } from '@/lib/utils';
+import { dayName, plural } from '@/lib/utils';
 import { relativeDay } from '@/components/Heatmap';
 import { Badge, Button, EmptyState, LoadError, PageTitle, Select, Skeleton } from '@/components/ui';
 import { Pager, SearchBox, shortDate, useAdminAction, useAsk, useListParams } from './shared';
@@ -89,6 +90,7 @@ function UserRow({
     onChange: (change: Change, done: string) => void;
 }) {
     const name = user.displayName || user.email;
+    const paidUntil = isProOn(user.proUntil) ? dayName(user.proUntil!) : null;
     return (
         <li className="grid gap-x-6 gap-y-1 border-t border-line py-2.5 lg:grid-cols-[minmax(0,1fr)_17rem_19rem] lg:items-center">
             <div className="min-w-0">
@@ -97,6 +99,7 @@ function UserRow({
                     {isMe && <Badge>You</Badge>}
                     {user.isAdmin && <Badge tone="brand">Admin</Badge>}
                     {user.plan === 'pro' && <Badge tone="good">Pro</Badge>}
+                    {paidUntil && <Badge tone="good">Pro until {paidUntil}</Badge>}
                     {user.blockedAt && <Badge tone="bad">Blocked</Badge>}
                 </p>
                 <p className="break-all text-sm text-ink-muted">{user.email}</p>
@@ -106,7 +109,17 @@ function UserRow({
             </p>
             <div className="-ml-3 flex flex-wrap lg:justify-end">
                 {user.plan === 'pro' ? (
-                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => onChange({ plan: 'free' }, `${name} is on the free plan`)}>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() =>
+                            onChange(
+                                { plan: 'free' },
+                                paidUntil ? `${name} keeps Pro until ${paidUntil}, which they paid for` : `${name} is on the free plan`,
+                            )
+                        }
+                    >
                         Remove Pro
                     </Button>
                 ) : (

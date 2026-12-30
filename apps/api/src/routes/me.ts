@@ -11,7 +11,9 @@ import { router } from '../router.ts';
 
 export const meRoute = router()
     .get('/', async (c) => {
-        const user = c.get('user');
+        const known = c.get('user');
+        // Never from memory: another server may have just recorded a payment, and this is where its end date shows.
+        const [user = known] = await db.select().from(users).where(eq(users.id, known.id));
         return c.json({
             user: {
                 id: user.id,
@@ -19,6 +21,7 @@ export const meRoute = router()
                 displayName: user.displayName,
                 photoUrl: user.photoUrl,
                 plan: user.plan,
+                proUntil: user.proUntil,
                 limits: limitsFor(user),
                 /** Limits are off for everybody. */
                 earlyAccess: !env.PLAN_LIMITS,

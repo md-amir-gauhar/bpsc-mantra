@@ -1,0 +1,84 @@
+import { and, eq } from 'drizzle-orm';
+import { payments, users, type PaymentRow } from '@mantra/db';
+import { lastProDay } from '@mantra/shared';
+import { invalidateUser } from '../auth.ts';
+import { db } from '../db.ts';
+import { CURRENCY, type RazorpayPayment } from './razorpay.ts';
+
+/** Only from here on does a payment give Pro. Nothing but a refund changes it. */
+const isSettled = ({ status }: PaymentRow) => status === 'paid' || status === 'refunded';
+
+/**
+ * Applies what Razorpay reported about an order, then works out the learner's last day of Pro again from all their
+ * payments. Reports come more than once, late and in any order, so one learner's are handled one at a time.
+ * Returns the payment as it is now, or null when the order is not ours.
+ */
+async function report(
+    orderId: string | null,
+    change: (row: PaymentRow) => Partial<PaymentRow> | null,
+): Promise<PaymentRow | null> {
+    if (!orderId) return null;
+    const ours = eq(payments.razorpayOrderId, orderId);
+    const result = await db.transaction(async (tx) => {
+        const [found] = await tx.select({ ownerId: payments.ownerId }).from(payments).where(ours);
+        if (!found) return null;
+        const [owner] = await tx.select({ uid: users.firebaseUid }).from(users).where(eq(users.id, found.ownerId)).for('no key update');
+        const [row] = await tx.select().from(payments).where(ours);
+        const changes = change(row!);
+        if (!changes) return { row: row!, uid: owner!.uid };
+        const [updated] = await tx.update(payments).set(changes).where(ours).returning();
+        const paid = await tx
+            .select({ paidAt: payments.paidAt, months: payments.months })
+            .from(payments)
+            .where(and(eq(payments.ownerId, found.ownerId), eq(payments.status, 'paid')));
+        await tx
+            .update(users)
+            .set({ proUntil: lastProDay(paid.map(({ paidAt, months }) => ({ paidAt: paidAt!, months }))) })
+            .where(eq(users.id, found.ownerId));
+        return { row: updated!, uid: owner!.uid };
+    });
+    if (!result) return null;
+    invalidateUser(result.uid);
+    return result.row;
+}
+
+/** The money was collected. Gives Pro, unless it is not the price of the plan. */
+export const recordCaptured = (payment: RazorpayPayment) =>
+    report(payment.order_id, (row) => {
+        if (isSettled(row)) return null;
+        if (payment.amount !== row.amountPaise || payment.currency !== CURRENCY) {
+            console.error(`[payments] ${payment.id} paid ${payment.amount} ${payment.currency} for ${row.id}, which costs ${row.amountPaise}`);
+            return null;
+        }
+        return { status: 'paid', razorpayPaymentId: payment.id, paidAt: new Date(), failureReason: null };
+    });
+
+/** The learner paid, and Razorpay has not collected the money yet. */
+export const recordPending = (orderId: string, paymentId: string) =>
+    report(orderId, (row) => (isSettled(row) ? null : { status: 'pending', razorpayPaymentId: paymentId, failureReason: null }));
+
+/** One attempt failed. Another on the same order may still be under way. */
+export const recordFailed = (payment: RazorpayPayment) =>
+    report(payment.order_id, (row) => {
+        if (isSettled(row) || (row.status === 'pending' && row.razorpayPaymentId !== payment.id)) return null;
+        return { status: 'failed', razorpayPaymentId: payment.id, failureReason: payment.error_description };
+    });
+
+/** Money was returned. Pro ends only when all of it was. */
+export const recordRefund = (payment: RazorpayPayment) =>
+    report(payment.order_id, (row) => {
+        const sameAttempt = row.razorpayPaymentId === payment.id;
+        // Never collected: Razorpay returns such money by itself.
+        if (!payment.captured) {
+            return sameAttempt && row.status === 'pending'
+                ? { status: 'failed', failureReason: 'The payment was not completed, so the money was returned.' }
+                : null;
+        }
+        if (isSettled(row) && !sameAttempt) return null;
+        const refundedPaise = Math.max(row.refundedPaise, payment.amount_refunded);
+        return {
+            razorpayPaymentId: payment.id,
+            refundedPaise,
+            ...(refundedPaise >= row.amountPaise && { status: 'refunded' as const }),
+        };
+    });

@@ -35,7 +35,7 @@ export function PlanCards({ price }: { price?: string }) {
                         Free
                     </th>
                     <th scope="col" className="text-[19px] font-semibold md:py-2">
-                        Pro {price && <span className="text-base font-normal text-ink-muted">{price}</span>}
+                        Pro {price && <span className="num block text-sm font-normal text-ink-muted">{price}</span>}
                     </th>
                 </tr>
             </thead>

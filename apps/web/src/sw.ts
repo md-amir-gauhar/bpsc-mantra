@@ -17,7 +17,8 @@ registerRoute(
 );
 
 registerRoute(
-    ({ request }) => ['style', 'script', 'worker', 'font'].includes(request.destination),
+    // Razorpay's script must match its servers, so it is never kept.
+    ({ request, url }) => url.hostname !== 'checkout.razorpay.com' && ['style', 'script', 'worker', 'font'].includes(request.destination),
     new StaleWhileRevalidate({ cacheName: 'mantra-assets' }),
 );
 

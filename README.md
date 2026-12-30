@@ -73,11 +73,40 @@ affairs**. Files are stored privately in Cloudflare R2; without it, the rest of 
 3. Create one **Object Read & Write** API token per bucket, limited to that bucket. Put the development bucket's values in
    the `R2_*` settings in `apps/api/.env`. `vercel-setup.mjs` asks for the live ones.
 
+### Plans and payments
+
+Admins put Pro on sale in **Admin → Plans**, and learners pay with Razorpay. Without these settings the rest of the app still
+works, and buying says that payments are not set up. Nothing is sold while `PLAN_LIMITS` is off, because everything is free then.
+
+**Test payments on this computer.** No real money moves.
+
+1. Sign up at [razorpay.com](https://razorpay.com) and switch the dashboard to **Test Mode**.
+2. **Account & Settings → API Keys → Generate Test Key**. The secret is shown once.
+3. Put both in `apps/api/.env` as `RAZORPAY_KEY_ID` (starts with `rzp_test_`) and `RAZORPAY_KEY_SECRET`, and set `PLAN_LIMITS=true`.
+4. Restart `pnpm dev`, add a plan in **Admin → Plans**, and buy it from **Free and Pro** with another account. Choose
+   **Netbanking** and any bank: Razorpay shows a pretend bank page with a Success and a Failure button.
+
+**Live payments.** Razorpay must first verify you and the website, which needs contact, pricing, terms, privacy and refund pages.
+
+1. **Account & Settings → Payments Capture**: check that automatic capture is on, which is the default. Without it the money goes back.
+2. In **Live Mode**, generate a live key.
+3. **Account & Settings → Webhooks → Add New Webhook**. Address: `https://<your site>/api/payments/webhook`. Secret: a long random
+   password you make up. Events: `payment.captured`, `payment.failed`, `order.paid` and `refund.processed`. This is how a payment
+   counts when a learner closes the page, and how refunds reach the app. Razorpay cannot send it to `localhost`.
+4. `vercel-setup.mjs` updates the live database and asks for the key and both secrets.
+5. Deploy. When you want to start selling, set `PLAN_LIMITS` to `true` in Vercel and deploy once more, since a changed setting only
+   counts from the next deploy. From then on, everyone without Pro is held to the free limits.
+6. Buy a plan yourself and refund it, to see that both reach **Admin → Plans**.
+
+Leave Razorpay's offers and customer-paid fees off: a payment counts only if it is exactly the price of the plan.
+
+Refunds are made in Razorpay (**Transactions → Payments**). A full refund ends the time that payment added.
+
 ### Shared catalog
 
 Anyone who signs in can practise shared questions, magazine drills and published papers.
 By default everyone has everything. With `PLAN_LIMITS=true` in the API environment, free accounts are
-held to the daily limits in `packages/shared/src/limits.ts`; admins can give Pro in **Admin → Users**.
+held to the daily limits in `packages/shared/src/limits.ts`; learners can buy Pro, and admins can give it in **Admin → Users**.
 Only admins see **Admin**, where they manage users, questions, topics, tests and uploads. Hiding a question
 takes it out of practice and revision but keeps past results; deleting it deletes those answers too. Admins
 cannot see a learner's answers or scores.
@@ -102,7 +131,7 @@ In **Admin → Users**, that admin can then make other users admins, once they h
 | `mantra_test` on `localhost` | `pnpm test`. Rebuilt on every run, so keep nothing in it. |
 
 `pnpm test` creates `mantra_test` itself and gives each API test its own copy. The tests refuse to run on any
-other database, and use a stand-in for R2.
+other database, and use stand-ins for R2 and Razorpay.
 
 ## Commands
 
@@ -160,6 +189,6 @@ the gap that preceded them and plot how many were still recalled.
 
 ## Not built yet
 
-Payments, separate institute catalogs, public access without signing in, making questions from a PDF and
+Automatic renewal, coupons, GST invoices, separate institute catalogs, public access without signing in, making questions from a PDF and
 offline study sessions. The PWA caches app assets but not authenticated responses. Scheduled
 Web Push reminders require VAPID configuration and browser permission.

@@ -82,6 +82,14 @@ In a mock a blank costs 1/3 mark and E, "Not attempted", costs nothing.
 - In the question list E is a grey bubble with a letter E. A blank is an empty bubble with a dashed amber edge.
 - Before submitting, blanks are counted with the marks they will cost.
 
+## Buying Pro
+
+On Free and Pro the learner picks a plan and presses one button that says the exact price, "Pay ₹299".
+
+- Say how it went in one tinted block at the top, and always whether they may pay again.
+- While a payment is being confirmed there is no pay button.
+- Never say Pro cannot be bought because the list failed to load.
+
 ## Movement
 
 Movement shows what a tap just did. It uses `m` from `framer-motion`, set up once in `components/Motion.tsx`.

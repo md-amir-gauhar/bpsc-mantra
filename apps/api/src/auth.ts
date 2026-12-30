@@ -7,6 +7,7 @@ import { users, type User } from '@mantra/db';
 import { db } from './db.ts';
 import { devBypassEnabled, env } from './env.ts';
 import { CATALOG_OWNER_ID, isCatalogAdmin } from './lib/catalog.ts';
+import { limitsFor } from './lib/plans.ts';
 
 export type AuthVariables = { user: User };
 
@@ -76,7 +77,12 @@ export function invalidateUser(firebaseUid: string) {
 
 async function upsertUser(identity: VerifiedIdentity): Promise<User> {
     const cached = userCache.get(identity.uid);
-    if (cached && cached.expiresAt > Date.now()) return cached.user;
+    if (cached && cached.expiresAt > Date.now()) {
+        if (!limitsFor(cached.user)) return cached.user;
+        // Another server may have taken this learner's payment since, and they should not wait for what they bought.
+        const [current] = await db.select().from(users).where(eq(users.id, cached.user.id));
+        if (current) return current;
+    }
 
     // The same verified email can return with a new uid (dev bypass, then Google) — keep the account.
     await db
@@ -84,7 +90,8 @@ async function upsertUser(identity: VerifiedIdentity): Promise<User> {
         .set({ firebaseUid: identity.uid })
         .where(and(eq(users.email, identity.email), ne(users.firebaseUid, identity.uid), ne(users.id, CATALOG_OWNER_ID)));
 
-    const [user] = await db
+    // The app's first requests arrive together, and only one of them can create the account.
+    await db
         .insert(users)
         .values({
             firebaseUid: identity.uid,
@@ -92,15 +99,17 @@ async function upsertUser(identity: VerifiedIdentity): Promise<User> {
             displayName: identity.name ?? identity.email.split('@')[0] ?? 'Aspirant',
             photoUrl: identity.picture ?? null,
         })
-        .onConflictDoUpdate({
-            target: users.firebaseUid,
-            set: {
-                email: identity.email,
-                ...(identity.name ? { displayName: identity.name } : {}),
-                ...(identity.picture ? { photoUrl: identity.picture } : {}),
-                updatedAt: new Date(),
-            },
+        .onConflictDoNothing();
+
+    const [user] = await db
+        .update(users)
+        .set({
+            email: identity.email,
+            ...(identity.name ? { displayName: identity.name } : {}),
+            ...(identity.picture ? { photoUrl: identity.picture } : {}),
+            updatedAt: new Date(),
         })
+        .where(eq(users.firebaseUid, identity.uid))
         .returning();
 
     if (!user) throw new HTTPException(500, { message: 'Could not resolve user' });
