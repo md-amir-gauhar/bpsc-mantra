@@ -1,13 +1,14 @@
 import { and, eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { dailyActivity, type User } from '@mantra/db';
-import { formatDay, FREE_LIMITS, type PlanLimits } from '@mantra/shared';
+import { formatDay, FREE_LIMITS, isProOn, type PlanLimits } from '@mantra/shared';
 import { db } from '../db.ts';
 import { env } from '../env.ts';
 
 /** The limits on this account, or null when it has everything. */
 export function limitsFor(user: User): PlanLimits | null {
-    return env.PLAN_LIMITS && user.plan !== 'pro' && !user.isAdmin ? FREE_LIMITS : null;
+    const hasEverything = !env.PLAN_LIMITS || user.isAdmin || user.plan === 'pro' || isProOn(user.proUntil);
+    return hasEverything ? null : FREE_LIMITS;
 }
 
 /** Stops a learner on the free plan. The web shows `message` with a way to see what Pro includes. */

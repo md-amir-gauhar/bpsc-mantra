@@ -50,6 +50,16 @@ export function plural(count: number, noun: string): string {
     return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
+/** "31 March 2027". A plain date stays that date wherever the reader is. */
+export function dayName(date: string): string {
+    return new Date(date).toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        ...(date.length === 10 && { timeZone: 'UTC' }),
+    });
+}
+
 /** About how long a number of revision questions takes, at the learner's own pace. */
 export function revisionMinutes({ msPerQuestion }: { msPerQuestion: number }, questions: number): number {
     return Math.max(1, Math.round((msPerQuestion * questions) / 60_000));

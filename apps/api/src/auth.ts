@@ -7,6 +7,7 @@ import { users, type User } from '@mantra/db';
 import { db } from './db.ts';
 import { devBypassEnabled, env } from './env.ts';
 import { CATALOG_OWNER_ID, isCatalogAdmin } from './lib/catalog.ts';
+import { limitsFor } from './lib/plans.ts';
 
 export type AuthVariables = { user: User };
 
@@ -76,7 +77,12 @@ export function invalidateUser(firebaseUid: string) {
 
 async function upsertUser(identity: VerifiedIdentity): Promise<User> {
     const cached = userCache.get(identity.uid);
-    if (cached && cached.expiresAt > Date.now()) return cached.user;
+    if (cached && cached.expiresAt > Date.now()) {
+        if (!limitsFor(cached.user)) return cached.user;
+        // Another server may have taken this learner's payment since, and they should not wait for what they bought.
+        const [current] = await db.select().from(users).where(eq(users.id, cached.user.id));
+        if (current) return current;
+    }
 
     // The same verified email can return with a new uid (dev bypass, then Google) — keep the account.
     await db

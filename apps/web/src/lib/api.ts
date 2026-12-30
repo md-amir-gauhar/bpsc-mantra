@@ -1,6 +1,7 @@
-import type { AdminQuestionInput, MagazineFileInput } from '@mantra/shared';
+import type { AdminQuestionInput, MagazineFileInput, PaidPlanInput, PaymentStatus } from '@mantra/shared';
 import type {
     AdminOverview,
+    AdminPayment,
     AdminQuestion,
     AdminTest,
     AdminUpload,
@@ -14,6 +15,9 @@ import type {
     MagazineFile,
     MagazineSummary,
     Me,
+    PaidPlan,
+    Payment,
+    PlanOnSale,
     PlayableQuestion,
     Practice,
     ResultQuestion,
@@ -95,14 +99,32 @@ function queryString(query: ListQuery): string {
 export const api = {
     health: () => get<{ ok: boolean; devAuthBypass: boolean }>('/health'),
 
-    /** Public: whether limits are off for everybody. */
-    plans: () => get<{ earlyAccess: boolean }>('/api/plans'),
+    /** Public: whether limits are off for everybody, and otherwise what is on sale. */
+    plans: () => get<{ earlyAccess: boolean; plans: PlanOnSale[] }>('/api/plans'),
+
+    payments: {
+        list: () => get<{ payments: Payment[] }>('/api/payments'),
+        start: (planId: string) =>
+            post<{ payment: Pick<Payment, 'id' | 'planName' | 'months' | 'amountPaise'>; orderId: string; keyId: string }>(
+                '/api/payments',
+                { planId },
+            ),
+        confirm: (id: string, body: { paymentId: string; signature: string }) =>
+            post<{ status: PaymentStatus }>(`/api/payments/${id}/confirm`, body),
+    },
+
     admin: {
         overview: () => get<AdminOverview>('/api/admin/overview'),
 
         users: (query: ListQuery) => get<{ users: AdminUser[] } & Paged>(`/api/admin/users${queryString(query)}`),
         updateUser: (id: string, body: { isAdmin?: boolean; plan?: 'free' | 'pro'; blocked?: boolean }) =>
             patch<{ ok: true }>(`/api/admin/users/${id}`, body),
+
+        plans: () => get<{ plans: PaidPlan[] }>('/api/admin/plans'),
+        addPlan: (body: PaidPlanInput) => post<{ plan: PaidPlan }>('/api/admin/plans', body),
+        updatePlan: (id: string, body: Partial<PaidPlanInput & { onSale: boolean }>) =>
+            patch<{ plan: PaidPlan }>(`/api/admin/plans/${id}`, body),
+        payments: (query: ListQuery) => get<{ payments: AdminPayment[] } & Paged>(`/api/admin/payments${queryString(query)}`),
 
         questions: (query: ListQuery) =>
             get<{ questions: AdminQuestion[] } & Paged>(`/api/admin/questions${queryString(query)}`),

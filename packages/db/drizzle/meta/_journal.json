@@ -57,6 +57,13 @@
       "when": 1798611207997,
       "tag": "0007_magazine_files",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798659641291,
+      "tag": "0008_plans_and_payments",
+      "breakpoints": true
     }
   ]
 }

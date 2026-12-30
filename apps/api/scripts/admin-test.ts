@@ -68,7 +68,7 @@ const everyone = await call(admin, 'GET', '/admin/users');
 assert.equal(everyone.total, 3, 'the catalog account is not a user');
 assert.deepEqual(
     Object.keys(everyone.users[0]).sort(),
-    ['blockedAt', 'createdAt', 'displayName', 'email', 'id', 'isAdmin', 'lastSeenAt', 'plan'],
+    ['blockedAt', 'createdAt', 'displayName', 'email', 'id', 'isAdmin', 'lastSeenAt', 'plan', 'proUntil'],
     'no answers, scores or streaks',
 );
 assert.deepEqual((await call(admin, 'GET', '/admin/users?search=LEARNER')).users.map((u: { email: string }) => u.email), [learner]);

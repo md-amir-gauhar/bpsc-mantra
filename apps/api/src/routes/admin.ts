@@ -1,9 +1,9 @@
 import { zValidator } from '@hono/zod-validator';
-import { and, desc, eq, isNotNull, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { questions, users } from '@mantra/db';
-import { PLANS } from '@mantra/shared';
+import { PLANS, planDay } from '@mantra/shared';
 import { invalidateUser, requireAdmin } from '../auth.ts';
 import { db } from '../db.ts';
 import { CATALOG_OWNER_ID } from '../lib/catalog.ts';
@@ -11,6 +11,7 @@ import { escapeLike } from '../lib/questions.ts';
 import { router } from '../router.ts';
 import { adminContentRoute, isMissing } from './admin-content.ts';
 import { adminFilesRoute } from './magazine-files.ts';
+import { adminPaymentsRoute } from './payments.ts';
 
 const PAGE_SIZE = 50;
 
@@ -66,7 +67,7 @@ export const adminRoute = router()
             ne(users.id, CATALOG_OWNER_ID),
             search ? sql`(${users.email} ILIKE ${like} ESCAPE '\\' OR ${users.displayName} ILIKE ${like} ESCAPE '\\')` : undefined,
             show === 'admin' ? eq(users.isAdmin, true) : undefined,
-            show === 'pro' ? eq(users.plan, 'pro') : undefined,
+            show === 'pro' ? or(eq(users.plan, 'pro'), gte(users.proUntil, planDay())) : undefined,
             show === 'blocked' ? isNotNull(users.blockedAt) : undefined,
         );
         const [rows, [count]] = await Promise.all([
@@ -76,6 +77,7 @@ export const adminRoute = router()
                     email: users.email,
                     displayName: users.displayName,
                     plan: users.plan,
+                    proUntil: users.proUntil,
                     isAdmin: users.isAdmin,
                     blockedAt: users.blockedAt,
                     createdAt: users.createdAt,
@@ -128,4 +130,5 @@ export const adminRoute = router()
     })
 
     .route('/', adminContentRoute)
-    .route('/', adminFilesRoute);
+    .route('/', adminFilesRoute)
+    .route('/', adminPaymentsRoute);

@@ -4,8 +4,8 @@
  *   node apps/api/scripts/vercel-setup.mjs
  *
  * Asks for the production database address (from the clipboard on a Mac, or typed and hidden), brings that database up to date, and
- * saves it with the Firebase service account from apps/api/.env as sensitive Vercel settings. Also asks for the live R2 bucket,
- * which can be skipped.
+ * saves it with the Firebase service account from apps/api/.env as sensitive Vercel settings. Also asks for the live R2 bucket
+ * and the live Razorpay keys. Both can be skipped.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -86,6 +86,18 @@ if (endpoint) {
         R2_SECRET_ACCESS_KEY: await ask('R2 secret access key (hidden): ', true),
     });
     if (!Object.values(settings).every(Boolean)) stop('All four R2 settings are needed, so no settings were saved.');
+}
+
+const keyId = await ask('Razorpay key ID, starting rzp_live_ (Enter to skip payments): ');
+if (keyId) {
+    // With test keys anybody could get Pro with a test card.
+    if (!keyId.startsWith('rzp_live_')) stop('That is not a live Razorpay key, so no settings were saved.');
+    Object.assign(settings, {
+        RAZORPAY_KEY_ID: keyId,
+        RAZORPAY_KEY_SECRET: await ask('Razorpay key secret (hidden): ', true),
+        RAZORPAY_WEBHOOK_SECRET: await ask('Razorpay webhook secret (hidden): ', true),
+    });
+    if (!Object.values(settings).every(Boolean)) stop('All three Razorpay settings are needed, so no settings were saved.');
 }
 for (const [name, value] of Object.entries(settings)) {
     const added = spawnSync('pnpm', ['dlx', 'vercel@69', 'env', 'add', name, '--environment', 'production', '--sensitive', '--force', '--yes'], {

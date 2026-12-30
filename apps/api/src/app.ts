@@ -12,6 +12,7 @@ import { importsRoute } from './routes/imports.ts';
 import { labelsRoute } from './routes/labels.ts';
 import { magazinesRoute } from './routes/magazines.ts';
 import { meRoute } from './routes/me.ts';
+import { paymentsRoute, paymentWebhookRoute, plansOnSale } from './routes/payments.ts';
 import { practiceRoute } from './routes/practice.ts';
 import { questionsRoute } from './routes/questions.ts';
 import { pushRoute } from './routes/push.ts';
@@ -43,7 +44,8 @@ const api = app
         await next();
     })
     // Before sign-in: the landing page must not describe limits that are switched off.
-    .get('/plans', (c) => c.json({ earlyAccess: !env.PLAN_LIMITS }))
+    .get('/plans', async (c) => c.json({ earlyAccess: !env.PLAN_LIMITS, plans: await plansOnSale() }))
+    .route('/payments', paymentWebhookRoute)
     .use('*', requireAuth)
     .route('/admin', adminRoute)
     .route('/me', meRoute)
@@ -55,6 +57,7 @@ const api = app
     .route('/tests', testsRoute)
     .route('/attempts', attemptsRoute)
     .route('/reviews', reviewsRoute)
+    .route('/payments', paymentsRoute)
     .route('/push', pushRoute)
     .route('/stats', statsRoute);
 

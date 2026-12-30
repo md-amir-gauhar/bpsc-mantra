@@ -29,6 +29,7 @@ export const reviewStateEnum = pgEnum('review_state', ['new', 'learning', 'revie
 export const reviewGradeEnum = pgEnum('review_grade', ['again', 'hard', 'good', 'easy']);
 export const reviewSourceEnum = pgEnum('review_source', ['attempt', 'review', 'flash']);
 export const confidenceEnum = pgEnum('confidence', ['guessed', 'unsure', 'sure']);
+export const paymentStatusEnum = pgEnum('payment_status', ['created', 'pending', 'paid', 'failed', 'refunded']);
 export const importStatusEnum = pgEnum('import_status', ['pending', 'completed', 'failed']);
 
 export type QuestionOption = { key: string; text: string };
@@ -46,7 +47,10 @@ export const users = pgTable(
         email: text('email').notNull(),
         displayName: text('display_name'),
         photoUrl: text('photo_url'),
+        /** Pro here was given by an admin and has no end. Bought Pro is `proUntil`. */
         plan: planEnum('plan').notNull().default('free'),
+        /** Last day of bought Pro, in India. Worked out from `payments`; see `lastProDay`. */
+        proUntil: date('pro_until'),
         isAdmin: boolean('is_admin').notNull().default(false),
         /** Set while an admin has blocked this account; it cannot use the API. */
         blockedAt: timestamp('blocked_at', { withTimezone: true }),
@@ -519,6 +523,47 @@ export const pushSubscriptions = pgTable(
     ],
 );
 
+/* ------------------------------------------------------ plans and payments */
+
+/** What admins sell. Never deleted, because payments refer to it. */
+export const paidPlans = pgTable('paid_plans', {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    pricePaise: integer('price_paise').notNull(),
+    months: integer('months').notNull(),
+    onSale: boolean('on_sale').notNull().default(true),
+    createdAt,
+    updatedAt,
+});
+
+/** One per Razorpay order. Keeps its own copy of the plan, which may change later. */
+export const payments = pgTable(
+    'payments',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id),
+        planId: uuid('plan_id')
+            .notNull()
+            .references(() => paidPlans.id),
+        planName: text('plan_name').notNull(),
+        months: integer('months').notNull(),
+        amountPaise: integer('amount_paise').notNull(),
+        razorpayOrderId: text('razorpay_order_id').notNull(),
+        razorpayPaymentId: text('razorpay_payment_id'),
+        status: paymentStatusEnum('status').notNull().default('created'),
+        failureReason: text('failure_reason'),
+        refundedPaise: integer('refunded_paise').notNull().default(0),
+        paidAt: timestamp('paid_at', { withTimezone: true }),
+        createdAt,
+    },
+    (t) => [
+        uniqueIndex('payments_razorpay_order_idx').on(t.razorpayOrderId),
+        index('payments_owner_idx').on(t.ownerId),
+    ],
+);
+
 /* -------------------------------------------------------------- relations */
 
 export const usersRelations = relations(users, ({ many }) => ({
@@ -591,3 +636,4 @@ export type ReviewStateRow = typeof reviewStates.$inferSelect;
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
 export type Magazine = typeof magazines.$inferSelect;
 export type MagazineSrsRow = typeof magazineSrs.$inferSelect;
+export type PaymentRow = typeof payments.$inferSelect;

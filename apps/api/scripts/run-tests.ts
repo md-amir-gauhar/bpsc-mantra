@@ -2,7 +2,7 @@
  * Runs every *-test.ts here: `pnpm test`, or `pnpm --filter @mantra/api test mock plans` for some.
  *
  * Rebuilds the `mantra_test` database on this computer, then gives each script its own copy of it.
- * The everyday database, the live database and the real R2 bucket are never used.
+ * The everyday database, the live database, the real R2 bucket and Razorpay are never used.
  */
 import { spawn } from 'node:child_process';
 import { readdirSync } from 'node:fs';
@@ -59,6 +59,10 @@ const run = (test: string) =>
                 R2_BUCKET: 'test',
                 R2_ACCESS_KEY_ID: 'test',
                 R2_SECRET_ACCESS_KEY: 'test',
+                RAZORPAY_API_URL: 'http://localhost:55460',
+                RAZORPAY_KEY_ID: 'rzp_test_standin',
+                RAZORPAY_KEY_SECRET: 'key-secret',
+                RAZORPAY_WEBHOOK_SECRET: 'webhook-secret',
             },
         });
         child.stdout.on('data', (data) => (output += data));

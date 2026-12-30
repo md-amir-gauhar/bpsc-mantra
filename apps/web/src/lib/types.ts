@@ -4,6 +4,8 @@ import type {
     Difficulty,
     ExamId,
     OptionKey,
+    PaidPlanInput,
+    PaymentStatus,
     PlanLimits,
     QuestionStatus,
     SmartFilter,
@@ -16,7 +18,10 @@ export interface Me {
     email: string;
     displayName: string | null;
     photoUrl: string | null;
+    /** Pro here was given by an admin and has no end. */
     plan: 'free' | 'pro';
+    /** Last day of bought Pro, `YYYY-MM-DD`. Stays after it has passed. */
+    proUntil: string | null;
     /** What the free plan allows, or null when this account has everything. */
     limits: PlanLimits | null;
     earlyAccess: boolean;
@@ -310,10 +315,37 @@ export interface AdminUser {
     email: string;
     displayName: string | null;
     plan: 'free' | 'pro';
+    proUntil: string | null;
     isAdmin: boolean;
     blockedAt: string | null;
     createdAt: string;
     lastSeenAt: string;
+}
+
+export interface PlanOnSale extends PaidPlanInput {
+    id: string;
+}
+
+export interface PaidPlan extends PlanOnSale {
+    onSale: boolean;
+}
+
+/** Keeps the plan as it was when it was bought. */
+export interface Payment {
+    id: string;
+    planName: string;
+    months: number;
+    amountPaise: number;
+    status: PaymentStatus;
+    failureReason: string | null;
+    refundedPaise: number;
+    paidAt: string | null;
+    createdAt: string;
+}
+
+export interface AdminPayment extends Payment {
+    email: string;
+    razorpayPaymentId: string | null;
 }
 
 export interface AdminOverview {

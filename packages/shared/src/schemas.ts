@@ -273,3 +273,19 @@ export const paginationSchema = z.object({
     limit: z.coerce.number().int().min(1).max(100).default(25),
     offset: z.coerce.number().int().min(0).default(0),
 });
+
+/** A plan admins sell. All of them give Pro; a price is whole rupees, kept in paise. */
+export const paidPlanSchema = z.object({
+    name: z.string().trim().min(1).max(60),
+    pricePaise: z.number().int().multipleOf(100).min(100).max(1_00_000_00),
+    months: z.number().int().min(1).max(36),
+});
+export type PaidPlanInput = z.infer<typeof paidPlanSchema>;
+
+export const paidPlanChangeSchema = paidPlanSchema.extend({ onSale: z.boolean() }).partial();
+
+/** What Razorpay's payment window hands the browser. */
+export const paymentConfirmSchema = z.object({
+    paymentId: z.string().min(1).max(100),
+    signature: z.string().min(1).max(200),
+});

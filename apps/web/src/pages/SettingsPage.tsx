@@ -7,6 +7,7 @@ import { EXAM_IDS, EXAMS, type ExamId } from '@mantra/shared';
 import { useAuth } from '@/auth/AuthProvider';
 import { api } from '@/lib/api';
 import { NotificationSettings } from '@/components/NotificationSettings';
+import { usePlansOnSale } from '@/lib/useBuyPlan';
 import { useMe } from '@/lib/useMe';
 import { FreeTargetNote } from '@/components/Pro';
 import { planStatus } from '@/pages/PlansPage';
@@ -18,6 +19,7 @@ export function SettingsPage() {
     const navigate = useNavigate();
 
     const me = useMe();
+    const onSale = usePlansOnSale().length > 0;
 
     const [displayName, setDisplayName] = useState('');
     const [dailyGoal, setDailyGoal] = useState(30);
@@ -137,7 +139,7 @@ export function SettingsPage() {
                 <CardBody className="flex items-center justify-between gap-4">
                     <div>
                         <p className="text-[13px] font-medium">Plan</p>
-                        {me.data && <p className="mt-0.5 text-[13px] text-ink-muted">{planStatus(me.data.user)}</p>}
+                        {me.data && <p className="mt-0.5 text-[13px] text-ink-muted">{planStatus(me.data.user, onSale)}</p>}
                     </div>
                     <Button variant="outline" size="sm" className="shrink-0" onClick={() => navigate('/plans')}>
                         Free and Pro
