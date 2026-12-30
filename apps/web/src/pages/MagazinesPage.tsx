@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, BookOpen, Plus, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
@@ -18,7 +18,7 @@ import {
     Select,
     Skeleton,
 } from '@/components/ui';
-import type { MagazineSummary } from '@/lib/types';
+import type { MagazineFile, MagazineSummary } from '@/lib/types';
 import { useMe } from '@/lib/useMe';
 
 export function MagazinesPage() {
@@ -26,6 +26,7 @@ export function MagazinesPage() {
     const queryClient = useQueryClient();
     const quickTest = useQuickTest();
     const [createOpen, setCreateOpen] = useState(false);
+    const [choosing, setChoosing] = useState<{ title: string; files: MagazineFile[] } | null>(null);
     const isAdmin = useMe().data?.user.isAdmin;
 
     const { data, isLoading } = useQuery({ queryKey: ['magazines'], queryFn: api.magazines.list });
@@ -38,6 +39,16 @@ export function MagazinesPage() {
             toast.success('Month deleted');
         },
         onError: (error) => toast.error(error instanceof Error ? error.message : 'Could not delete'),
+    });
+
+    const read = useMutation({
+        mutationFn: ({ id }: MagazineSummary) => api.magazines.files(id),
+        onSuccess: ({ files }, { title }) => {
+            const ready = files.filter((file) => file.ready);
+            if (ready.length === 1) navigate(`/read/${ready[0]!.id}`);
+            else setChoosing({ title, files: ready });
+        },
+        onError: (error) => toast.error(error.message),
     });
 
     const startDrill = (magazine: MagazineSummary, status: 'all' | 'wrong') => {
@@ -97,7 +108,7 @@ export function MagazinesPage() {
                                     onClick={() => {
                                         if (
                                             confirm(
-                                                `Delete "${magazine.title}"? Questions stay in the library, unlinked from this month.`,
+                                                `Delete "${magazine.title}"${magazine.fileCount ? ' and its files' : ''}? Questions stay in the library, unlinked from this month.`,
                                             )
                                         ) {
                                             remove.mutate(magazine.id);
@@ -138,6 +149,11 @@ export function MagazinesPage() {
                                             : 'Never reviewed'}
                                 </span>
                                 <div className="flex gap-1.5">
+                                    {magazine.fileCount > 0 && (
+                                        <Button size="sm" disabled={read.isPending} onClick={() => read.mutate(magazine)}>
+                                            Read
+                                        </Button>
+                                    )}
                                     <Button
                                         size="sm"
                                         variant="outline"
@@ -175,6 +191,19 @@ export function MagazinesPage() {
                 />
             )}
 
+            <Modal open={Boolean(choosing)} onClose={() => setChoosing(null)} title={choosing?.title ?? ''}>
+                <ul className="divide-y divide-line-soft">
+                    {choosing?.files.map((file) => (
+                        <li key={file.id}>
+                            <Link to={`/read/${file.id}`} className="flex items-center gap-3 py-3 text-sm font-medium hover:text-brand">
+                                <span className="min-w-0 flex-1 truncate">{file.name}</span>
+                                {file.page > 1 && <span className="num text-[12px] text-ink-faint">Page {file.page}</span>}
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+            </Modal>
+
             <CreateMagazineModal open={createOpen} onClose={() => setCreateOpen(false)} />
         </div>
     );
@@ -209,7 +238,7 @@ function CreateMagazineModal({ open, onClose }: { open: boolean; onClose: () => 
             open={open}
             onClose={onClose}
             title="New month"
-            description="A month folder. Attach questions on import — no PDF required."
+            description="A month folder. Add questions by CSV, and files to read under Admin → Topics and tests."
         >
             <div className="space-y-4">
                 <div>

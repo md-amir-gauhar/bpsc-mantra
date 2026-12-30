@@ -5,6 +5,7 @@ import {
     EXAM_IDS,
     DIFFICULTIES,
     LIMITS,
+    MAGAZINE_FILE_TYPES,
     NOT_ATTEMPTED,
     OPTION_KEYS,
     QUESTION_STATUSES,
@@ -80,6 +81,15 @@ export const magazineCreateSchema = z.object({
 export type MagazineCreate = z.infer<typeof magazineCreateSchema>;
 
 export const magazineUpdateSchema = magazineCreateSchema.partial();
+
+export const magazineFileSchema = z.object({
+    name: z.string().trim().min(1).max(200),
+    type: z.enum(MAGAZINE_FILE_TYPES),
+    sizeBytes: z.number().int().min(1).max(LIMITS.magazineFileMaxBytes),
+});
+export type MagazineFileInput = z.infer<typeof magazineFileSchema>;
+
+export const magazinePageSchema = z.object({ page: z.number().int().min(1).max(10_000) });
 
 export const importCommitSchema = z
     .object({

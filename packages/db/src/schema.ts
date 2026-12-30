@@ -141,6 +141,41 @@ export const magazineSrs = pgTable(
     ],
 );
 
+/** A PDF or image to read. The file itself is in Cloudflare R2. */
+export const magazineFiles = pgTable(
+    'magazine_files',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        magazineId: uuid('magazine_id')
+            .notNull()
+            .references(() => magazines.id, { onDelete: 'cascade' }),
+        key: text('key').notNull(),
+        name: text('name').notNull(),
+        type: text('type').notNull(),
+        sizeBytes: integer('size_bytes').notNull(),
+        createdAt,
+        /** Empty until the upload has arrived and been checked; learners only see ready files. */
+        readyAt: timestamp('ready_at', { withTimezone: true }),
+    },
+    (t) => [index('magazine_files_magazine_idx').on(t.magazineId)],
+);
+
+/** Where each learner left off. */
+export const magazineFileProgress = pgTable(
+    'magazine_file_progress',
+    {
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id, { onDelete: 'cascade' }),
+        fileId: uuid('file_id')
+            .notNull()
+            .references(() => magazineFiles.id, { onDelete: 'cascade' }),
+        page: integer('page').notNull(),
+        updatedAt,
+    },
+    (t) => [primaryKey({ columns: [t.ownerId, t.fileId] })],
+);
+
 /* -------------------------------------------------------------- questions */
 
 export const questions = pgTable(

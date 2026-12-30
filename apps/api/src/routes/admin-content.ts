@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, ne, notExists, sql, type SQL
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import type { Transaction } from '@mantra/db';
-import { imports, labelGroups, labels, magazines, questionLabels, questions, reviewStates, tests } from '@mantra/db';
+import { imports, labelGroups, labels, magazineFiles, magazines, questionLabels, questions, reviewStates, tests } from '@mantra/db';
 import { adminQuestionSchema, type AdminQuestionInput } from '@mantra/shared';
 import { db } from '../db.ts';
 import { CATALOG_OWNER_ID } from '../lib/catalog.ts';
@@ -309,6 +309,7 @@ export const adminContentRoute = router()
                     eq(magazines.ownerId, CATALOG_OWNER_ID),
                     eq(magazines.createdAt, uploadedAt),
                     notExists(tx.select({ id: questions.id }).from(questions).where(eq(questions.magazineId, magazines.id))),
+                    notExists(tx.select({ id: magazineFiles.id }).from(magazineFiles).where(eq(magazineFiles.magazineId, magazines.id))),
                 ),
             );
             await tx.delete(labels).where(

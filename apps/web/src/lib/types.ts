@@ -285,12 +285,23 @@ export interface MagazineSummary {
     year: number;
     questionCount: number;
     wrongCount: number;
+    fileCount: number;
     box: number;
     nextDueAt: string | null;
     lastReviewedAt?: string | null;
     due: boolean;
     createdAt?: string;
     updatedAt?: string;
+}
+
+export interface MagazineFile {
+    id: string;
+    name: string;
+    type: string;
+    sizeBytes: number;
+    ready: boolean;
+    /** Where this learner left off, from 1. */
+    page: number;
 }
 
 /** Account details only: learners' answers and scores are private. */

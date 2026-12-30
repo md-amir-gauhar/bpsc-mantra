@@ -26,6 +26,9 @@ import { Button, EmptyState, Skeleton } from '@/components/ui';
 // Brings the chart library with it, which nothing else needs.
 const ProgressPage = lazy(() => import('@/pages/ProgressPage').then((page) => ({ default: page.ProgressPage })));
 
+// Brings the PDF viewer with it.
+const ReadPage = lazy(() => import('@/pages/ReadPage').then((page) => ({ default: page.ReadPage })));
+
 // Learners never download these.
 const AdminArea = lazy(() => import('@/pages/admin').then((page) => ({ default: page.AdminArea })));
 
@@ -94,6 +97,15 @@ export function App() {
                 element={
                     <Protected>
                         <RevisionSessionPage />
+                    </Protected>
+                }
+            />
+
+            <Route
+                path="/read/:id"
+                element={
+                    <Protected>
+                        <Suspense fallback={<Skeleton className="h-dvh" />}><ReadPage /></Suspense>
                     </Protected>
                 }
             />

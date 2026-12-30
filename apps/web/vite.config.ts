@@ -2,7 +2,14 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { cpSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
+
+// pdf.js fetches these by name while showing older and scanned PDFs.
+for (const folder of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) {
+    const from = fileURLToPath(new URL(`./node_modules/pdfjs-dist/${folder}`, import.meta.url));
+    cpSync(from, fileURLToPath(new URL(`./public/pdfjs/${folder}`, import.meta.url)), { recursive: true });
+}
 
 export default defineConfig({
     plugins: [
@@ -18,6 +25,8 @@ export default defineConfig({
             devOptions: { enabled: true, type: 'module', navigateFallback: 'index.html' },
             injectManifest: {
                 globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+                // Only people who open a magazine need the PDF viewer.
+                globIgnores: ['pdfjs/**', '**/ReadPage-*'],
             },
             manifest: {
                 name: 'BPSC Mantra',

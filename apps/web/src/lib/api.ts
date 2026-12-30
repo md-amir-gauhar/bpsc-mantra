@@ -1,4 +1,4 @@
-import type { AdminQuestionInput } from '@mantra/shared';
+import type { AdminQuestionInput, MagazineFileInput } from '@mantra/shared';
 import type {
     AdminOverview,
     AdminQuestion,
@@ -11,6 +11,7 @@ import type {
     Dashboard,
     EarlierAttempt,
     LabelGroupNode,
+    MagazineFile,
     MagazineSummary,
     Me,
     PlayableQuestion,
@@ -118,6 +119,10 @@ export const api = {
         tests: () => get<{ tests: AdminTest[] }>('/api/admin/tests'),
 
         uploads: () => get<{ imports: AdminUpload[] }>('/api/admin/imports'),
+        addFile: (magazineId: string, body: MagazineFileInput) =>
+            post<{ file: MagazineFile; uploadUrl: string }>(`/api/admin/magazines/${magazineId}/files`, body),
+        finishFile: (id: string) => post<{ file: MagazineFile }>(`/api/admin/files/${id}/finish`),
+        removeFile: (id: string) => del<{ ok: true }>(`/api/admin/files/${id}`),
         undoUpload: (id: string) => del<{ removed: number }>(`/api/admin/imports/${id}`),
     },
 
@@ -184,6 +189,9 @@ export const api = {
         update: (id: string, body: Partial<{ title: string; month: number; year: number }>) =>
             patch<{ magazine: MagazineSummary }>(`/api/magazines/${id}`, body),
         remove: (id: string) => del<{ ok: true }>(`/api/magazines/${id}`),
+        files: (id: string) => get<{ files: MagazineFile[] }>(`/api/magazines/${id}/files`),
+        openFile: (id: string) => get<{ file: MagazineFile; url: string }>(`/api/magazines/files/${id}/link`),
+        savePage: (id: string, page: number) => put<{ ok: true }>(`/api/magazines/files/${id}/page`, { page }),
     },
 
     questions: {

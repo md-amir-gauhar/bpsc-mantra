@@ -47,6 +47,30 @@ rejected outright when `NODE_ENV=production`.
    through your server environment.
 4. Remove `AUTH_DEV_BYPASS` from `apps/api/.env` and restart the web and API processes.
 
+### Magazine PDFs and images
+
+Admins attach files to a month in **Admin → Topics and tests**, and learners read them under **Practice → Current
+affairs**. Files are stored privately in Cloudflare R2; without it, the rest of the app still works.
+
+1. In Cloudflare, add R2 and create two private buckets in the Asia-Pacific location: one for the live site and one
+   for local development.
+2. In each bucket's settings, add this CORS policy with that bucket's own site as the origin:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["http://localhost:5173"],
+       "AllowedMethods": ["GET", "PUT"],
+       "AllowedHeaders": ["Content-Type", "Range"],
+       "ExposeHeaders": ["Content-Range", "Content-Length", "Accept-Ranges", "ETag"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+
+3. Create one **Object Read & Write** API token per bucket, limited to that bucket. Put the development bucket's values in
+   the `R2_*` settings in `apps/api/.env`. `vercel-setup.mjs` asks for the live ones.
+
 ### Shared catalog
 
 Anyone who signs in can practise shared questions, magazine drills and published papers.
@@ -68,11 +92,13 @@ UPDATE users SET is_admin = TRUE WHERE firebase_uid = '<first-admin-firebase-uid
 In **Admin → Users**, that admin can then make other users admins, once they have signed in.
 
 To check publishing, admin permissions and learner isolation, migrate a fresh disposable
-PostgreSQL database on `localhost` for each of these, then run:
+PostgreSQL database on `localhost` for each of these, then run (the last one uses its own stand-in for R2):
 
 ```bash
 NODE_ENV=test AUTH_DEV_BYPASS=true pnpm --filter @mantra/api exec tsx scripts/catalog-test.ts
 NODE_ENV=test AUTH_DEV_BYPASS=true pnpm --filter @mantra/api exec tsx scripts/admin-test.ts
+NODE_ENV=test AUTH_DEV_BYPASS=true R2_ENDPOINT=http://localhost:55450 R2_BUCKET=test R2_ACCESS_KEY_ID=test \
+  R2_SECRET_ACCESS_KEY=test pnpm --filter @mantra/api exec tsx scripts/magazine-files-test.ts
 ```
 
 ## Commands
@@ -131,6 +157,6 @@ the gap that preceded them and plot how many were still recalled.
 
 ## Not built yet
 
-Payments, separate institute catalogs, public access without signing in, PDF ingestion and
+Payments, separate institute catalogs, public access without signing in, making questions from a PDF and
 offline study sessions. The PWA caches app assets but not authenticated responses. Scheduled
 Web Push reminders require VAPID configuration and browser permission.
