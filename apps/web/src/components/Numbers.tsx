@@ -44,7 +44,7 @@ function Flap({ from, to, delay }: { from: string; to: string; delay: number }) 
         return () => landing?.cancel();
     }, [done, delay]);
     return (
-        <span aria-hidden="true" className="relative inline-block h-7 w-5 rounded-[4px] bg-band-deep text-on-band [perspective:6em]">
+        <span aria-hidden="true" className="relative inline-block h-7 w-5 rounded-[4px] bg-band-well text-on-band [perspective:6em]">
             <Half char={to} side="top" />
             <Half char={done ? to : from} side="bottom" />
             {!done && <Half ref={top} char={from} side="top" />}
@@ -56,7 +56,7 @@ function Flap({ from, to, delay }: { from: string; to: string; delay: number }) 
 
 function Half({ char, side, ref }: { char: string; side: 'top' | 'bottom'; ref?: Ref<HTMLSpanElement> }) {
     return (
-        <span ref={ref} className={side === 'top' ? 'absolute inset-x-0 top-0 h-1/2 origin-bottom overflow-hidden rounded-t-[4px] bg-band-deep' : 'absolute inset-x-0 bottom-0 h-1/2 origin-top overflow-hidden rounded-b-[4px] bg-band-deep'}>
+        <span ref={ref} className={side === 'top' ? 'absolute inset-x-0 top-0 h-1/2 origin-bottom overflow-hidden rounded-t-[4px] bg-band-well' : 'absolute inset-x-0 bottom-0 h-1/2 origin-top overflow-hidden rounded-b-[4px] bg-band-well'}>
             <span className={side === 'top' ? 'absolute inset-x-0 top-0 grid h-7 place-items-center' : 'absolute inset-x-0 bottom-0 grid h-7 place-items-center'}>{char}</span>
         </span>
     );

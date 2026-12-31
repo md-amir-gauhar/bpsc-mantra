@@ -6,7 +6,8 @@ import { api } from '@/lib/api';
 import { useLimits } from '@/lib/useMe';
 import { useStartAttempt } from '@/lib/useStartAttempt';
 import { formatMarks, langOf, plural } from '@/lib/utils';
-import { BackLink, Badge, Button, Card, Choices, Ledger, LoadError, Page, Section, Skeleton } from '@/components/ui';
+import { TestSkeleton } from '@/components/Skeletons';
+import { BackLink, Badge, Button, Card, Choices, Ledger, LoadError, Page, Section } from '@/components/ui';
 
 export function TestDetailPage() {
     const { id = '' } = useParams();
@@ -24,8 +25,8 @@ export function TestDetailPage() {
     );
     if (isLoading) {
         return (
-            <Page tabs={back}>
-                <Skeleton className="h-96" />
+            <Page back={back} title={<span className="block h-6 w-56 rounded-[5px] bg-on-band/30" />}>
+                <TestSkeleton />
             </Page>
         );
     }

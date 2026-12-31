@@ -11,6 +11,7 @@ import { useMe } from '@/lib/useMe';
 import { langOf, plural } from '@/lib/utils';
 import { MonthActions } from '@/components/Month';
 import { PracticeTabs } from '@/components/PracticeTabs';
+import { MonthsSkeleton } from '@/components/Skeletons';
 import {
     Badge,
     Button,
@@ -22,7 +23,6 @@ import {
     Page,
     RowText,
     Select,
-    Skeleton,
 } from '@/components/ui';
 
 export function MagazinesPage() {
@@ -63,11 +63,7 @@ export function MagazinesPage() {
             }
         >
             {isLoading ? (
-                <div className="grid gap-4 lg:grid-cols-2">
-                    {Array.from({ length: 4 }).map((_, i) => (
-                        <Skeleton key={i} className="h-36" />
-                    ))}
-                </div>
+                <MonthsSkeleton />
             ) : !data ? (
                 <LoadError title="Could not load current affairs" error={error} onRetry={() => void refetch()} />
             ) : data.magazines.length ? (
@@ -98,8 +94,13 @@ export function MagazinesPage() {
                 </ul>
             ) : (
                 <EmptyState
-                    title="No months yet"
-                    description={isAdmin ? 'Create a month, then upload a CSV into it.' : 'Months appear here as they are added.'}
+                    scene="month"
+                    title="No months here yet"
+                    description={
+                        isAdmin
+                            ? 'Create a month, then add its questions and the PDF to read.'
+                            : 'Each month of current affairs gets a card here, to read, practise and come back to.'
+                    }
                     action={isAdmin && <Button onClick={() => setCreateOpen(true)}>New month</Button>}
                 />
             )}

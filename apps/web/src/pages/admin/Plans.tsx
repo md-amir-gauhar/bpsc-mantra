@@ -4,7 +4,8 @@ import { planLength, rupees } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { Me, PaidPlan } from '@/lib/types';
 import { PaymentRow } from '@/components/BuyPlans';
-import { Badge, Button, EmptyState, Input, Label, LoadError, Modal, Select, Skeleton } from '@/components/ui';
+import { TableSkeleton } from '@/components/Skeletons';
+import { Badge, Button, EmptyState, Input, Label, LoadError, Modal, Select } from '@/components/ui';
 import { AdminPage, Filters, Pager, SearchBox, useAdminAction, useListParams } from './shared';
 
 export function AdminPlans({ me }: { me: Me }) {
@@ -28,9 +29,14 @@ export function AdminPlans({ me }: { me: Me }) {
             {error ? (
                 <LoadError title="Could not load plans" error={error} onRetry={() => void refetch()} />
             ) : !data ? (
-                <Skeleton className="h-32" />
+                <TableSkeleton rows={3} />
             ) : !data.plans.length ? (
-                <EmptyState title="No plans yet" description="Add one with a name, a price and a length." />
+                <EmptyState
+                    scene="receipt"
+                    title="No plans yet"
+                    description="Add one with a name, a price and a length. It goes on sale only when you say so."
+                    action={<Button onClick={() => setEditing('new')}>Add plan</Button>}
+                />
             ) : (
                 <ul className="divide-y rounded-card border bg-surface">
                     {data.plans.map((plan) => (
@@ -167,11 +173,19 @@ function AdminPayments() {
                 </Select>
             </Filters>
             {error ? (
-                <LoadError title="Could not load payments" error={error} onRetry={() => void refetch()} />
+                <LoadError compact title="Could not load payments" error={error} onRetry={() => void refetch()} />
             ) : !data ? (
-                <Skeleton className="h-32" />
+                <TableSkeleton rows={3} />
             ) : !data.payments.length ? (
-                <EmptyState title="No payments here" description="Payments appear as soon as a learner presses Pay." />
+                <EmptyState
+                    compact
+                    title={search || show !== 'all' ? 'No payments match' : 'No payments yet'}
+                    description={
+                        search || show !== 'all'
+                            ? 'Try another email, Razorpay ID or status.'
+                            : 'Each one is listed here from the moment a learner presses Pay.'
+                    }
+                />
             ) : (
                 <ul className="divide-y rounded-card border bg-surface">
                     {data.payments.map((payment) => (

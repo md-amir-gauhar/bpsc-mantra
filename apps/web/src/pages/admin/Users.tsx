@@ -4,7 +4,8 @@ import { api } from '@/lib/api';
 import type { AdminUser, Me } from '@/lib/types';
 import { dayName, plural } from '@/lib/utils';
 import { relativeDay } from '@/components/Heatmap';
-import { Badge, Button, EmptyState, LoadError, Select, Skeleton } from '@/components/ui';
+import { TableSkeleton } from '@/components/Skeletons';
+import { Badge, Button, EmptyState, LoadError, Select } from '@/components/ui';
 import { AdminPage, Filters, Pager, SearchBox, shortDate, useAdminAction, useAsk, useListParams } from './shared';
 
 type Change = { isAdmin?: boolean; plan?: 'free' | 'pro'; blocked?: boolean };
@@ -50,9 +51,9 @@ export function AdminUsers({ me }: { me: Me }) {
             {error ? (
                 <LoadError title="Could not load users" error={error} onRetry={() => void refetch()} />
             ) : !data ? (
-                <Skeleton className="h-64" />
+                <TableSkeleton rows={6} />
             ) : !data.users.length ? (
-                <EmptyState title="No users match" description="Try another name, email or filter." />
+                <EmptyState scene="people" title="No users match" description="Check the spelling of the name or email, or show everyone." />
             ) : (
                 <ul className="divide-y rounded-card border bg-surface">
                     {data.users.map((user) => (

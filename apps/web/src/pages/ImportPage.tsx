@@ -202,7 +202,7 @@ export function ImportPage() {
                         onBand
                         title="Match your columns"
                         action={
-                            <Button variant="ghost" size="sm" className="-mr-3 text-on-band outline-on-band hover:bg-band-deep" onClick={reset}>
+                            <Button variant="ghost" size="sm" className="-mr-3 text-on-band outline-on-band hover:bg-band-well" onClick={reset}>
                                 Start over
                             </Button>
                         }

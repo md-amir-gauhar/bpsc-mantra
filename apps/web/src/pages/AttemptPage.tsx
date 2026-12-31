@@ -19,12 +19,14 @@ import {
 import { useOnline } from '@/lib/pwa';
 import type { SavedAnswer } from '@/lib/types';
 import { bringIntoSight, cn, formatClock, formatMarks, langOf, plural } from '@/lib/utils';
+import { PlainPage } from '@/components/AppShell';
 import { BookmarkButton } from '@/components/BookmarkButton';
 import { Pop } from '@/components/Motion';
 import { RollingNumber } from '@/components/Numbers';
 import { ComesBack, Options, QuestionNote, QuestionScreen, Result, Stem } from '@/components/Question';
 import { countAnswers, Counts, QuestionList } from '@/components/QuestionList';
-import { Button, LoadError, Modal, Skeleton } from '@/components/ui';
+import { QuestionSkeleton } from '@/components/Skeletons';
+import { Button, LoadError, Modal } from '@/components/ui';
 
 const EMPTY: AnswerState = { selectedKey: null, timeSpentMs: 0, markedForReview: false, guessed: false };
 
@@ -62,24 +64,22 @@ export function AttemptPage() {
     });
 
     if (data?.attempt.state === 'submitted') return <Navigate to={`/attempt/${id}/result`} replace />;
+    if (isPending) return <QuestionSkeleton />;
     if (data?.questions.length) return <Player key={id} paper={data} saved={data.saved} owner={owner} />;
 
     return (
-        <main className="mx-auto max-w-[752px] px-4 py-6">
-            {isPending ? (
-                <div className="space-y-3">
-                    <Skeleton className="h-32" />
-                    <Skeleton className="h-60" />
-                </div>
-            ) : (
-                <>
-                    <LoadError title="Could not open this set" error={error} onRetry={() => void refetch()} />
-                    <Button variant="ghost" className="mt-3" onClick={() => navigate('/')}>
-                        Home
+        <PlainPage title="Your set">
+            <LoadError
+                title="Could not open this set"
+                error={error}
+                onRetry={() => void refetch()}
+                more={
+                    <Button variant="secondary" onClick={() => navigate('/')}>
+                        Go to Home
                     </Button>
-                </>
-            )}
-        </main>
+                }
+            />
+        </PlainPage>
     );
 }
 

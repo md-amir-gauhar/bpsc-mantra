@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { api } from '@/lib/api';
 import type { AdminQuestion } from '@/lib/types';
 import { cn, langOf, plural } from '@/lib/utils';
-import { Badge, Button, Card, EmptyState, inlineLinkClass, LoadError, Select, Skeleton } from '@/components/ui';
+import { TableSkeleton } from '@/components/Skeletons';
+import { Badge, Button, buttonClass, Card, EmptyState, inlineLinkClass, LoadError, Select } from '@/components/ui';
 import { QuestionEditor } from './QuestionEditor';
 import { AdminPage, Filters, Pager, SearchBox, useAdminAction, useAsk, useListParams } from './shared';
 
@@ -104,11 +106,21 @@ export function AdminQuestions() {
             {error ? (
                 <LoadError title="Could not load questions" error={error} onRetry={() => void refetch()} />
             ) : !data ? (
-                <Skeleton className="h-96" />
+                <TableSkeleton rows={8} picks />
             ) : !rows.length ? (
                 <EmptyState
+                    scene={filtered ? 'search' : 'questions'}
                     title={filtered ? 'No questions match' : 'No questions yet'}
-                    description={filtered ? 'Try other words or filters.' : 'Add one here, or upload a CSV under Uploads.'}
+                    description={
+                        filtered ? 'Try other words, or set the filters back to all.' : 'Add them one by one here, or many at once from a CSV.'
+                    }
+                    action={
+                        !filtered && (
+                            <Link to="/admin/uploads" className={buttonClass({})}>
+                                Upload a CSV
+                            </Link>
+                        )
+                    }
                 />
             ) : (
                 <Card>

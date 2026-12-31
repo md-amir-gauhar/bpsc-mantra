@@ -7,14 +7,15 @@ import type { SmartFilter } from '@mantra/shared';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { useQuickTest } from '@/lib/useQuickTest';
-import { pct, plural } from '@/lib/utils';
+import { langOf, pct, plural } from '@/lib/utils';
 import { BookmarkButton } from '@/components/BookmarkButton';
 import { ExpandableQuestion } from '@/components/ExpandableQuestion';
 import { FilterPanel } from '@/components/FilterPanel';
 import { PracticeTabs } from '@/components/PracticeTabs';
 import { ProOnly } from '@/components/Pro';
 import { Explanation, Options, QuestionNote } from '@/components/Question';
-import { Button, Card, EmptyState, Input, LoadError, Modal, Page, Skeleton } from '@/components/ui';
+import { QuestionsSkeleton } from '@/components/Skeletons';
+import { Button, Card, EmptyState, Input, LoadError, Modal, Page } from '@/components/ui';
 
 type QuestionRow = Awaited<ReturnType<typeof api.questions.search>>['questions'][number];
 
@@ -112,7 +113,7 @@ function Questions() {
                     </Card>
 
                     {isLoading ? (
-                        <Skeleton className="mt-4 h-96" />
+                        <QuestionsSkeleton />
                     ) : !data ? (
                         <div className="mt-4">
                             <LoadError title="Could not search the questions" error={error} onRetry={() => void refetch()} />
@@ -120,10 +121,15 @@ function Questions() {
                     ) : data.questions.length === 0 ? (
                         <div className="mt-4">
                             <EmptyState
-                                title="No questions match"
-                                description={search ? 'Check the spelling, or use fewer filters.' : 'Use fewer filters.'}
+                                scene="search"
+                                title={search ? <>Nothing found for “{search}”</> : 'No questions match these filters'}
+                                description={
+                                    search
+                                        ? `Try one word, or the same word in ${langOf(search) === 'hi' ? 'English' : 'Hindi'}.${chosen > 0 ? ' Your filters are also hiding some questions.' : ''}`
+                                        : 'Remove a filter or two to see more.'
+                                }
                                 action={
-                                    <div className="flex flex-wrap gap-2">
+                                    <>
                                         <Button variant="secondary" onClick={clear}>
                                             Clear search and filters
                                         </Button>
@@ -132,7 +138,7 @@ function Questions() {
                                                 Upload a CSV
                                             </Button>
                                         )}
-                                    </div>
+                                    </>
                                 }
                             />
                         </div>

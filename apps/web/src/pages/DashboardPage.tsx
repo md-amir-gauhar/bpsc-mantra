@@ -12,7 +12,8 @@ import { DrillRow } from '@/components/DrillRow';
 import { relativeDay } from '@/components/Heatmap';
 import { MonthActions } from '@/components/Month';
 import { FlapNumber, RollingNumber } from '@/components/Numbers';
-import { Button, Card, EmptyState, linkClass, LoadError, Page, Progress, RowText, Section, Skeleton } from '@/components/ui';
+import { HomeSkeleton } from '@/components/Skeletons';
+import { Button, Card, EmptyState, linkClass, LoadError, Page, Progress, RowText, Section } from '@/components/ui';
 
 const MAX_SET = 50;
 const MOCK_EVERY_DAYS = 7;
@@ -41,9 +42,11 @@ export function DashboardPage() {
         return (
             <Page tabs={facts}>
                 <EmptyState
-                    title="No questions here yet"
+                    title="Your plan starts with the first questions"
                     description={
-                        isAdmin ? 'Upload a CSV of questions to start.' : 'Your plan appears here as soon as questions are added.'
+                        isAdmin
+                            ? 'There are none in the question bank yet. Upload a CSV and every learner gets a plan for the day.'
+                            : 'None have been added yet. When they are, this page tells you each day what to revise and what is new.'
                     }
                     action={isAdmin && <Button onClick={() => navigate('/import')}>Upload a CSV</Button>}
                 />
@@ -378,16 +381,5 @@ function CurrentAffairs({ months }: { months: MagazineSummary[] }) {
             />
             <MonthActions month={month} className="mt-3" />
         </Section>
-    );
-}
-
-function HomeSkeleton() {
-    return (
-        <Page tabs={<div className="h-12" />}>
-            <div className="grid gap-x-6 gap-y-7 lg:grid-cols-[1.35fr_1fr]">
-                <Skeleton className="h-80" />
-                <Skeleton className="h-56" />
-            </div>
-        </Page>
     );
 }

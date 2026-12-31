@@ -1,7 +1,8 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { useMe } from '@/lib/useMe';
 import { ImportPage } from '@/pages/ImportPage';
-import { EmptyState, LoadError, Page, Skeleton } from '@/components/ui';
+import { TableSkeleton } from '@/components/Skeletons';
+import { buttonClass, EmptyState, LoadError, Page } from '@/components/ui';
 import { AdminOverview } from './Overview';
 import { AdminPlans } from './Plans';
 import { AdminQuestions } from './Questions';
@@ -14,11 +15,20 @@ export function AdminArea() {
         return (
             <Page title="Admin">
                 {me.isPending ? (
-                    <Skeleton className="h-48" />
+                    <TableSkeleton rows={4} />
                 ) : me.isError ? (
                     <LoadError title="Could not check admin access" error={me.error} onRetry={() => void me.refetch()} />
                 ) : (
-                    <EmptyState title="Admin access required" description="Only admins can open this page." />
+                    <EmptyState
+                        scene="locked"
+                        title="This page is for admins"
+                        description="Your account does not have admin access. Someone who has it can give it to you under Users."
+                        action={
+                            <Link to="/" className={buttonClass({ variant: 'secondary' })}>
+                                Go to Home
+                            </Link>
+                        }
+                    />
                 )}
             </Page>
         );

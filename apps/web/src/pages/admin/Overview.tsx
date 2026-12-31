@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { inlineLinkClass, LoadError, rowClass, Section, Skeleton } from '@/components/ui';
+import { OverviewSkeleton } from '@/components/Skeletons';
+import { inlineLinkClass, LoadError, rowClass, Section } from '@/components/ui';
 import { AdminPage } from './shared';
 
 export function AdminOverview() {
@@ -13,7 +14,7 @@ export function AdminOverview() {
         return (
             <AdminPage title="Overview">
                 {isPending ? (
-                    <Skeleton className="h-64" />
+                    <OverviewSkeleton />
                 ) : (
                     <LoadError title="Could not load the overview" error={error} onRetry={() => void refetch()} />
                 )}

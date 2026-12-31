@@ -14,7 +14,8 @@ import { MockRules, type Mock } from '@/components/MockRules';
 import { relativeDay } from '@/components/Heatmap';
 import { useLimits, useMe } from '@/lib/useMe';
 import { FilterPanel } from '@/components/FilterPanel';
-import { Button, Card, Input, Label, LoadError, Modal, Page, rowClass, RowText, Section, Skeleton, Switch } from '@/components/ui';
+import { ListSkeleton, MocksSkeleton } from '@/components/Skeletons';
+import { Button, Card, EmptyState, Input, Label, LoadError, Modal, Page, rowClass, RowText, Section, Switch } from '@/components/ui';
 
 export function TestsPage() {
     const navigate = useNavigate();
@@ -86,8 +87,8 @@ function SavedTests() {
         onError: () => toast.error('Could not delete it. Check your internet and try again.'),
     });
 
-    if (isLoading) return <Skeleton className="h-40" />;
-    if (!data) return <LoadError title="Could not load saved tests" error={error} onRetry={() => void refetch()} />;
+    if (isLoading) return <ListSkeleton />;
+    if (!data) return <LoadError compact title="Could not load saved tests" error={error} onRetry={() => void refetch()} />;
     if (!data.tests.length) return null;
 
     return (
@@ -152,7 +153,7 @@ function Mocks() {
     const [mock, setMock] = useState<Mock | null>(null);
     const practice = useQuery({ queryKey: ['practice'], queryFn: api.practice, staleTime: 0 });
 
-    if (practice.isLoading) return <Skeleton className="h-64" />;
+    if (practice.isLoading) return <MocksSkeleton />;
     if (!practice.data) {
         return <LoadError title="Could not load mocks" error={practice.error} onRetry={() => void practice.refetch()} />;
     }
@@ -231,10 +232,25 @@ const RESULTS_SHOWN = 5;
 /** Past mocks stay open on either plan. */
 function Results() {
     const [all, setAll] = useState(false);
+    const limits = useLimits();
     const { data, isError, error, refetch } = useQuery({ queryKey: ['mocks'], queryFn: api.attempts.mocks, staleTime: 0 });
-    if (isError && !data) return <LoadError title="Could not load your results" error={error} onRetry={() => void refetch()} />;
+    if (isError && !data) return <LoadError compact title="Could not load your results" error={error} onRetry={() => void refetch()} />;
     const submitted = data?.attempts.filter((attempt) => attempt.state === 'submitted') ?? [];
-    if (!submitted.length) return null;
+    if (!data) return <ListSkeleton />;
+    // On Free the page already says what mocks are.
+    if (!submitted.length && limits) return null;
+    if (!submitted.length) {
+        return (
+            <Section title="Your results">
+                <EmptyState
+                    inside
+                    compact
+                    title="No mocks taken yet"
+                    description="After your first one, your score, your time on each question and the marks you lost are kept here."
+                />
+            </Section>
+        );
+    }
 
     return (
         <Section rows title="Your results">

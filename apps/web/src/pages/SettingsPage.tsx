@@ -13,6 +13,7 @@ import { usePlansOnSale } from '@/lib/useBuyPlan';
 import { useMe } from '@/lib/useMe';
 import { FreeTargetNote } from '@/components/Pro';
 import { planStatus } from '@/pages/PlansPage';
+import { AccountSkeleton, PreparationSkeleton } from '@/components/Skeletons';
 import {
     Button,
     Card,
@@ -24,7 +25,6 @@ import {
     RowText,
     Section,
     Select,
-    Skeleton,
     Tabs,
 } from '@/components/ui';
 
@@ -35,10 +35,10 @@ export function SettingsPage() {
     const onSale = usePlansOnSale();
 
     return (
-        <Page title={user?.displayName || 'Profile'} note={user?.email}>
+        <Page title={user?.displayName || 'Profile'} note={user?.email ?? (me.isLoading && <span className="block h-6 py-1.5"><span className="block h-3 w-44 rounded-[4px] bg-on-band/30" /></span>)}>
             <div className="grid items-start gap-x-6 gap-y-7 lg:grid-cols-2">
                 {me.isLoading ? (
-                    <Skeleton className="h-96" />
+                    <PreparationSkeleton />
                 ) : !user ? (
                     // Never the form without the saved answers: saving it would replace them with its starting values.
                     <LoadError title="Could not load your profile" error={me.error} onRetry={() => void me.refetch()} />
@@ -46,6 +46,7 @@ export function SettingsPage() {
                     <Preparation user={user} />
                 )}
                 <div className="space-y-7">
+                    {me.isLoading && <AccountSkeleton />}
                     {user && (
                         <>
                             <Section rows onBand="lg" title="Your plan">
@@ -57,7 +58,7 @@ export function SettingsPage() {
                             <NotificationSettings user={user} />
                         </>
                     )}
-                    <Appearance onBand={!user} />
+                    <Appearance onBand={!user && !me.isLoading} />
                     <Button variant="secondary" className="w-full" onClick={signOut}>
                         Sign out
                     </Button>

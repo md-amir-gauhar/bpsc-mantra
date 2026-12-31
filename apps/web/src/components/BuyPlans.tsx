@@ -106,7 +106,7 @@ export function BuyPlans({ user }: { user: Me }) {
                 )}
             </div>
             {isError && !data && !user.earlyAccess && user.plan !== 'pro' && (
-                <LoadError title="Could not load the plans on sale" error={error} onRetry={() => void refetch()} />
+                <LoadError compact title="Could not load the plans on sale" error={error} onRetry={() => void refetch()} />
             )}
             {plan && user.plan !== 'pro' && !waiting && !(kind && NO_PAYING.has(kind)) && (
                 <Card className="p-4 lg:p-6">

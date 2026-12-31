@@ -12,7 +12,7 @@ export function PastUploads() {
 
     const { ask, dialog } = useAsk();
 
-    if (error) return <LoadError title="Could not load past uploads" error={error} onRetry={() => void refetch()} />;
+    if (error) return <LoadError compact title="Could not load past uploads" error={error} onRetry={() => void refetch()} />;
     if (!data?.imports.length) return null;
 
     const askUndo = (upload: AdminUpload) => {

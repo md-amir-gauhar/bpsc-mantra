@@ -13,7 +13,8 @@ import { DrillRow } from '@/components/DrillRow';
 import { ExpandableQuestion } from '@/components/ExpandableQuestion';
 import { relativeDay } from '@/components/Heatmap';
 import { Explanation, Options, QuestionNote } from '@/components/Question';
-import { BackLink, Button, Card, inlineLinkClass, LoadError, Page, Progress, Section, Skeleton, Tabs } from '@/components/ui';
+import { ReportSkeleton } from '@/components/Skeletons';
+import { BackLink, Button, Card, inlineLinkClass, LoadError, Page, Progress, Section, Tabs } from '@/components/ui';
 
 export function ResultPage() {
     const { id = '' } = useParams();
@@ -25,10 +26,7 @@ export function ResultPage() {
     if (isLoading) {
         return (
             <Page tabs={<div className="h-12" />}>
-                <div className="space-y-7">
-                    <Skeleton className="h-56" />
-                    <Skeleton className="h-64" />
-                </div>
+                <ReportSkeleton />
             </Page>
         );
     }

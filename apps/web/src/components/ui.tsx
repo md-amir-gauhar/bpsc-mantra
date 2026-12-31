@@ -19,12 +19,13 @@ import {
 import { ApiError } from '@/lib/api';
 import { useOnline } from '@/lib/pwa';
 import { cn } from '@/lib/utils';
+import { Scene, type SceneName } from '@/components/Scene';
 
 /* ---------------------------------------------------------------- Button */
 
 const buttonVariants = {
     /** At most one per screen: the next action. */
-    primary: 'bg-brand text-on-brand',
+    primary: 'sheen',
     secondary: 'bg-surface text-ink border border-edge hover:bg-raised',
     /** On the blue at the top of a page. */
     band: 'bg-on-band text-band',
@@ -158,7 +159,8 @@ export function Page({
     const width = 'mx-auto w-full max-w-[1080px] px-4 lg:px-8';
     return (
         <>
-            <div className={cn('bg-band text-on-band', overlap ? 'pb-16 lg:pb-24' : 'pb-4 lg:pb-6')}>
+            {/* On a phone it runs up behind the header, so the light crosses both. */}
+            <div className={cn('band text-on-band max-lg:-mt-14 max-lg:pt-14', overlap ? 'pb-16 lg:pb-24' : 'pb-4 lg:pb-6')}>
                 <div className={cn(width, 'pt-1 lg:pt-6')}>
                     {back}
                     {title && (
@@ -195,7 +197,7 @@ export function BandTabs({ label, tabs }: { label: string; tabs: { to: string; l
                     className={({ isActive }) =>
                         cn(
                             'flex min-h-12 shrink-0 items-center rounded-control px-3.5 font-semibold outline-on-band',
-                            isActive ? 'bg-band-deep' : 'hover:underline',
+                            isActive ? 'bg-band-well' : 'hover:underline',
                         )
                     }
                 >
@@ -357,7 +359,7 @@ export function Progress({ value, from, label, className }: { value: number; fro
             className={cn('h-1.5 w-full overflow-hidden rounded-full bg-line', className)}
         >
             <m.div
-                className="h-full origin-left rounded-full bg-brand"
+                className="h-full origin-left rounded-full bg-linear-to-r from-brand to-brand-hi"
                 initial={from === undefined ? false : { scaleX: part(from) }}
                 animate={{ scaleX: part(value) }}
                 transition={{ duration: 0.4, ease: 'easeOut' }}
@@ -410,49 +412,121 @@ export function Tabs<T extends string>({
     );
 }
 
-/* -------------------------------------------------------------- Skeleton */
-
-export function Skeleton({ className }: { className?: string }) {
-    return (
-        <div role="status" aria-label="Loading" className={cn('overflow-hidden rounded-card border bg-surface p-4', className)}>
-            <div className="h-6 w-1/2 rounded-control bg-raised" />
-            <div className="mt-4 h-4 w-4/5 rounded-control bg-raised" />
-            <div className="mt-3 h-4 w-3/5 rounded-control bg-raised" />
-        </div>
-    );
-}
-
 /* ------------------------------------------------- Nothing here, or failed */
 
-export function EmptyState({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
+interface MessageLook {
+    /** Without the picture, for one part of a page that has other things on it. */
+    compact?: boolean;
+    /** Already in a card, so it does not bring its own. */
+    inside?: boolean;
+}
+
+/** Nothing here: a picture of what belongs here, why it is empty and what to do about it. */
+export function EmptyState({
+    scene = 'questions',
+    title,
+    description,
+    action,
+    compact,
+    inside,
+    role,
+}: MessageLook & {
+    scene?: SceneName;
+    title: ReactNode;
+    description?: ReactNode;
+    action?: ReactNode;
+    role?: 'alert';
+}) {
+    const Box = inside ? 'div' : Card;
+    const words = (
+        <>
+            <h2 className={cn('font-semibold', compact ? 'text-lg/snug' : 'text-xl')}>{title}</h2>
+            {description && <p className="mt-1 max-w-[52ch] text-ink-muted">{description}</p>}
+            {action && <div className="mt-4 flex flex-wrap gap-2 max-sm:[&>*]:w-full">{action}</div>}
+        </>
+    );
+    if (compact) {
+        return (
+            <Box role={role} className={inside ? undefined : 'p-4 lg:p-5'}>
+                {words}
+            </Box>
+        );
+    }
     return (
-        <Card className="p-5 lg:p-6">
-            <p className="text-xl font-semibold">{title}</p>
-            {description && <p className="mt-1 max-w-[60ch] text-ink-muted">{description}</p>}
-            {action && <div className="mt-5">{action}</div>}
-        </Card>
+        <Box role={role} className="@container overflow-hidden">
+            <div className="@2xl:flex">
+                <div className="grid place-items-center bg-linear-to-b from-pick to-surface px-5 pb-2 pt-6 @2xl:w-[38%] @2xl:bg-linear-to-r @2xl:py-10">
+                    <Scene name={scene} className="h-36 w-auto max-w-full @2xl:h-40" />
+                </div>
+                <div className="p-5 @2xl:flex-1 @2xl:self-center @2xl:p-8">{words}</div>
+            </div>
+        </Box>
     );
 }
 
-/** `title` says what is missing, such as "Could not load your plan". */
-export function LoadError({ title, error, onRetry }: { title: string; error?: unknown; onRetry: () => void }) {
+/** `title` says what is missing, such as "Could not load your plan". What went wrong decides the rest. */
+export function LoadError({
+    title,
+    error,
+    onRetry,
+    more,
+    ...look
+}: MessageLook & {
+    title: string;
+    error?: unknown;
+    onRetry: () => void;
+    /** Another way out, on a screen without the navigation. */
+    more?: ReactNode;
+}) {
     const online = useOnline();
-    // A refusal explains itself. Anything else is the network or the server, and its text means nothing to a learner.
+    const status = error instanceof ApiError ? error.status : null;
+    if (online && status === 404) {
+        return (
+            <EmptyState
+                {...look}
+                role="alert"
+                scene="missing"
+                title="This is not here"
+                description="It may have been deleted, or the link may be wrong. Your other work is not affected."
+                action={
+                    more ?? (
+                        <Link to="/" className={buttonClass({ variant: 'secondary' })}>
+                            Go to Home
+                        </Link>
+                    )
+                }
+            />
+        );
+    }
+    // A refusal explains itself. Anything else is the network or the server, whose own words mean nothing to a learner.
     const refused = error instanceof ApiError && error.status >= 400 && error.status < 500;
+    const [scene, heading, description]: [SceneName, string, string] = !online
+        ? ['offline', 'You are offline', 'This part needs the internet. It loads by itself when you are connected again.']
+        : refused
+          ? ['locked', title, error.message]
+          : [
+                'trouble',
+                title,
+                status !== null
+                    ? 'The problem is on our side, not on your phone. Your progress is safe. Try again in a minute.'
+                    : 'Check your internet, then try again. Your progress is safe.',
+            ];
     return (
-        <Card role="alert" className="p-5 lg:p-6">
-            <p className="text-xl font-semibold">{online ? title : 'You are offline'}</p>
-            <p className="mt-1 max-w-[60ch] text-ink-muted">
-                {refused
-                    ? error.message
-                    : online
-                      ? 'Check your internet, then try again.'
-                      : 'This page needs the internet. Connect, then try again.'}
-            </p>
-            <Button variant="secondary" className="mt-5" onClick={onRetry}>
-                Try again
-            </Button>
-        </Card>
+        <EmptyState
+            {...look}
+            role="alert"
+            scene={scene}
+            title={heading}
+            description={description}
+            action={
+                <>
+                    <Button variant="secondary" onClick={onRetry}>
+                        Try again
+                    </Button>
+                    {more}
+                </>
+            }
+        />
     );
 }
 

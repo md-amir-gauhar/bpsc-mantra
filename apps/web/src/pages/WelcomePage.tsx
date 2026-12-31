@@ -9,7 +9,8 @@ import { useMe } from '@/lib/useMe';
 import { plural } from '@/lib/utils';
 import { PlainPage } from '@/components/AppShell';
 import { FreeTargetNote } from '@/components/Pro';
-import { Button, Choices, Input, Label, LoadError, Skeleton } from '@/components/ui';
+import { SetupSkeleton } from '@/components/Skeletons';
+import { Button, Choices, Input, Label, LoadError } from '@/components/ui';
 
 const TARGETS = [20, 30, 50, 100];
 
@@ -24,7 +25,7 @@ export function WelcomePage() {
             ) : me.isError ? (
                 <LoadError title="Could not load your account" error={me.error} onRetry={() => void me.refetch()} />
             ) : (
-                <Skeleton className="h-96" />
+                <SetupSkeleton />
             )}
         </PlainPage>
     );

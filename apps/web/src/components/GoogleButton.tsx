@@ -5,13 +5,14 @@ import { useAuth } from '@/auth/AuthProvider';
 import { buttonClass, Button } from '@/components/ui';
 
 /** Signs in where it stands. Without Firebase, in local work, it leads to the page that asks for an email. */
-export function GoogleButton({ className }: { className?: string }) {
+export function GoogleButton({ onBand, className }: { onBand?: boolean; className?: string }) {
     const { signIn, devMode } = useAuth();
     const [busy, setBusy] = useState(false);
+    const variant = onBand ? 'band' : 'primary';
 
     if (devMode) {
         return (
-            <Link to="/login" className={buttonClass({}, className)}>
+            <Link to="/login" className={buttonClass({ variant }, className)}>
                 <GoogleMark /> Continue with Google
             </Link>
         );
@@ -28,7 +29,7 @@ export function GoogleButton({ className }: { className?: string }) {
         }
     };
     return (
-        <Button className={className} loading={busy} onClick={() => void start()}>
+        <Button variant={variant} className={className} loading={busy} onClick={() => void start()}>
             {!busy && <GoogleMark />} Continue with Google
         </Button>
     );

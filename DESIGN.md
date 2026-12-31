@@ -11,7 +11,9 @@ Content first, one clear action per screen.
 4. Borders before shadows. Only something floating over the page, such as a message, has a shadow.
 5. Colour never carries meaning alone. Add a word, a letter or an icon.
 6. Say what happened and what to do next, in plain words. Never show raw errors such as "Failed to fetch".
-7. No gradients, glass effects, emoji as icons, rows of matching stat boxes, or movement for decoration.
+7. Gradients are for the blue only: the band (`band`), the main button and logo (`sheen`), progress bars, and the pale
+   ground under a picture on an empty or error screen. Never behind a question, an option or text in a card.
+8. No glass effects, emoji as icons, rows of matching stat boxes, or movement for decoration.
 
 ## Colour
 
@@ -19,20 +21,24 @@ Tokens live in `apps/web/src/index.css`. Use the names, never a hex value.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `canvas` | `#f6f7f9` | `#0f1216` | Page |
-| `surface` | `#ffffff` | `#181c22` | Cards, sheets, bars |
-| `raised` | `#eef0f4` | `#232830` | Hover, inactive tracks, loading blocks |
-| `line` | `#dfe3e9` | `#2c323c` | Lines and card borders. Never the only edge of a control |
-| `edge` | `#858d9a` | `#747e8c` | Edge of a control: option, field, secondary button (3:1 or more) |
-| `ink`, `ink-muted` | `#16181d`, `#5b6270` | `#e9ecf1`, `#a5adba` | Text, supporting text |
-| `brand`, `on-brand` | `#1f4fd8`, `#ffffff` | `#9db8ff`, `#0c1a40` | Main action, links, current place, and text on it |
-| `pick` | `#eaf0fe` | `#1d2a4b` | Behind the chosen answer or current place |
-| `good`, `good-soft` | `#18794e`, `#e8f5ee` | `#74d3a0`, `#15301f` | Right answer |
-| `bad`, `bad-soft` | `#c2362b`, `#fdeeec` | `#ff9e93`, `#3c1d1a` | Wrong answer, blank in a mock, destructive action |
-| `review`, `review-soft` | `#7a4fbf`, `#f3edfc` | `#c6a8f8`, `#2c2242` | Revision: due, late, comes back on |
-| `band`, `band-deep`, `on-band` | `#1f4fd8`, `#173da8`, `#ffffff` | `#1b3585`, `#12245c`, `#ffffff` | The blue behind the top of a page |
+| `canvas` | `#f4f6fb` | `#0a0d14` | Page |
+| `surface` | `#ffffff` | `#141923` | Cards, sheets, bars |
+| `raised` | `#ebeff7` | `#1f2633` | Hover, inactive tracks |
+| `bone` | `#e2e8f3` | `#283142` | Loading blocks |
+| `line` | `#dbe1ed` | `#283142` | Lines and card borders. Never the only edge of a control |
+| `edge` | `#7a859b` | `#6f7c93` | Edge of a control: option, field, secondary button (3:1 or more) |
+| `ink`, `ink-muted` | `#0d1220`, `#4f596e` | `#edf1fa`, `#a3aec2` | Text, supporting text |
+| `fill`, `fill-hi` | `#1b49d8`, `#2e66f5` | `#2857e0`, `#3a6af2` | The main button and the logo, painted with `sheen`. White text |
+| `brand`, `brand-hi`, `on-brand` | `#1b49d8`, `#2e66f5`, `#ffffff` | `#93b1ff`, `#b5caff`, `#071438` | Links, current place, progress and pictures, and text on it |
+| `pick` | `#e6edff` | `#18274f` | Behind the chosen answer or current place |
+| `good`, `good-soft` | `#0c7547`, `#e2f6ec` | `#62dc9d`, `#15301f` | Right answer |
+| `bad`, `bad-soft` | `#c4271c`, `#ffebe9` | `#ff978b`, `#3c1d1a` | Wrong answer, blank in a mock, destructive action |
+| `review`, `review-soft` | `#6d3bd1`, `#f1eaff` | `#c3a2ff`, `#2c2242` | Revision: due, late, comes back on |
+| `band`, `band-deep`, `band-glow` | `#1a46cf`, `#10297f`, `#2b66f6` | `#17307f`, `#0b1843`, `#2449b3` | The blue behind the top of a page, painted with `band` |
+| `band-well`, `on-band` | `#0b1d5e`, `#ffffff` | `#071130`, `#ffffff` | Pressed into the blue: open tab, countdown digits. Text on the blue |
 | `marker`, `marker-ink` | `#ffd84d`, `#ffe07a` | `#ffd84d`, `#6b5a14` | Highlighter pen. Never for text |
 
+Check white text against the lightest end of a gradient, `band-glow` and `fill-hi`, not the average.
 Text meets 4.5:1 and control edges meet 3:1 in both themes.
 The theme follows the device. Profile has a switch, saved on that device only (`src/lib/theme.ts`).
 
@@ -116,15 +122,19 @@ The landing page uses Anime.js, which is loaded with that page and nowhere else.
 | Landing | Headline and sample question come in once, and the memory curve draws when it is reached |
 
 - Never make the learner wait. The next tap works while something is still moving.
-- Nothing loops, and nothing moves on its own while a question is being read.
+- Nothing loops except the light over loading blocks, and nothing moves on its own while a question is being read.
 - Move only position, size (scale), opacity and drawn lines, so cheap phones keep up.
 - With reduced motion set on the phone, nothing slides, rolls or draws.
 
 ## States
 
-- **Loading:** still grey blocks (`Skeleton`) in the shape of what is coming.
-- **Empty:** what will appear here, and one button to get there.
-- **Error:** `LoadError`, in plain words, always with "Try again". Never show an empty state or a form because loading failed.
+- **Loading:** each page has its own skeleton in `components/Skeletons.tsx`, built from the same cards, rows and heights,
+  so nothing jumps when the words arrive. Change a page and its skeleton together. Real titles and tabs show at once.
+- **Empty:** `EmptyState` with a picture from `components/Scene.tsx`, why it is empty, and one button to change that.
+  Pictures are drawn from things in the app (a question, the memory curve, a month). Use `compact` for one part of a page.
+- **Error:** `LoadError` tells apart no internet, a problem on our side, a refusal and a link to something that is gone.
+  It says the learner's work is safe and offers a way on. Never show an empty state or a form because loading failed.
+- **Broken page:** `Crash` in `components/AppShell.tsx` catches it and keeps the navigation. An unknown address says so.
 - **Offline:** a line at the top of the page. The question screen always shows Saved, Saving or Saved on phone.
   Answers wait on the phone and are sent when the connection returns.
 

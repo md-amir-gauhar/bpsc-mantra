@@ -5,6 +5,7 @@ import { CCE_PATTERN, MONTH_NAMES } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { AdminTest, LabelGroupNode, MagazineSummary } from '@/lib/types';
 import { cn, langOf, plural } from '@/lib/utils';
+import { LabelsSkeleton } from '@/components/Skeletons';
 import {
     Button,
     EmptyState,
@@ -18,7 +19,6 @@ import {
     RowText,
     Section,
     Select,
-    Skeleton,
     Switch,
     Textarea,
 } from '@/components/ui';
@@ -26,6 +26,8 @@ import { MagazineFiles } from './MagazineFiles';
 import { AdminPage, SureButtons, useAdminAction, useAsk } from './shared';
 
 type LabelNode = LabelGroupNode['labels'][number];
+
+const NOTE = 'Select a subject, topic or other label to rename, merge or delete it.';
 
 export function AdminTopics() {
     const labels = useQuery({ queryKey: ['labels'], queryFn: api.labels.tree });
@@ -45,15 +47,15 @@ export function AdminTopics() {
     if (error) {
         const retry = () => void Promise.all([labels, tests, magazines].filter((query) => query.isError).map((query) => query.refetch()));
         return (
-            <AdminPage title="Topics and tests">
+            <AdminPage title="Topics and tests" note={NOTE}>
                 <LoadError title="Could not load this page" error={error} onRetry={retry} />
             </AdminPage>
         );
     }
     if (!labels.data || !tests.data || !magazines.data) {
         return (
-            <AdminPage title="Topics and tests">
-                <Skeleton className="h-96" />
+            <AdminPage title="Topics and tests" note={NOTE}>
+                <LabelsSkeleton />
             </AdminPage>
         );
     }
@@ -62,9 +64,13 @@ export function AdminTopics() {
     const months = magazines.data.magazines.filter(({ shared }) => shared);
 
     return (
-        <AdminPage title="Topics and tests" note="Select a subject, topic or other label to rename, merge or delete it.">
+        <AdminPage title="Topics and tests" note={NOTE}>
             {groups.length === 0 && (
-                <EmptyState title="No labels yet" description="Subjects and topics appear here once your questions have them." />
+                <EmptyState
+                    scene="labels"
+                    title="No subjects or topics yet"
+                    description="They come from your questions. Give a question a subject or topic, or upload a CSV that has them, and they are listed here."
+                />
             )}
             {groups.map((group, i) => (
                 <Section
@@ -76,7 +82,7 @@ export function AdminTopics() {
                         <Button
                             variant="ghost"
                             size="sm"
-                            className={cn('-mr-3', i === 0 ? 'text-on-band outline-on-band hover:bg-band-deep' : 'text-bad')}
+                            className={cn('-mr-3', i === 0 ? 'text-on-band outline-on-band hover:bg-band-well' : 'text-bad')}
                             disabled={removeGroup.isPending}
                             onClick={() =>
                                 ask({

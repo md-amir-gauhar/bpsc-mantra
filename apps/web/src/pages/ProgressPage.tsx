@@ -24,7 +24,8 @@ import { Heatmap, relativeDay } from '@/components/Heatmap';
 import { AccuracyChart, BacklogChart } from '@/components/ProgressCharts';
 import { ProOnly } from '@/components/Pro';
 import { TopicProgress } from '@/components/TopicProgress';
-import { Button, Card, EmptyState, Ledger, LoadError, Page, Progress, rowClass, RowText, Section, Skeleton } from '@/components/ui';
+import { PanelSkeleton, ProgressSkeleton } from '@/components/Skeletons';
+import { Button, Card, EmptyState, Ledger, LoadError, Page, Progress, rowClass, RowText, Section } from '@/components/ui';
 
 /** Four whole weeks, so every weekday counts the same number of times. */
 const PERIOD = 28;
@@ -57,11 +58,12 @@ function Everything() {
 
     if (data.bank.attempted === 0) {
         return (
-                <EmptyState
-                    title="Nothing to show yet"
-                    description="Answer a few questions and your accuracy, weak topics and revision will appear here."
-                    action={<Button onClick={() => navigate('/')}>Go to today's plan</Button>}
-                />
+            <EmptyState
+                scene="chart"
+                title="Your progress starts with one set"
+                description="Answer a few questions and this page shows how accurate you are, which topics are weak and how steady you have been."
+                action={<Button onClick={() => navigate('/')}>Go to today's plan</Button>}
+            />
         );
     }
 
@@ -120,7 +122,7 @@ function Topics() {
     const query = useQuery({ queryKey: ['topics'], queryFn: api.stats.topics, staleTime: 0 });
     return (
         <Panel title="Subjects and topics" lead="Weakest first, from every answer you have given.">
-            <Loaded title="Could not load your topics" query={query}>{({ topics }) => <TopicProgress topics={topics} />}</Loaded>
+            <Loaded inside title="Could not load your topics" query={query}>{({ topics }) => <TopicProgress topics={topics} />}</Loaded>
         </Panel>
     );
 }
@@ -348,15 +350,18 @@ function RecentSessions({ attempts }: { attempts: Dashboard['recentAttempts'] })
 function Loaded<T>({
     title,
     query,
+    inside,
     children,
 }: {
     title: string;
+    /** In a panel that is already on the page. */
+    inside?: boolean;
     query: UseQueryResult<T>;
     children: (data: T) => ReactNode;
 }) {
     if (query.data) return children(query.data);
-    if (query.isLoading) return <Skeleton className="h-64" />;
-    return <LoadError title={title} error={query.error} onRetry={() => void query.refetch()} />;
+    if (query.isLoading) return <PanelSkeleton inside={inside} />;
+    return <LoadError compact inside={inside} title={title} error={query.error} onRetry={() => void query.refetch()} />;
 }
 
 /** Its heading is inside, since a chart needs its words close by. */
@@ -372,13 +377,4 @@ function Panel({ title, lead, children }: { title: string; lead?: string; childr
 
 function Quiet({ children }: { children: ReactNode }) {
     return <p className="text-ink-muted">{children}</p>;
-}
-
-function ProgressSkeleton() {
-    return (
-        <div className="grid gap-6 lg:grid-cols-2">
-            <Skeleton className="h-72" />
-            <Skeleton className="h-72" />
-        </div>
-    );
 }

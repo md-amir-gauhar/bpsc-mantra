@@ -8,10 +8,12 @@ import type { Confidence, RevisionQuestion } from '@/lib/types';
 import { bringIntoSight, langOf, plural } from '@/lib/utils';
 import { BookmarkButton } from '@/components/BookmarkButton';
 import { Reveal } from '@/components/Motion';
+import { PlainPage } from '@/components/AppShell';
 import { ProNote } from '@/components/Pro';
 import { RollingNumber } from '@/components/Numbers';
 import { ComesBack, Options, QuestionNote, QuestionScreen, Result, Stem } from '@/components/Question';
-import { Button, Card, EmptyState, inlineLinkClass, LoadError, Progress, Skeleton } from '@/components/ui';
+import { QuestionSkeleton } from '@/components/Skeletons';
+import { Button, Card, EmptyState, inlineLinkClass, LoadError, Progress } from '@/components/ui';
 
 const RATING_LABEL: Record<Confidence, string> = { guessed: 'Guessed', unsure: 'Unsure', sure: 'Sure' };
 
@@ -72,47 +74,52 @@ export function RevisionSessionPage() {
         );
     }
 
+    if (isLoading) return <QuestionSkeleton />;
+    if (error || !queue.length) {
+        return (
+            <PlainPage title="Revision">
+                {error instanceof ApiError && error.status === 402 ? (
+                    <>
+                        <ProNote title="You have done today's free revision" body={FREE_DONE} />
+                        <BackButton onClick={close} />
+                    </>
+                ) : error ? (
+                    <LoadError
+                        title="Could not load your revision"
+                        error={error}
+                        onRetry={() => void refetch()}
+                        more={<BackButton onClick={close} />}
+                    />
+                ) : (
+                    <EmptyState
+                        scene="caught-up"
+                        title="You are up to date"
+                        description="Nothing is due here now. The next questions come back on their own day."
+                        action={<Button onClick={close}>Back to Revision</Button>}
+                    />
+                )}
+            </PlainPage>
+        );
+    }
+
     return (
         <main className="mx-auto w-full max-w-[752px] px-4 py-6 lg:py-12">
-            {isLoading ? (
-                <div className="space-y-3">
-                    <Skeleton className="h-32" />
-                    <Skeleton className="h-60" />
-                </div>
-            ) : error instanceof ApiError && error.status === 402 ? (
-                <>
-                    <ProNote title="You have done today's free revision" body={FREE_DONE} />
-                    <BackButton onClick={close} />
-                </>
-            ) : error ? (
-                <>
-                    <LoadError title="Could not load your revision" error={error} onRetry={() => void refetch()} />
-                    <BackButton onClick={close} />
-                </>
-            ) : !queue.length ? (
-                <EmptyState
-                    title="Nothing is due"
-                    description="You are up to date here."
-                    action={<Button onClick={close}>Back to Revision</Button>}
-                />
-            ) : (
-                <Finished
-                    tally={tally}
-                    scope={{ topic, priority: params.has('priority') }}
-                    onContinue={() => {
-                        setIndex(0);
-                        setTally({ correct: 0, wrong: 0, tomorrow: 0 });
-                        setRound((r) => r + 1);
-                    }}
-                />
-            )}
+            <Finished
+                tally={tally}
+                scope={{ topic, priority: params.has('priority') }}
+                onContinue={() => {
+                    setIndex(0);
+                    setTally({ correct: 0, wrong: 0, tomorrow: 0 });
+                    setRound((r) => r + 1);
+                }}
+            />
         </main>
     );
 }
 
 function BackButton({ onClick }: { onClick: () => void }) {
     return (
-        <Button variant="ghost" className="mt-3" onClick={onClick}>
+        <Button variant="ghost" onClick={onClick}>
             Back to Revision
         </Button>
     );

@@ -40,7 +40,7 @@ export function LandingPage() {
 
     return (
         <div ref={root}>
-            <div className="bg-band text-on-band">
+            <div className="relative z-10 text-on-band">
                 <header className="mx-auto flex h-16 max-w-[1120px] items-center justify-between px-4 lg:px-8">
                     <Logo onBand />
                     <Link to="/login" className="-mr-3 flex min-h-12 items-center px-3 font-semibold outline-on-band">
@@ -50,7 +50,7 @@ export function LandingPage() {
             </div>
 
             <main>
-                <div className="bg-band pb-24 text-on-band lg:pb-40">
+                <div className="band -mt-16 pb-24 pt-16 text-on-band lg:pb-40">
                     <div className="mx-auto max-w-[1120px] px-4 pt-6 lg:px-8 lg:pt-16">
                         <div className="lg:max-w-[540px]">
                             <h1 className="relative isolate text-display font-semibold">
@@ -61,7 +61,7 @@ export function LandingPage() {
                                 Answer a question and it comes back after a day, a week, a month, until it stays with you.
                             </p>
                             <div data-lede className="mt-6">
-                                <GoogleButton className={GOOGLE} />
+                                <GoogleButton onBand className={GOOGLE} />
                             </div>
                             <p data-lede className="mt-3 text-sm">Free to start. For BPSC CCE, TRE, BSSC and Bihar Police.</p>
                         </div>
@@ -143,11 +143,11 @@ export function LandingPage() {
                 </section>
             </main>
 
-            <footer className="bg-band text-on-band">
+            <footer className="band text-on-band">
                 <div className="mx-auto max-w-[1120px] px-4 py-14 lg:px-8 lg:py-20">
                     <h2 className="text-2xl font-semibold">Your first 20 questions are ready.</h2>
                     <div className="mt-5">
-                        <GoogleButton className={GOOGLE} />
+                        <GoogleButton onBand className={GOOGLE} />
                     </div>
                     <p className="mt-12 text-sm">An independent preparation app, not connected with the Bihar Public Service Commission.</p>
                 </div>
@@ -166,7 +166,7 @@ function Words({ children }: { children: string }) {
     ));
 }
 
-const GOOGLE = 'min-h-14 w-full gap-3 bg-[#ffffff] px-6 text-lg text-[#16181d] outline-on-band sm:w-auto';
+const GOOGLE = 'min-h-14 w-full gap-3 px-6 text-lg outline-on-band sm:w-auto';
 
 const SAMPLE = {
     stem: 'In which year did Gandhi begin the satyagraha in Champaran, Bihar?',

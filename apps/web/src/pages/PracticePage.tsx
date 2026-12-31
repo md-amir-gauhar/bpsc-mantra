@@ -11,7 +11,8 @@ import { cn, langOf, pct, plural } from '@/lib/utils';
 import { DrillRow } from '@/components/DrillRow';
 import { PracticeTabs } from '@/components/PracticeTabs';
 import { ProNote } from '@/components/Pro';
-import { Button, Card, EmptyState, LoadError, Page, rowClass, RowText, Section, Skeleton, Tabs } from '@/components/ui';
+import { PracticeSkeleton } from '@/components/Skeletons';
+import { Button, Card, EmptyState, LoadError, Page, rowClass, RowText, Section, Tabs } from '@/components/ui';
 
 const SIZES = ['10', '20', '50'] as const;
 /** Fewer answers than this say too little to show an accuracy. */
@@ -33,13 +34,17 @@ function Practice() {
 
     const { data, isLoading, error, refetch } = useQuery({ queryKey: ['practice'], queryFn: api.practice, staleTime: 0 });
 
-    if (isLoading) return <Skeleton className="h-96" />;
+    if (isLoading) return <PracticeSkeleton />;
     if (!data) return <LoadError title="Could not load practice" error={error} onRetry={() => void refetch()} />;
     if (data.total === 0) {
         return (
             <EmptyState
-                title="No questions here yet"
-                description={isAdmin ? 'Upload a CSV of questions to start.' : 'Practice opens as soon as questions are added.'}
+                title="No questions to practise yet"
+                description={
+                    isAdmin
+                        ? 'Upload a CSV and its subjects, topics and papers appear here.'
+                        : 'When questions are added you can practise them here by subject, topic or paper.'
+                }
                 action={isAdmin && <Button onClick={() => navigate('/import')}>Upload a CSV</Button>}
             />
         );

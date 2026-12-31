@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { Component, useEffect, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -18,6 +18,7 @@ import { useOnline } from '@/lib/pwa';
 import { cn, initials } from '@/lib/utils';
 import { useMe } from '@/lib/useMe';
 import { AppOffers, OfflineNote } from '@/components/PwaBanners';
+import { Button, EmptyState, Page } from '@/components/ui';
 
 const PLACES: { to: string; label: string; icon: LucideIcon }[] = [
     { to: '/', label: 'Home', icon: House },
@@ -108,7 +109,7 @@ export function AppShell() {
 
             <div className="flex min-w-0 flex-1 flex-col">
                 <OfflineNote />
-                <header className="flex h-14 items-center justify-between bg-band pl-4 pr-1 text-on-band lg:hidden">
+                <header className="relative z-10 flex h-14 items-center justify-between pl-4 pr-1 text-on-band lg:hidden">
                     <Link to="/" aria-label="BPSC Mantra, Home" className="outline-on-band">
                         <Logo onBand />
                     </Link>
@@ -130,7 +131,9 @@ export function AppShell() {
                 </header>
 
                 <main id="main" className="flex-1 pb-[calc(80px+env(safe-area-inset-bottom))] lg:pb-0">
-                    <Outlet />
+                    <Crash inside at={pathname}>
+                        <Outlet />
+                    </Crash>
                     {devMode && (
                         <p className="px-4 pb-4 text-center text-sm text-ink-muted">
                             Dev sign-in is active. Add your VITE_FIREBASE keys to use Google.
@@ -191,7 +194,7 @@ export function PlainPage({ title, note, home, children }: { title: string; note
     const width = 'mx-auto w-full max-w-[560px] px-4';
     return (
         <div className="min-h-dvh">
-            <header className="bg-band pb-16 text-on-band">
+            <header className="band pb-16 text-on-band">
                 <div className={width}>
                     {home ? (
                         <Link to="/" aria-label="BPSC Mantra, start page" className="inline-block outline-on-band">
@@ -209,13 +212,85 @@ export function PlainPage({ title, note, home, children }: { title: string; note
     );
 }
 
+const reload = () => window.location.reload();
+
+interface CrashState {
+    failed: false | 'broken' | 'offline';
+}
+
+/**
+ * Catches a page that breaks while it is drawn, or a part of the app that could not be downloaded, which would
+ * otherwise leave a blank screen. `inside` keeps the navigation, so the other pages stay one tap away:
+ * `at` is the address, and a new one gets a fresh start.
+ */
+export class Crash extends Component<{ inside?: boolean; at?: string; children: ReactNode }, CrashState> {
+    override state: CrashState = { failed: false };
+
+    static getDerivedStateFromError(error: unknown): CrashState {
+        // A part of the app that is not on this phone yet. Each browser words a failed import() in its own way.
+        const missing = /import|module script/i.test(String(error));
+        return { failed: missing && !navigator.onLine ? 'offline' : 'broken' };
+    }
+
+    override componentDidCatch() {
+        if (this.state.failed === 'offline') window.addEventListener('online', reload);
+    }
+
+    override componentDidUpdate(before: { at?: string }) {
+        if (!this.state.failed || before.at === this.props.at) return;
+        window.removeEventListener('online', reload);
+        this.setState({ failed: false });
+    }
+
+    override componentWillUnmount() {
+        window.removeEventListener('online', reload);
+    }
+
+    override render() {
+        if (!this.state.failed) return this.props.children;
+        const offline = this.state.failed === 'offline';
+        const message = (
+            <EmptyState
+                role="alert"
+                scene={offline ? 'offline' : 'trouble'}
+                title={offline ? 'You are offline' : 'This page stopped working'}
+                description={
+                    offline
+                        ? 'This page is not saved on this phone yet. It opens by itself when you are connected again.'
+                        : 'Reload it to carry on. Answers you gave are safe.'
+                }
+                action={
+                    <>
+                        <Button onClick={reload}>Reload</Button>
+                        {/* A full load, because what broke may still be in memory. */}
+                        <Button variant="secondary" onClick={() => window.location.assign('/')}>
+                            Go to Home
+                        </Button>
+                    </>
+                }
+            />
+        );
+        const title = 'Could not show this page';
+        return this.props.inside ? <Page title={title}>{message}</Page> : <PlainPage title={title}>{message}</PlainPage>;
+    }
+}
+
+/** While it is not known who is signed in: the top of every page, which stays put when the page arrives. */
+export function Splash() {
+    return (
+        <div role="status" aria-label="Loading" className="band h-44 px-4 text-on-band">
+            <Logo onBand className="h-14" />
+        </div>
+    );
+}
+
 export function Logo({ className, onBand }: { className?: string; onBand?: boolean }) {
     return (
         <span className={cn('flex min-h-12 items-center gap-2.5 text-base font-semibold', className)}>
             <span
                 lang="hi"
                 aria-hidden="true"
-                className={cn('grid size-8 place-items-center rounded-control text-lg/none', onBand ? 'bg-on-band text-band' : 'bg-brand text-on-brand')}
+                className={cn('grid size-8 place-items-center rounded-control text-lg/none', onBand ? 'bg-on-band text-band' : 'sheen')}
             >
                 म
             </span>

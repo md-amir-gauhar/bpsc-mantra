@@ -2,18 +2,22 @@ import type { ReactNode } from 'react';
 import type { PlanLimits } from '@mantra/shared';
 import { useNavigate } from 'react-router-dom';
 import { useMe } from '@/lib/useMe';
-import { Button, Card, LoadError, Skeleton } from '@/components/ui';
+import { MocksSkeleton, PanelSkeleton, SearchSkeleton } from '@/components/Skeletons';
+import { Button, Card, LoadError } from '@/components/ui';
 
 const FEATURES = {
     mocks: {
+        Loading: MocksSkeleton,
         title: 'Mock tests are part of Pro',
         body: 'Full-length, subject and previous-year papers against the clock, with BPSC marking and a report on where you lost marks.',
     },
     bank: {
+        Loading: SearchSkeleton,
         title: 'Searching the question bank is part of Pro',
         body: 'Filter every question by subject, month or status and practise the result. On Free you can still practise by subject, topic and paper.',
     },
     analysis: {
+        Loading: PanelSkeleton,
         title: 'Subject and topic analysis is part of Pro',
         body: 'See how your accuracy is changing in each subject and topic, and how much you still recall after a gap.',
     },
@@ -24,9 +28,10 @@ type Feature = keyof typeof FEATURES;
 /** Shows the feature, or what it is to a learner whose plan does not include it. */
 export function ProOnly({ feature, children }: { feature: Feature; children: ReactNode }) {
     const me = useMe();
-    if (me.isPending) return <Skeleton className="h-64" />;
+    const { Loading, ...note } = FEATURES[feature];
+    if (me.isPending) return <Loading />;
     if (!me.data) return <LoadError title="Could not load your account" error={me.error} onRetry={() => void me.refetch()} />;
-    return me.data.user.limits ? <ProNote {...FEATURES[feature]} /> : children;
+    return me.data.user.limits ? <ProNote {...note} /> : children;
 }
 
 export function ProNote({ title, body }: { title: string; body: string }) {

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Timer } from 'lucide-react';
@@ -13,7 +13,8 @@ import { DrillRow } from '@/components/DrillRow';
 import { DueMonths } from '@/components/Month';
 import { ProNote } from '@/components/Pro';
 import { RevisionTrack } from '@/components/RevisionTrack';
-import { Badge, Button, Card, EmptyState, LoadError, Page, Progress, RowText, Skeleton, Tabs } from '@/components/ui';
+import { DaysSkeleton, RevisionSkeleton } from '@/components/Skeletons';
+import { Badge, Button, Card, EmptyState, LoadError, Page, Progress, RowText, Tabs } from '@/components/ui';
 
 type Tab = 'due' | 'upcoming' | 'weak';
 
@@ -35,12 +36,7 @@ function Revision() {
     const dashboard = useQuery({ queryKey: ['dashboard'], queryFn: api.stats.dashboard });
 
     if (summary.isLoading) {
-        return (
-            <div className="space-y-7">
-                <Skeleton className="h-44" />
-                <Skeleton className="h-64" />
-            </div>
-        );
+        return <RevisionSkeleton />;
     }
     const data = summary.data;
     if (!data) {
@@ -97,9 +93,10 @@ function Revision() {
 
             {data.practised === 0 ? (
                 <EmptyState
+                    scene="memory"
                     title="Nothing to revise yet"
-                    description="Practise some questions first. Each one gets a revision date from how you answered."
-                    action={<Button onClick={() => navigate('/practice')}>Go to Practice</Button>}
+                    description="Answer some questions first. Each one comes back here just before you would forget it: soon if you missed it, later if you were sure."
+                    action={<Button onClick={() => navigate('/practice')}>Practise some questions</Button>}
                 />
             ) : (
                 <Card>
@@ -120,19 +117,14 @@ function Revision() {
                         (forecast.data ? (
                             <Upcoming days={upcoming} />
                         ) : forecast.isError ? (
-                            <Nothing
+                            <LoadError
+                                inside
                                 title="Could not load what is coming up"
-                                note="Check your internet, then try again."
-                                action={
-                                    <Button variant="secondary" onClick={() => void forecast.refetch()}>
-                                        Try again
-                                    </Button>
-                                }
+                                error={forecast.error}
+                                onRetry={() => void forecast.refetch()}
                             />
                         ) : (
-                            <p role="status" className="p-4 text-ink-muted lg:p-6">
-                                Loading…
-                            </p>
+                            <DaysSkeleton />
                         ))}
                     {tab === 'weak' && <Weak topics={weak} />}
                 </Card>
@@ -149,9 +141,11 @@ function Due({ data, next }: { data: RevisionSummary; next?: UpcomingDay }) {
 
     if (!topics.length) {
         return (
-            <Nothing
-                title="Nothing is due"
-                note={next && `Next revision: ${next.label.toLowerCase()}, ${plural(next.count, 'question')}.`}
+            <EmptyState
+                inside
+                scene="caught-up"
+                title="You are up to date"
+                description={next ? `Nothing is due now. Next: ${next.label.toLowerCase()}, ${plural(next.count, 'question')}.` : 'Nothing is due now.'}
                 action={
                     <Button variant="secondary" onClick={() => navigate('/practice')}>
                         Practise new questions
@@ -210,7 +204,7 @@ function DueTopic({ topic, disabled }: { topic: RevisionTopic; disabled: boolean
 }
 
 function Upcoming({ days }: { days: UpcomingDay[] }) {
-    if (!days.length) return <Nothing title="Nothing is scheduled in the next 30 days" />;
+    if (!days.length) return <EmptyState inside scene="caught-up" title="Nothing in the next 30 days" description="Questions you practise get a day here." />;
     const most = Math.max(...days.map((day) => day.count));
     return (
         <ul className="divide-y">
@@ -232,9 +226,11 @@ function Weak({ topics }: { topics: RevisionTopic[] }) {
     const quickTest = useQuickTest();
     if (!topics.length) {
         return (
-            <Nothing
+            <EmptyState
+                inside
+                scene="chart"
                 title="No weak topics so far"
-                note={`A topic appears here once you have given at least ${WEAK_TOPIC.minAnswers} answers in it and fewer than ${pct(WEAK_TOPIC.maxAccuracy)} were right.`}
+                description={`A topic appears here once you have given at least ${WEAK_TOPIC.minAnswers} answers in it and fewer than ${pct(WEAK_TOPIC.maxAccuracy)} were right.`}
             />
         );
     }
@@ -257,16 +253,6 @@ function Weak({ topics }: { topics: RevisionTopic[] }) {
                 </li>
             ))}
         </ul>
-    );
-}
-
-function Nothing({ title, note, action }: { title: string; note?: string; action?: ReactNode }) {
-    return (
-        <div className="p-4 lg:p-6">
-            <p className="text-lg/snug font-semibold">{title}</p>
-            {note && <p className="mt-1 max-w-[60ch] text-ink-muted">{note}</p>}
-            {action && <div className="mt-4">{action}</div>}
-        </div>
     );
 }
 
