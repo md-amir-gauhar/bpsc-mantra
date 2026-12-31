@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ApiError } from '@/lib/api';
-import { Button, Input, Modal } from '@/components/ui';
+import { BandTabs, Button, Card, Input, Modal, Page } from '@/components/ui';
 
 /** An admin change. Learner pages show the same content, so everything is fetched again. */
 export function useAdminAction<Input>(run: (input: Input) => Promise<unknown>, done: (input: Input) => string, after?: () => void) {
@@ -18,6 +18,25 @@ export function useAdminAction<Input>(run: (input: Input) => Promise<unknown>, d
         onError: (error) =>
             toast.error(error instanceof ApiError ? error.message : 'Could not save that. Check your internet and try again.'),
     });
+}
+
+const TABS = [
+    { to: '/admin', label: 'Overview' },
+    { to: '/admin/users', label: 'Users' },
+    { to: '/admin/plans', label: 'Plans' },
+    { to: '/admin/questions', label: 'Questions' },
+    { to: '/admin/topics', label: 'Topics' },
+    { to: '/admin/uploads', label: 'Uploads' },
+];
+
+/** The tabs come first here, so they stay put however long the note under a title is. */
+export function AdminPage(props: { title: string; note?: ReactNode; action?: ReactNode; children: ReactNode }) {
+    return <Page back={<div className="pb-1"><BandTabs label="Admin" tabs={TABS} /></div>} className="space-y-6" {...props} />;
+}
+
+/** Search and filters, above the list they change. */
+export function Filters({ children }: { children: ReactNode }) {
+    return <Card className="flex flex-col gap-3 p-3 lg:flex-row lg:p-4">{children}</Card>;
 }
 
 interface Question {

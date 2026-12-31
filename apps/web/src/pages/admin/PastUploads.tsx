@@ -28,12 +28,12 @@ export function PastUploads() {
     };
 
     return (
-        <Section title="Past uploads">
-            <ul>
+        <Section rows title="Past uploads">
+            <ul className="divide-y">
                 {data.imports.map((upload) => (
                     <li
                         key={upload.id}
-                        className="flex flex-wrap items-center justify-between gap-x-6 border-t border-line py-2 last:border-b"
+                        className="flex flex-wrap items-center justify-between gap-x-6 px-4 py-2"
                     >
                         <RowText
                             title={<span className="break-all">{upload.fileName}</span>}
