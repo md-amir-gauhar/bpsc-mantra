@@ -1,12 +1,10 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
-import { AppShell } from '@/components/AppShell';
+import { AppShell, PlainPage, Splash } from '@/components/AppShell';
+import { AdminSkeleton, ProgressSkeleton, QuestionSkeleton, ReaderSkeleton } from '@/components/Skeletons';
 import { DashboardPage } from '@/pages/DashboardPage';
-import { ProOnly } from '@/components/Pro';
-import { PracticeLayout } from '@/components/PracticeLayout';
 import { LibraryPage } from '@/pages/LibraryPage';
-import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { MagazinesPage } from '@/pages/MagazinesPage';
 import { AttemptPage } from '@/pages/AttemptPage';
@@ -21,7 +19,10 @@ import { TestsPage } from '@/pages/TestsPage';
 import { WelcomePage } from '@/pages/WelcomePage';
 import { useMe } from '@/lib/useMe';
 import { ApiError } from '@/lib/api';
-import { Button, EmptyState, Skeleton } from '@/components/ui';
+import { Button, buttonClass, EmptyState, Page } from '@/components/ui';
+
+// Brings Anime.js with it, and learners who are signed in never see it.
+const LandingPage = lazy(() => import('@/pages/LandingPage').then((page) => ({ default: page.LandingPage })));
 
 // Brings the chart library with it, which nothing else needs.
 const ProgressPage = lazy(() => import('@/pages/ProgressPage').then((page) => ({ default: page.ProgressPage })));
@@ -32,20 +33,21 @@ const ReadPage = lazy(() => import('@/pages/ReadPage').then((page) => ({ default
 // Learners never download these.
 const AdminArea = lazy(() => import('@/pages/admin').then((page) => ({ default: page.AdminArea })));
 
-function Protected({ children }: { children: React.ReactNode }) {
+/** `loading` stands in for the page until it is known who is signed in. */
+function Protected({ loading = <Splash />, children }: { loading?: React.ReactNode; children: React.ReactNode }) {
     const { status } = useAuth();
     const location = useLocation();
 
-    if (status === 'loading') {
-        return (
-            <div className="grid min-h-dvh place-items-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand border-t-transparent" />
-            </div>
-        );
-    }
+    if (status === 'loading') return loading;
 
     if (status === 'anonymous') {
-        if (location.pathname === '/') return <LandingPage />;
+        if (location.pathname === '/') {
+            return (
+                <Suspense fallback={<Splash />}>
+                    <LandingPage />
+                </Suspense>
+            );
+        }
         return <Navigate to="/login" replace state={{ from: location.pathname }} />;
     }
 
@@ -58,13 +60,31 @@ function Unblocked({ children }: { children: React.ReactNode }) {
     const { error } = useMe();
     if (!(error instanceof ApiError && error.status === 403)) return <>{children}</>;
     return (
-        <main className="grid min-h-dvh place-items-center p-5">
+        <PlainPage title="Your account">
             <EmptyState
+                scene="locked"
                 title={error.message}
                 description="Your progress is kept. If you think this is a mistake, contact whoever runs BPSC Mantra."
                 action={<Button variant="secondary" onClick={signOut}>Sign out</Button>}
             />
-        </main>
+        </PlainPage>
+    );
+}
+
+function NotFound() {
+    return (
+        <PlainPage home title="Page not found">
+            <EmptyState
+                scene="missing"
+                title="There is no page at this address"
+                description="The link may be old or have a letter missing."
+                action={
+                    <Link to="/" className={buttonClass({})}>
+                        Go to Home
+                    </Link>
+                }
+            />
+        </PlainPage>
     );
 }
 
@@ -86,7 +106,7 @@ export function App() {
             <Route
                 path="/attempt/:id"
                 element={
-                    <Protected>
+                    <Protected loading={<QuestionSkeleton />}>
                         <AttemptPage />
                     </Protected>
                 }
@@ -95,7 +115,7 @@ export function App() {
             <Route
                 path="/review/session"
                 element={
-                    <Protected>
+                    <Protected loading={<QuestionSkeleton />}>
                         <RevisionSessionPage />
                     </Protected>
                 }
@@ -104,8 +124,8 @@ export function App() {
             <Route
                 path="/read/:id"
                 element={
-                    <Protected>
-                        <Suspense fallback={<Skeleton className="h-dvh" />}><ReadPage /></Suspense>
+                    <Protected loading={<ReaderSkeleton />}>
+                        <Suspense fallback={<ReaderSkeleton />}><ReadPage /></Suspense>
                     </Protected>
                 }
             />
@@ -118,17 +138,17 @@ export function App() {
                 }
             >
                 <Route index element={<DashboardPage />} />
-                <Route path="/practice" element={<PracticeLayout />}>
+                <Route path="/practice">
                     <Route index element={<PracticePage />} />
-                    <Route path="questions" element={<ProOnly feature="bank"><LibraryPage /></ProOnly>} />
+                    <Route path="questions" element={<LibraryPage />} />
                     <Route path="current-affairs" element={<MagazinesPage />} />
                 </Route>
-                <Route path="/admin/*" element={<Suspense fallback={<Skeleton className="h-96" />}><AdminArea /></Suspense>} />
+                <Route path="/admin/*" element={<Suspense fallback={<AdminSkeleton />}><AdminArea /></Suspense>} />
                 <Route path="/tests" element={<TestsPage />} />
                 <Route path="/tests/:id" element={<TestDetailPage />} />
                 <Route path="/attempt/:id/result" element={<ResultPage />} />
                 <Route path="/review" element={<RevisionPage />} />
-                <Route path="/progress" element={<Suspense fallback={<Skeleton className="h-96" />}><ProgressPage /></Suspense>} />
+                <Route path="/progress" element={<Suspense fallback={<Page title="Progress"><ProgressSkeleton /></Page>}><ProgressPage /></Suspense>} />
                 <Route path="/profile" element={<SettingsPage />} />
                 <Route path="/plans" element={<PlansPage />} />
             </Route>
@@ -139,7 +159,7 @@ export function App() {
             <Route path="/import" element={<Navigate to="/admin/uploads" replace />} />
             <Route path="/settings" element={<Navigate to="/profile" replace />} />
 
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<NotFound />} />
         </Routes>
     );
 }

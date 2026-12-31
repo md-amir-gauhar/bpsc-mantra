@@ -65,6 +65,11 @@ export function revisionMinutes({ msPerQuestion }: { msPerQuestion: number }, qu
     return Math.max(1, Math.round((msPerQuestion * questions) / 60_000));
 }
 
+/** Brings something a tap has just opened into sight, when it opened below the fold. */
+export function bringIntoSight(element: HTMLElement | null) {
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    element?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+}
 
 /** Marks Hindi text, so it gets the right letter shapes, line height and screen-reader voice. */
 export function langOf(text: string): 'hi' | undefined {

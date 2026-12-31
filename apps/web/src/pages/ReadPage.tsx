@@ -5,6 +5,7 @@ import { ArrowLeft } from 'lucide-react';
 import { api } from '@/lib/api';
 import { PdfReader } from '@/components/PdfReader';
 import { ReaderBar } from '@/components/ReaderBar';
+import { PageSheet } from '@/components/Skeletons';
 import { Button, EmptyState, LoadError } from '@/components/ui';
 
 export function ReadPage() {
@@ -16,17 +17,17 @@ export function ReadPage() {
         queryFn: () => api.magazines.openFile(id),
         staleTime: Infinity,
         gcTime: 0,
-        refetchOnReconnect: false,
+        refetchOnReconnect: ({ state }) => state.status === 'error',
     });
     const savePage = useSavedPage(id);
 
     return (
         <main className="flex h-dvh flex-col bg-raised">
-            <header className="flex h-14 shrink-0 items-center gap-1 border-b border-line bg-surface pl-1 pr-4">
+            <header className="flex h-14 shrink-0 items-center gap-1 border-b bg-surface pl-1 pr-4">
                 <Link
                     to="/practice/current-affairs"
                     aria-label="Back to current affairs"
-                    className="grid h-11 w-11 shrink-0 place-items-center rounded hover:bg-raised"
+                    className="grid size-12 shrink-0 place-items-center rounded-control hover:bg-raised"
                 >
                     <ArrowLeft className="h-5 w-5" />
                 </Link>
@@ -36,6 +37,8 @@ export function ReadPage() {
                 <div className="p-4 lg:p-12">
                     {failure ? (
                         <EmptyState
+                            role="alert"
+                            scene="trouble"
                             title="Could not open this file"
                             description={failure}
                             action={
@@ -53,9 +56,9 @@ export function ReadPage() {
                     )}
                 </div>
             ) : !opened.data ? (
-                <p className="grid flex-1 place-items-center text-ink-muted" role="status">
-                    Opening…
-                </p>
+                <div className="relative flex-1">
+                    <PageSheet />
+                </div>
             ) : opened.data.file.type === 'application/pdf' ? (
                 <PdfReader url={opened.data.url} startPage={opened.data.file.page} onPage={savePage} onError={setFailure} />
             ) : (

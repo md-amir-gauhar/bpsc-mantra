@@ -4,6 +4,7 @@ import { AnnotationMode, getDocument, GlobalWorkerOptions } from 'pdfjs-dist/leg
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { EventBus, PDFViewer } from 'pdfjs-dist/legacy/web/pdf_viewer.mjs';
 import { ReaderBar } from './ReaderBar';
+import { PageSheet } from '@/components/Skeletons';
 import './PdfReader.css';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -122,9 +123,7 @@ export function PdfReader({ url, startPage, onPage, onError }: {
                     Page {place.page} of {place.pages}
                 </ReaderBar>
             ) : (
-                <p className="absolute inset-0 grid place-items-center text-ink-muted" role="status">
-                    Opening…
-                </p>
+                <PageSheet />
             )}
         </div>
     );

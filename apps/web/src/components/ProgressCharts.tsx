@@ -93,7 +93,7 @@ export function BacklogChart({ forecast, today }: { forecast: { day: string; cou
                             return <Readout value={plural(row.count, 'question')}>{name(row.day)}</Readout>;
                         }}
                     />
-                    <Bar dataKey="count" fill={BLUE} radius={[2, 2, 0, 0]} maxBarSize={22} isAnimationActive={false} />
+                    <Bar dataKey="count" fill={BLUE} radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
                 </BarChart>
             </Frame>
             <DataTable
@@ -116,7 +116,7 @@ function Frame({ children }: { children: ReactElement }) {
 
 function Readout({ value, children }: { value: string; children: ReactNode }) {
     return (
-        <div className="rounded border border-edge bg-surface px-3 py-2 text-sm">
+        <div className="rounded-control border border-edge bg-surface px-3 py-2 text-sm">
             <p className="num font-semibold">{value}</p>
             <p className="text-ink-muted">{children}</p>
         </div>

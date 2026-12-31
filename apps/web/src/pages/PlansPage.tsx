@@ -5,24 +5,29 @@ import { usePlansOnSale } from '@/lib/useBuyPlan';
 import { useMe } from '@/lib/useMe';
 import { BuyPlans, MyPayments } from '@/components/BuyPlans';
 import { PlanCards } from '@/components/PlanCards';
-import { BackLink, PageTitle } from '@/components/ui';
+import { BackLink, Page } from '@/components/ui';
 
 export function PlansPage() {
     const user = useMe().data?.user;
     const onSale = usePlansOnSale();
     return (
-        <div className="space-y-6">
-            <div>
-                <BackLink to="/profile">Profile</BackLink>
-                <PageTitle note={user && planStatus(user, onSale)}>Free and Pro</PageTitle>
-            </div>
+        <Page
+            back={
+                <BackLink onBand to="/profile">
+                    Profile
+                </BackLink>
+            }
+            title="Free and Pro"
+            note={user && planStatus(user, onSale)}
+            className="space-y-6"
+        >
             {user && <BuyPlans user={user} />}
             <PlanCards />
             <p className="text-ink-muted">
                 Daily limits reset at midnight. Your answers, progress and past results stay yours on either plan.
             </p>
             <MyPayments />
-        </div>
+        </Page>
     );
 }
 

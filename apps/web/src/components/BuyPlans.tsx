@@ -7,47 +7,47 @@ import type { Me, Payment } from '@/lib/types';
 import { useBuyPlan, type BuyResult } from '@/lib/useBuyPlan';
 import { cn, dayName } from '@/lib/utils';
 import { Reveal } from '@/components/Motion';
-import { Badge, Button, buttonClass, Choices, LoadError, Section } from '@/components/ui';
+import { Badge, Button, buttonClass, Card, Choices, LoadError, Section } from '@/components/ui';
 
 const RESULTS: Record<BuyResult['kind'], { title: string; body: string; block: string; heading?: string }> = {
     confirming: {
         title: 'Checking your payment',
         body: 'This usually takes a few seconds.',
-        block: 'bg-raised',
+        block: '',
     },
     paid: {
         title: 'Payment received. You have Pro.',
         body: 'Mocks, analysis and unlimited practice are open now.',
-        block: 'bg-good-soft',
+        block: 'border-good',
         heading: 'text-good',
     },
     pending: {
         title: 'Your payment is still being confirmed',
         body: 'You do not need to pay again, and you can close this page. Pro starts as soon as Razorpay confirms the payment. If it does not go through, your bank returns the money.',
-        block: 'bg-warn-soft',
-        heading: 'text-warn',
+        block: 'border-review',
+        heading: 'text-review',
     },
     cancelled: {
         title: 'Payment not finished',
         body: 'You closed the payment window. If money left your account, do not pay again: Pro starts when Razorpay confirms it.',
-        block: 'bg-raised',
+        block: '',
     },
     notStarted: {
         title: 'The payment did not start',
         body: 'Nothing new was charged.',
-        block: 'bg-bad-soft',
+        block: 'border-bad',
         heading: 'text-bad',
     },
     failed: {
         title: 'Payment failed',
         body: 'If money left your account, do not pay again: either Pro starts when Razorpay confirms it, or the money is returned.',
-        block: 'bg-bad-soft',
+        block: 'border-bad',
         heading: 'text-bad',
     },
     unverified: {
         title: 'We could not confirm this payment',
         body: 'Do not pay again. Contact whoever runs BPSC Mantra and mention the time of the payment.',
-        block: 'bg-bad-soft',
+        block: 'border-bad',
         heading: 'text-bad',
     },
 };
@@ -93,8 +93,8 @@ export function BuyPlans({ user }: { user: Me }) {
         <>
             <div role="status" className="empty:hidden">
                 {shown && (
-                    <Reveal key={kind} className={cn('rounded p-4', shown.block)}>
-                        <p className={cn('text-[17px] font-semibold leading-snug', shown.heading)}>{shown.title}</p>
+                    <Reveal key={kind} className={cn('rounded-card border bg-surface p-4 lg:p-6', shown.block)}>
+                        <p className={cn('text-xl font-semibold', shown.heading)}>{shown.title}</p>
                         {result && 'reason' in result && <p className="mt-1">{result.reason}</p>}
                         <p className="mt-1 max-w-[60ch]">{shown.body}</p>
                         {kind === 'paid' && (
@@ -106,10 +106,11 @@ export function BuyPlans({ user }: { user: Me }) {
                 )}
             </div>
             {isError && !data && !user.earlyAccess && user.plan !== 'pro' && (
-                <LoadError title="Could not load the plans on sale" error={error} onRetry={() => void refetch()} />
+                <LoadError compact title="Could not load the plans on sale" error={error} onRetry={() => void refetch()} />
             )}
             {plan && user.plan !== 'pro' && !waiting && !(kind && NO_PAYING.has(kind)) && (
-                <Section title={user.limits || user.isAdmin ? 'Get Pro' : 'Add more time'}>
+                <Card className="p-4 lg:p-6">
+                    <h2 className="mb-3 text-xl font-semibold">{user.limits || user.isAdmin ? 'Get Pro' : 'Add more time'}</h2>
                     <fieldset disabled={busy}>
                         <Choices
                             label="Plan"
@@ -129,15 +130,15 @@ export function BuyPlans({ user }: { user: Me }) {
                         You pay once through Razorpay, and it does not renew by itself. Every plan opens everything in Pro.
                         Buying early adds the time to the end.
                     </p>
-                </Section>
+                </Card>
             )}
         </>
     );
 }
 
-const STATUS: Record<PaymentStatus, { label: string; tone: 'neutral' | 'good' | 'warn' | 'bad' }> = {
+const STATUS: Record<PaymentStatus, { label: string; tone: 'neutral' | 'good' | 'review' | 'bad' }> = {
     created: { label: 'Not finished', tone: 'neutral' },
-    pending: { label: 'Being confirmed', tone: 'warn' },
+    pending: { label: 'Being confirmed', tone: 'review' },
     paid: { label: 'Paid', tone: 'good' },
     failed: { label: 'Failed', tone: 'bad' },
     refunded: { label: 'Refunded', tone: 'neutral' },
@@ -147,7 +148,7 @@ const STATUS: Record<PaymentStatus, { label: string; tone: 'neutral' | 'good' | 
 export function PaymentRow({ payment, about }: { payment: Payment; about?: ReactNode }) {
     const { label, tone } = STATUS[payment.status];
     return (
-        <li className="flex items-start justify-between gap-4 border-t border-line py-2.5">
+        <li className="flex items-start justify-between gap-4 px-4 py-3">
             <div className={cn('min-w-0 flex-1', about && 'gap-x-6 lg:grid lg:grid-cols-2')}>
                 {about}
                 <div className="min-w-0">
@@ -173,8 +174,8 @@ export function MyPayments() {
     const { data } = useMyPayments();
     if (!data?.payments.length) return null;
     return (
-        <Section title="Your payments">
-            <ul className="border-b border-line">
+        <Section rows title="Your payments">
+            <ul className="divide-y">
                 {data.payments.map((payment) => (
                     <PaymentRow key={payment.id} payment={payment} />
                 ))}

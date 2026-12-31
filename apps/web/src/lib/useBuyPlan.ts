@@ -107,7 +107,7 @@ export function useBuyPlan(user: Me) {
                 name: 'BPSC Mantra',
                 description: payment.planName,
                 prefill: { name: user.displayName ?? '', email: user.email },
-                theme: { color: '#1d3fa5' },
+                theme: { color: '#1a46cf' },
                 handler: ({ razorpay_payment_id, razorpay_signature }) => {
                     handedOver = true;
                     void confirm(payment.id, { paymentId: razorpay_payment_id, signature: razorpay_signature });

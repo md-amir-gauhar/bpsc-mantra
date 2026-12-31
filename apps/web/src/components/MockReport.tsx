@@ -31,14 +31,14 @@ export function MarksLost({ attempt, questions }: { attempt: AttemptRecord; ques
                     {
                         label: `${blank} left blank`,
                         value: signed(-blank * blankMarks),
-                        tone: blank && blankMarks ? 'warn' : undefined,
+                        tone: blank && blankMarks ? 'bad' : undefined,
                     },
                     ...(declined || blankMarks ? [{ label: `${declined} E, not attempted`, value: '0' }] : []),
                 ]}
                 total={{ label: 'Score', value: formatMarks(attempt.score) }}
             />
             {blank > 0 && blankMarks > 0 && (
-                <p className="mt-1 text-warn">
+                <p className="mt-1 text-sm text-ink-muted">
                     Choosing E on the {plural(blank, 'blank')} would have saved {marksText(blank * blankMarks)}.
                 </p>
             )}

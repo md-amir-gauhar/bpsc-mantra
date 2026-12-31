@@ -40,7 +40,7 @@ export function MagazineFiles({ magazineId }: { magazineId: string }) {
     return (
         <div>
             <h3 className="font-semibold">Files to read</h3>
-            {files.isError && <LoadError title="Could not load the files" error={files.error} onRetry={() => void files.refetch()} />}
+            {files.isError && <LoadError compact inside title="Could not load the files" error={files.error} onRetry={() => void files.refetch()} />}
             <ul className="divide-y divide-line">
                 {files.data?.files.map((file) => (
                     <li key={file.id} className="flex items-center gap-3">

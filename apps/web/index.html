@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#1a46cf" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="BPSC Mantra" />
@@ -14,7 +14,7 @@
     <meta name="description"
         content="Daily MCQ practice and spaced revision for BPSC and other Bihar government exams." />
     <title>BPSC Mantra</title>
-    <link rel="preload" href="/fonts/hind-latin-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/mukta-latin-400.woff2" as="font" type="font/woff2" crossorigin />
     <script>
         // Before the first paint, so a dark screen never flashes white. Kept in step with src/lib/theme.ts.
         (function () {
@@ -22,7 +22,7 @@
             try { choice = localStorage.getItem('mantra.theme'); } catch (e) {}
             var dark = choice ? choice === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
             document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-            document.querySelector('meta[name="theme-color"]').content = dark ? '#101317' : '#ffffff';
+            document.querySelector('meta[name="theme-color"]').content = dark ? '#17307f' : '#1a46cf';
         })();
     </script>
 </head>

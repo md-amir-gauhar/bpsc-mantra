@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { format, parseISO } from 'date-fns';
+import { Check } from 'lucide-react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import {
     accuracyByWeek,
@@ -11,22 +13,35 @@ import {
     MIN_ACCURACY_ANSWERS,
     shiftDay,
     WEAK_TOPIC,
+    weekSummary,
+    type DayStatus,
 } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { Dashboard, RevisionSummary } from '@/lib/types';
 import { useLimits } from '@/lib/useMe';
-import { langOf, pct, plural } from '@/lib/utils';
+import { cn, langOf, pct, plural } from '@/lib/utils';
 import { Heatmap, relativeDay } from '@/components/Heatmap';
 import { AccuracyChart, BacklogChart } from '@/components/ProgressCharts';
 import { ProOnly } from '@/components/Pro';
 import { TopicProgress } from '@/components/TopicProgress';
-import { Button, EmptyState, Ledger, LoadError, PageTitle, Progress, rowClass, RowText, Section, Skeleton } from '@/components/ui';
+import { PanelSkeleton, ProgressSkeleton } from '@/components/Skeletons';
+import { Button, Card, EmptyState, Ledger, LoadError, Page, Progress, rowClass, RowText, Section } from '@/components/ui';
 
 /** Four whole weeks, so every weekday counts the same number of times. */
 const PERIOD = 28;
 const CHART_WEEKS = 12;
+/** A subject needs this many questions tried before its accuracy is worth showing. */
+const MIN_SUBJECT_QUESTIONS = 10;
 
 export function ProgressPage() {
+    return (
+        <Page title="Progress">
+            <Everything />
+        </Page>
+    );
+}
+
+function Everything() {
     const navigate = useNavigate();
     const limits = useLimits();
     const dashboard = useQuery({ queryKey: ['dashboard'], queryFn: api.stats.dashboard, staleTime: 0 });
@@ -43,33 +58,28 @@ export function ProgressPage() {
 
     if (data.bank.attempted === 0) {
         return (
-            <div className="space-y-6">
-                <PageTitle>Progress</PageTitle>
-                <EmptyState
-                    title="Nothing to show yet"
-                    description="Answer a few questions and your accuracy, weak topics and revision will appear here."
-                    action={<Button onClick={() => navigate('/')}>Go to today's plan</Button>}
-                />
-            </div>
+            <EmptyState
+                scene="chart"
+                title="Your progress starts with one set"
+                description="Answer a few questions and this page shows how accurate you are, which topics are weak and how steady you have been."
+                action={<Button onClick={() => navigate('/')}>Go to today's plan</Button>}
+            />
         );
     }
 
     return (
         <div className="space-y-6">
-            <PageTitle note={`You have tried ${data.bank.attempted} of ${plural(data.bank.totalQuestions, 'question')}.`}>
-                Progress
-            </PageTitle>
-
-            <div className="grid grid-cols-1 items-start gap-x-14 gap-y-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
                 <Accuracy data={data} today={today} />
                 <Consistency data={data} today={today} />
             </div>
 
+            {limits && <SubjectAccuracy mastery={data.labelMastery} />}
             <ProOnly feature="analysis">
                 <Topics />
             </ProOnly>
 
-            <div className="grid grid-cols-1 items-start gap-x-14 gap-y-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
                 <Loaded title="Could not load your revision" query={summary}>
                     {(revision) => (
                         <Loaded title="Could not load what is coming up" query={forecast}>
@@ -77,12 +87,34 @@ export function ProgressPage() {
                         </Loaded>
                     )}
                 </Loaded>
-                <div className="min-w-0 space-y-6">
-                    {!limits && <Recall />}
-                    <RecentSessions attempts={data.recentAttempts} />
-                </div>
+                {!limits && <Recall />}
             </div>
+            <RecentSessions attempts={data.recentAttempts} />
         </div>
+    );
+}
+
+/** The free plan's short version of the topic analysis. */
+function SubjectAccuracy({ mastery }: { mastery: Dashboard['labelMastery'] }) {
+    const subjects = mastery
+        .filter((row) => row.group.toLowerCase() === 'subject' && row.attempted >= MIN_SUBJECT_QUESTIONS)
+        .sort((a, b) => a.accuracy - b.accuracy)
+        .slice(0, 5);
+    if (!subjects.length) return null;
+    return (
+        <Panel title="Accuracy by subject" lead="Weakest first.">
+            <dl className="grid gap-x-10 gap-y-4 lg:grid-cols-2">
+                {subjects.map((row) => (
+                    <div key={row.labelId}>
+                        <div className="flex justify-between gap-3">
+                            <dt lang={langOf(row.label)}>{row.label}</dt>
+                            <dd className="num font-semibold">{pct(row.accuracy)}</dd>
+                        </div>
+                        <Progress value={row.accuracy} className="mt-1" />
+                    </div>
+                ))}
+            </dl>
+        </Panel>
     );
 }
 
@@ -90,7 +122,7 @@ function Topics() {
     const query = useQuery({ queryKey: ['topics'], queryFn: api.stats.topics, staleTime: 0 });
     return (
         <Panel title="Subjects and topics" lead="Weakest first, from every answer you have given.">
-            <Loaded title="Could not load your topics" query={query}>{({ topics }) => <TopicProgress topics={topics} />}</Loaded>
+            <Loaded inside title="Could not load your topics" query={query}>{({ topics }) => <TopicProgress topics={topics} />}</Loaded>
         </Panel>
     );
 }
@@ -151,16 +183,49 @@ function Consistency({ data, today }: { data: Dashboard; today: string }) {
                     : `You practised on ${activeDays} of the last ${days} days.`
             }
         >
+            <Week data={data} today={today} />
             <Heatmap data={heatmap} />
             <Ledger
                 className="mt-3"
                 rows={[
+                    { label: 'Questions tried', value: `${data.bank.attempted} of ${data.bank.totalQuestions}` },
                     { label: `Reached your target of ${user.dailyGoal} questions`, value: plural(goalDays, 'day') },
                     { label: 'Streak now', value: plural(user.streak, 'day') },
                     { label: 'Longest streak', value: plural(user.longestStreak, 'day') },
                 ]}
             />
         </Panel>
+    );
+}
+
+const DAY_MARK: Record<DayStatus, { className: string; label: string }> = {
+    met: { className: 'border-brand bg-brand text-on-brand', label: 'target reached' },
+    some: { className: 'border-brand bg-pick', label: 'some practice' },
+    none: { className: 'border-edge', label: 'no practice' },
+    ahead: { className: 'border-dashed border-edge', label: 'still to come' },
+};
+
+function Week({ data, today }: { data: Dashboard; today: string }) {
+    const { days, goalDays, accuracy } = weekSummary(data.heatmap, today, data.user.dailyGoal);
+    return (
+        <div className="mb-5 border-b pb-5">
+            <ul aria-label="This week" className="flex justify-between">
+                {days.map(({ day, status }) => (
+                    <li key={day} className={cn('flex flex-col items-center gap-1 text-sm', day === today ? 'font-semibold' : 'text-ink-muted')}>
+                        <span className={cn('grid size-8 place-items-center rounded-full border-2', DAY_MARK[status].className)}>
+                            {status === 'met' && <Check className="size-4" strokeWidth={3} />}
+                            {status === 'some' && <span className="size-2 rounded-full bg-brand" />}
+                        </span>
+                        {format(parseISO(day), 'EEE')}
+                        <span className="sr-only">{DAY_MARK[status].label}</span>
+                    </li>
+                ))}
+            </ul>
+            <p className="mt-3 text-sm text-ink-muted">
+                This week you reached your target on {plural(goalDays, 'day')}
+                {accuracy !== null && ` and got ${pct(accuracy)} right`}.
+            </p>
+        </div>
     );
 }
 
@@ -251,7 +316,7 @@ function RecallPanel({ curve }: { curve: { bucket: string; reviews: number; reca
                     ))}
                 </ul>
             ) : (
-                <Quiet>This fills in as questions come back in Revise.</Quiet>
+                <Quiet>This fills in as questions come back in Revision.</Quiet>
             )}
         </Panel>
     );
@@ -259,7 +324,7 @@ function RecallPanel({ curve }: { curve: { bucket: string; reviews: number; reca
 
 function RecentSessions({ attempts }: { attempts: Dashboard['recentAttempts'] }) {
     return (
-        <Panel title="Recent sessions">
+        <Section rows title="Recent sessions">
             {attempts.length ? (
                 attempts.map((attempt) => (
                     <Link key={attempt.id} to={`/attempt/${attempt.id}/result`} className={rowClass}>
@@ -275,9 +340,9 @@ function RecentSessions({ attempts }: { attempts: Dashboard['recentAttempts'] })
                     </Link>
                 ))
             ) : (
-                <Quiet>Finish a practice set or a mock to see it here.</Quiet>
+                <p className="p-4 text-ink-muted">Finish a practice set or a mock to see it here.</p>
             )}
-        </Panel>
+        </Section>
     );
 }
 
@@ -285,38 +350,31 @@ function RecentSessions({ attempts }: { attempts: Dashboard['recentAttempts'] })
 function Loaded<T>({
     title,
     query,
+    inside,
     children,
 }: {
     title: string;
+    /** In a panel that is already on the page. */
+    inside?: boolean;
     query: UseQueryResult<T>;
     children: (data: T) => ReactNode;
 }) {
     if (query.data) return children(query.data);
-    if (query.isLoading) return <Skeleton className="h-64" />;
-    return <LoadError title={title} error={query.error} onRetry={() => void query.refetch()} />;
+    if (query.isLoading) return <PanelSkeleton inside={inside} />;
+    return <LoadError compact inside={inside} title={title} error={query.error} onRetry={() => void query.refetch()} />;
 }
 
+/** Its heading is inside, since a chart needs its words close by. */
 function Panel({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
     return (
-        <Section title={title} className="min-w-0">
-            {lead && <p className="-mt-1 mb-4">{lead}</p>}
-            {children}
-        </Section>
+        <Card className="min-w-0 p-4 lg:p-6">
+            <h2 className="text-lg/snug font-semibold">{title}</h2>
+            {lead && <p className="mt-0.5 text-ink-muted">{lead}</p>}
+            <div className="mt-4">{children}</div>
+        </Card>
     );
 }
 
 function Quiet({ children }: { children: ReactNode }) {
     return <p className="text-ink-muted">{children}</p>;
-}
-
-function ProgressSkeleton() {
-    return (
-        <div className="space-y-6">
-            <Skeleton className="h-10 w-64" />
-            <div className="grid gap-5 lg:grid-cols-2">
-                <Skeleton className="h-72" />
-                <Skeleton className="h-72" />
-            </div>
-        </div>
-    );
 }

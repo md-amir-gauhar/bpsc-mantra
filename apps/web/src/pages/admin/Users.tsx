@@ -4,8 +4,9 @@ import { api } from '@/lib/api';
 import type { AdminUser, Me } from '@/lib/types';
 import { dayName, plural } from '@/lib/utils';
 import { relativeDay } from '@/components/Heatmap';
-import { Badge, Button, EmptyState, LoadError, PageTitle, Select, Skeleton } from '@/components/ui';
-import { Pager, SearchBox, shortDate, useAdminAction, useAsk, useListParams } from './shared';
+import { TableSkeleton } from '@/components/Skeletons';
+import { Badge, Button, EmptyState, LoadError, Select } from '@/components/ui';
+import { AdminPage, Filters, Pager, SearchBox, shortDate, useAdminAction, useAsk, useListParams } from './shared';
 
 type Change = { isAdmin?: boolean; plan?: 'free' | 'pro'; blocked?: boolean };
 
@@ -28,18 +29,15 @@ export function AdminUsers({ me }: { me: Me }) {
     const { ask, dialog } = useAsk();
 
     return (
-        <>
-            <PageTitle
-                note={`${data ? `${plural(data.total, 'user')}. ` : ''}Their answers and scores stay private to them.${me.earlyAccess ? ' Pro makes no difference while everything is free for everyone.' : ''}`}
-            >
-                Users
-            </PageTitle>
-
-            <div className="flex flex-col gap-3 sm:flex-row">
+        <AdminPage
+            title="Users"
+            note={`${data ? `${plural(data.total, 'user')}. ` : ''}Their answers and scores stay private to them.${me.earlyAccess ? ' Pro makes no difference while everything is free for everyone.' : ''}`}
+        >
+            <Filters>
                 <SearchBox label="Search users" placeholder="Name or email" value={search} onSearch={(value) => set({ search: value })} />
                 <Select
                     aria-label="Show"
-                    className="sm:w-48"
+                    className="lg:w-48"
                     value={show}
                     onChange={(event) => set({ show: event.target.value })}
                 >
@@ -48,16 +46,16 @@ export function AdminUsers({ me }: { me: Me }) {
                     <option value="pro">Pro members</option>
                     <option value="blocked">Blocked</option>
                 </Select>
-            </div>
+            </Filters>
 
             {error ? (
                 <LoadError title="Could not load users" error={error} onRetry={() => void refetch()} />
             ) : !data ? (
-                <Skeleton className="h-64" />
+                <TableSkeleton rows={6} />
             ) : !data.users.length ? (
-                <EmptyState title="No users match" description="Try another name, email or filter." />
+                <EmptyState scene="people" title="No users match" description="Check the spelling of the name or email, or show everyone." />
             ) : (
-                <ul className="border-b border-line">
+                <ul className="divide-y rounded-card border bg-surface">
                     {data.users.map((user) => (
                         <UserRow
                             key={user.id}
@@ -72,7 +70,7 @@ export function AdminUsers({ me }: { me: Me }) {
             )}
             {data && <Pager page={page} pageSize={data.pageSize} total={data.total} onPage={(next) => set({ page: String(next) })} />}
             {dialog}
-        </>
+        </AdminPage>
     );
 }
 
@@ -92,7 +90,7 @@ function UserRow({
     const name = user.displayName || user.email;
     const paidUntil = isProOn(user.proUntil) ? dayName(user.proUntil!) : null;
     return (
-        <li className="grid gap-x-6 gap-y-1 border-t border-line py-2.5 lg:grid-cols-[minmax(0,1fr)_17rem_19rem] lg:items-center">
+        <li className="grid gap-x-6 gap-y-1 px-4 py-3 lg:grid-cols-[minmax(0,1fr)_17rem_19rem] lg:items-center">
             <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-1.5 font-semibold leading-snug">
                     <span className="break-words">{name}</span>

@@ -3,37 +3,47 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { inlineLinkClass, LoadError, PageTitle, rowClass, Section, Skeleton } from '@/components/ui';
+import { OverviewSkeleton } from '@/components/Skeletons';
+import { inlineLinkClass, LoadError, rowClass, Section } from '@/components/ui';
+import { AdminPage } from './shared';
 
 export function AdminOverview() {
     const { data, isPending, error, refetch } = useQuery({ queryKey: ['admin', 'overview'], queryFn: api.admin.overview });
 
-    if (isPending) return <Skeleton className="h-64" />;
-    if (error) return <LoadError title="Could not load the overview" error={error} onRetry={() => void refetch()} />;
+    if (!data) {
+        return (
+            <AdminPage title="Overview">
+                {isPending ? (
+                    <OverviewSkeleton />
+                ) : (
+                    <LoadError title="Could not load the overview" error={error} onRetry={() => void refetch()} />
+                )}
+            </AdminPage>
+        );
+    }
 
     const { users, questions } = data;
     return (
-        <>
-            <PageTitle>Overview</PageTitle>
-            <div className="grid gap-x-14 gap-y-6 lg:grid-cols-2">
-            <Group
-                title="Users"
-                items={[
-                    { label: 'Total', value: users.total, to: '/admin/users' },
-                    { label: 'New this week', value: users.newThisWeek },
-                    { label: 'Active this week', value: users.activeThisWeek },
-                    { label: 'Blocked', value: users.blocked, to: '/admin/users?show=blocked' },
-                ]}
-            />
-            <Group
-                title="Questions"
-                items={[
-                    { label: 'Learners can see', value: questions.live, to: '/admin/questions?show=live' },
-                    { label: 'Hidden', value: questions.hidden, to: '/admin/questions?show=hidden' },
-                    { label: 'No topic', value: questions.noTopic, to: '/admin/questions?show=no-topic', gap: true },
-                    { label: 'No explanation', value: questions.noExplanation, to: '/admin/questions?show=no-explanation', gap: true },
-                ]}
-            />
+        <AdminPage title="Overview">
+            <div className="grid gap-6 lg:grid-cols-2">
+                <Group
+                    title="Users"
+                    items={[
+                        { label: 'Total', value: users.total, to: '/admin/users' },
+                        { label: 'New this week', value: users.newThisWeek },
+                        { label: 'Active this week', value: users.activeThisWeek },
+                        { label: 'Blocked', value: users.blocked, to: '/admin/users?show=blocked' },
+                    ]}
+                />
+                <Group
+                    title="Questions"
+                    items={[
+                        { label: 'Learners can see', value: questions.live, to: '/admin/questions?show=live' },
+                        { label: 'Hidden', value: questions.hidden, to: '/admin/questions?show=hidden' },
+                        { label: 'No topic', value: questions.noTopic, to: '/admin/questions?show=no-topic', gap: true },
+                        { label: 'No explanation', value: questions.noExplanation, to: '/admin/questions?show=no-explanation', gap: true },
+                    ]}
+                />
             </div>
             <p className="max-w-[60ch] text-ink-muted">
                 {questions.live + questions.hidden === 0 ? (
@@ -48,7 +58,7 @@ export function AdminOverview() {
                     'Learners find weak areas by topic and learn from explanations, so filling these gaps helps them most.'
                 )}
             </p>
-        </>
+        </AdminPage>
     );
 }
 
@@ -62,10 +72,10 @@ interface Item {
 
 function Group({ title, items }: { title: string; items: Item[] }) {
     return (
-        <Section title={title}>
+        <Section rows onBand={title === 'Users' || 'lg'} title={title}>
             {items.map(({ label, value, to, gap }) => {
                 const figure = (
-                    <span className={cn('num text-[19px] font-semibold', gap && value > 0 && 'text-warn')}>
+                    <span className={cn('num text-lg font-semibold', gap && value > 0 && 'text-bad')}>
                         {value.toLocaleString('en-IN')}
                     </span>
                 );
@@ -74,11 +84,11 @@ function Group({ title, items }: { title: string; items: Item[] }) {
                         <span>{label}</span>
                         <span className="flex items-center gap-2">
                             {figure}
-                            <ChevronRight className="h-5 w-5 text-brand" />
+                            <ChevronRight className="size-5 text-ink-muted" />
                         </span>
                     </Link>
                 ) : (
-                    <p key={label} className="flex min-h-12 items-center justify-between gap-3 border-t border-line py-2 pr-7">
+                    <p key={label} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 pr-11">
                         <span>{label}</span>
                         {figure}
                     </p>

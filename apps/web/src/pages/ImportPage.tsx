@@ -16,7 +16,8 @@ import {
 import { api } from '@/lib/api';
 import { cn, langOf, plural } from '@/lib/utils';
 import { PastUploads } from '@/pages/admin/PastUploads';
-import { Button, inlineLinkClass, Input, Label, Ledger, PageTitle, Section, Select } from '@/components/ui';
+import { AdminPage } from '@/pages/admin/shared';
+import { Button, Card, inlineLinkClass, Input, Label, Ledger, Section, Select } from '@/components/ui';
 
 type Step = 'upload' | 'map' | 'confirm';
 
@@ -152,11 +153,11 @@ export function ImportPage() {
     const labelChoices = headers.filter((header) => !Object.values(mapping).includes(header));
 
     return (
-        <div className="space-y-6">
-            <PageTitle note="A CSV with a question, its options and the right answer in each row.">Upload questions</PageTitle>
-
-            <Stepper step={step} />
-
+        <AdminPage
+            title="Upload questions"
+            note="A CSV with a question, its options and the right answer in each row."
+            action={<Stepper step={step} />}
+        >
             {step === 'upload' && (
                 <>
                     <div
@@ -171,7 +172,7 @@ export function ImportPage() {
                             const file = event.dataTransfer.files[0];
                             if (file) handleFile(file);
                         }}
-                        className={cn('rounded border border-dashed border-edge px-4 py-8 sm:px-8', dragging && 'bg-pick')}
+                        className={cn('rounded-card border border-dashed border-edge px-4 py-8 sm:px-8', dragging ? 'bg-pick' : 'bg-surface')}
                     >
                         <input
                             ref={fileInput}
@@ -198,9 +199,10 @@ export function ImportPage() {
             {step === 'map' && (
                 <>
                     <Section
+                        onBand
                         title="Match your columns"
                         action={
-                            <Button variant="ghost" size="sm" className="-mr-3" onClick={reset}>
+                            <Button variant="ghost" size="sm" className="-mr-3 text-on-band outline-on-band hover:bg-band-well" onClick={reset}>
                                 Start over
                             </Button>
                         }
@@ -244,7 +246,7 @@ export function ImportPage() {
                         </p>
                         <div className="mt-2 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
                             {labelChoices.map((header) => (
-                                <label key={header} className="flex min-h-11 cursor-pointer items-center gap-3 border-t border-line">
+                                <label key={header} className="flex min-h-12 cursor-pointer items-center gap-3">
                                     <input
                                         type="checkbox"
                                         className="h-5 w-5 accent-brand"
@@ -263,7 +265,7 @@ export function ImportPage() {
 
                     {summary && <Preview summary={summary} />}
 
-                    <div className="flex justify-between gap-2 border-t border-line pt-4">
+                    <div className="flex justify-between gap-2">
                         <Button variant="secondary" onClick={reset}>
                             Back
                         </Button>
@@ -276,14 +278,15 @@ export function ImportPage() {
 
             {step === 'confirm' && summary && (
                 <div className="max-w-[640px] space-y-6">
-                    <Ledger
-                        rows={[
+                    <Card className="p-4">
+                        <Ledger
+                            rows={[
                             { label: 'Ready to add', value: summary.valid.length },
                             { label: 'Repeated in the file, left out', value: summary.duplicateCount },
                             { label: 'Rows with errors, left out', value: failedRows(summary), tone: failedRows(summary) ? 'bad' : undefined },
                         ]}
-                        className="border-b border-line"
-                    />
+                        />
+                    </Card>
 
                     <Section title="Make a test from them">
                         <Label htmlFor="test-name">Test name</Label>
@@ -295,7 +298,7 @@ export function ImportPage() {
                         />
                         <p className="mt-1.5 text-sm text-ink-muted">Leave it empty to add the questions without a test.</p>
                         {testTitle.trim() && summary.valid.length > LIMITS.maxQuestionsPerTest && (
-                            <p className="mt-1.5 text-sm text-warn">
+                            <p className="mt-1.5 text-sm text-bad">
                                 A test holds up to {LIMITS.maxQuestionsPerTest} questions, so this one gets the first{' '}
                                 {LIMITS.maxQuestionsPerTest}. All {summary.valid.length} are added to the question bank.
                             </p>
@@ -387,7 +390,7 @@ export function ImportPage() {
                         )}
                     </Section>
 
-                    <div className="flex justify-between gap-2 border-t border-line pt-4">
+                    <div className="flex justify-between gap-2">
                         <Button variant="secondary" onClick={() => setStep('map')}>
                             Back
                         </Button>
@@ -397,7 +400,7 @@ export function ImportPage() {
                     </div>
                 </div>
             )}
-        </div>
+        </AdminPage>
     );
 }
 
@@ -416,7 +419,7 @@ function Stepper({ step }: { step: Step }) {
                 <li
                     key={id}
                     aria-current={id === step ? 'step' : undefined}
-                    className={id === step ? 'font-semibold' : 'text-ink-muted'}
+                    className={cn(id === step && 'font-semibold underline decoration-2 underline-offset-8')}
                 >
                     {index + 1}. {label}
                 </li>
@@ -439,7 +442,7 @@ function Preview({ summary }: { summary: ParseSummary }) {
             </p>
             <div className="grid gap-x-8 lg:grid-cols-3">
                 {summary.rows.flatMap(({ question, rowNumber }) => (question ? [{ question, rowNumber }] : [])).slice(0, 3).map(({ question, rowNumber }) => (
-                    <div key={rowNumber} className="border-t border-line py-3">
+                    <div key={rowNumber} className="py-3">
                         <p className="font-semibold leading-snug" lang={langOf(question.stem)}>
                             {question.stem}
                         </p>
@@ -462,10 +465,10 @@ function Preview({ summary }: { summary: ParseSummary }) {
             </div>
 
             {issues.length > 0 && (
-                <ul tabIndex={0} aria-label="Problems in the file" className="max-h-72 overflow-y-auto border-y border-line">
+                <ul tabIndex={0} aria-label="Problems in the file" className="max-h-72 divide-y overflow-y-auto border-t">
                     {issues.slice(0, 60).map((issue, index) => (
-                        <li key={index} className="flex gap-3 border-b border-line py-2 last:border-b-0">
-                            <span className={cn('w-12 shrink-0 font-semibold', issue.level === 'Error' ? 'text-bad' : 'text-warn')}>
+                        <li key={index} className="flex gap-3 py-2">
+                            <span className={cn('w-12 shrink-0 font-semibold', issue.level === 'Error' ? 'text-bad' : 'text-ink')}>
                                 {issue.level}
                             </span>
                             <span className="num shrink-0 text-ink-muted">Row {issue.rowNumber}</span>

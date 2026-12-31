@@ -5,6 +5,7 @@ import { CCE_PATTERN, MONTH_NAMES } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { AdminTest, LabelGroupNode, MagazineSummary } from '@/lib/types';
 import { cn, langOf, plural } from '@/lib/utils';
+import { LabelsSkeleton } from '@/components/Skeletons';
 import {
     Button,
     EmptyState,
@@ -14,19 +15,19 @@ import {
     linkClass,
     LoadError,
     Modal,
-    PageTitle,
     rowClass,
     RowText,
     Section,
     Select,
-    Skeleton,
     Switch,
     Textarea,
 } from '@/components/ui';
 import { MagazineFiles } from './MagazineFiles';
-import { SureButtons, useAdminAction, useAsk } from './shared';
+import { AdminPage, SureButtons, useAdminAction, useAsk } from './shared';
 
 type LabelNode = LabelGroupNode['labels'][number];
+
+const NOTE = 'Select a subject, topic or other label to rename, merge or delete it.';
 
 export function AdminTopics() {
     const labels = useQuery({ queryKey: ['labels'], queryFn: api.labels.tree });
@@ -45,29 +46,43 @@ export function AdminTopics() {
     const error = labels.error ?? tests.error ?? magazines.error;
     if (error) {
         const retry = () => void Promise.all([labels, tests, magazines].filter((query) => query.isError).map((query) => query.refetch()));
-        return <LoadError title="Could not load this page" error={error} onRetry={retry} />;
+        return (
+            <AdminPage title="Topics and tests" note={NOTE}>
+                <LoadError title="Could not load this page" error={error} onRetry={retry} />
+            </AdminPage>
+        );
     }
-    if (!labels.data || !tests.data || !magazines.data) return <Skeleton className="h-96" />;
+    if (!labels.data || !tests.data || !magazines.data) {
+        return (
+            <AdminPage title="Topics and tests" note={NOTE}>
+                <LabelsSkeleton />
+            </AdminPage>
+        );
+    }
 
     const groups = labels.data.groups.filter((group) => group.readOnly);
     const months = magazines.data.magazines.filter(({ shared }) => shared);
 
     return (
-        <>
-            <PageTitle note="Select a subject, topic or other label to rename, merge or delete it.">Topics and tests</PageTitle>
-
+        <AdminPage title="Topics and tests" note={NOTE}>
             {groups.length === 0 && (
-                <EmptyState title="No labels yet" description="Subjects and topics appear here once your questions have them." />
+                <EmptyState
+                    scene="labels"
+                    title="No subjects or topics yet"
+                    description="They come from your questions. Give a question a subject or topic, or upload a CSV that has them, and they are listed here."
+                />
             )}
-            {groups.map((group) => (
+            {groups.map((group, i) => (
                 <Section
+                    rows
                     key={group.id}
+                    onBand={i === 0}
                     title={group.name}
                     action={
                         <Button
                             variant="ghost"
                             size="sm"
-                            className="-mr-3 text-bad"
+                            className={cn('-mr-3', i === 0 ? 'text-on-band outline-on-band hover:bg-band-well' : 'text-bad')}
                             disabled={removeGroup.isPending}
                             onClick={() =>
                                 ask({
@@ -83,13 +98,13 @@ export function AdminTopics() {
                     }
                 >
                     {group.labels.length ? (
-                        <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+                        <ul className="-mb-px grid sm:grid-cols-2 sm:[&>li]:border-r lg:grid-cols-3 [&>li]:-mr-px [&>li]:border-b">
                             {group.labels.map((item) => (
                                 <li key={item.id}>
                                     <button
                                         type="button"
                                         onClick={() => setLabel({ label: item, group })}
-                                        className={cn(rowClass, 'min-h-11 py-1.5 lg:min-h-10')}
+                                        className={cn(rowClass, 'min-h-12 py-1.5 lg:min-h-10')}
                                     >
                                         <span lang={langOf(item.name)}>{item.name}</span>
                                         <span className="num text-ink-muted">{item.questionCount}</span>
@@ -103,7 +118,7 @@ export function AdminTopics() {
                 </Section>
             ))}
 
-            <Section title="Tests">
+            <Section rows title="Tests">
                 {tests.data.tests.map((item) => (
                     <Row
                         key={item.id}
@@ -124,7 +139,7 @@ export function AdminTopics() {
                 {!tests.data.tests.length && <Nothing>Name a test while uploading a CSV to add one.</Nothing>}
             </Section>
 
-            <Section title="Current affairs months">
+            <Section rows title="Current affairs months">
                 {months.map((item) => (
                     <Row
                         key={item.id}
@@ -157,12 +172,12 @@ export function AdminTopics() {
             {label && <LabelEditor key={label.label.id} {...label} onClose={() => setLabel(null)} />}
             {test && <TestEditor key={test.id} test={test} onClose={() => setTest(null)} />}
             {magazine && <MagazineEditor key={magazine.id} magazine={magazine} onClose={() => setMagazine(null)} />}
-        </>
+        </AdminPage>
     );
 }
 
 function Nothing({ children }: { children: ReactNode }) {
-    return <p className="border-t border-line py-3 text-ink-muted">{children}</p>;
+    return <p className="p-4 text-ink-muted">{children}</p>;
 }
 
 function Row({ title, detail, busy, onEdit, onDelete }: {
@@ -173,7 +188,7 @@ function Row({ title, detail, busy, onEdit, onDelete }: {
     onDelete: () => void;
 }) {
     return (
-        <div className="flex flex-wrap items-center justify-between gap-x-6 border-t border-line py-2 last:border-b">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 px-4 py-2">
             <RowText title={<span lang={langOf(title)}>{title}</span>} note={detail} />
             <div className="-ml-3 flex">
                 <Button variant="ghost" size="sm" aria-label={`Edit ${title}`} onClick={onEdit}>

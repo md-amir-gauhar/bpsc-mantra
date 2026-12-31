@@ -48,7 +48,7 @@ export function TopicProgress({ topics }: { topics: Topic[] }) {
                 />
             )}
             {shown.length > 0 && (
-                <ul className="grid gap-x-14 lg:grid-cols-2">
+                <ul className="grid gap-x-10 lg:grid-cols-2">
                     {shown.map((topic) => (
                         <TopicRow key={topic.id} topic={topic} />
                     ))}
@@ -74,14 +74,14 @@ function TopicRow({ topic }: { topic: Topic }) {
     const change = changeText(topic);
 
     return (
-        <li className="flex items-center gap-3 border-b border-line py-3">
+        <li className="flex items-center gap-3 border-b py-3">
             <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-3">
                     <span className="flex min-w-0 flex-wrap items-center gap-x-2">
                         <span lang={langOf(topic.name)} className="font-semibold">
                             {topic.name}
                         </span>
-                        {accuracy(topic) < WEAK_TOPIC.maxAccuracy && <Badge tone="warn">Weak</Badge>}
+                        {accuracy(topic) < WEAK_TOPIC.maxAccuracy && <Badge tone="bad">Weak</Badge>}
                     </span>
                     <b className="num shrink-0">{pct(accuracy(topic))}</b>
                 </div>

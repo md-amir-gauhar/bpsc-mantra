@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AuthProvider } from '@/auth/AuthProvider';
 import { App } from '@/App';
+import { Crash } from '@/components/AppShell';
 import { Motion } from '@/components/Motion';
 import { ApiError } from '@/lib/api';
 import { initPwa } from '@/lib/pwa';
@@ -23,6 +24,8 @@ const queryClient = new QueryClient({
             staleTime: 30_000,
             refetchOnWindowFocus: false,
             retry: (failureCount, error) =>
+                // Without internet, say so at once. It loads again on its own when the connection is back.
+                navigator.onLine &&
                 // Never retry auth or validation failures — they won't fix themselves.
                 !(error instanceof ApiError && error.status >= 400 && error.status < 500) && failureCount < 2,
         },
@@ -39,11 +42,11 @@ function Toasts() {
                     background: 'var(--color-surface)',
                     color: 'var(--color-ink)',
                     borderColor: 'var(--color-edge)',
-                    borderRadius: 4,
+                    borderRadius: 12,
                     fontFamily: 'var(--font-sans)',
                     fontSize: 16,
                 },
-                actionButtonStyle: { background: 'var(--color-brand)', color: 'var(--color-on-brand)', minHeight: 44 },
+                actionButtonStyle: { background: 'var(--color-brand)', color: 'var(--color-on-brand)', minHeight: 48, borderRadius: 10 },
             }}
         />
     );
@@ -55,7 +58,9 @@ createRoot(document.getElementById('root')!).render(
             <AuthProvider>
                 <BrowserRouter>
                     <Motion>
-                        <App />
+                        <Crash>
+                            <App />
+                        </Crash>
                     </Motion>
                     <Toasts />
                 </BrowserRouter>

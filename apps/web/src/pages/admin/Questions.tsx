@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { api } from '@/lib/api';
 import type { AdminQuestion } from '@/lib/types';
 import { cn, langOf, plural } from '@/lib/utils';
-import { Badge, Button, EmptyState, inlineLinkClass, LoadError, PageTitle, Select, Skeleton } from '@/components/ui';
+import { TableSkeleton } from '@/components/Skeletons';
+import { Badge, Button, buttonClass, Card, EmptyState, inlineLinkClass, LoadError, Select } from '@/components/ui';
 import { QuestionEditor } from './QuestionEditor';
-import { Pager, SearchBox, useAdminAction, useAsk, useListParams } from './shared';
+import { AdminPage, Filters, Pager, SearchBox, useAdminAction, useAsk, useListParams } from './shared';
 
 type Action = 'hide' | 'show' | 'delete';
 const DONE: Record<Action, string> = { hide: 'hidden', show: 'shown to learners', delete: 'deleted' };
@@ -61,26 +63,25 @@ export function AdminQuestions() {
     const filtered = filter.show !== 'all' || Boolean(filter.search || filter.labelId || filter.importId);
 
     return (
-        <>
-            <PageTitle
-                note={data ? `${plural(data.total, 'question')}${filtered ? ' match' : ' shared with every learner'}` : 'Loading'}
-                action={<Button onClick={() => setEditing('new')}>Add a question</Button>}
-            >
-                Questions
-            </PageTitle>
-
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_12rem_14rem]">
-                <div className="sm:col-span-2 lg:col-span-1">
-                    <SearchBox label="Search questions" placeholder="Words in the question" value={filter.search} onSearch={(search) => set({ search })} />
-                </div>
-                <Select aria-label="Show" value={filter.show} onChange={(event) => set({ show: event.target.value })}>
+        <AdminPage
+            title="Questions"
+            note={data ? `${plural(data.total, 'question')}${filtered ? ' match' : ' shared with every learner'}` : 'Loading'}
+            action={
+                <Button variant="band" onClick={() => setEditing('new')}>
+                    Add a question
+                </Button>
+            }
+        >
+            <Filters>
+                <SearchBox label="Search questions" placeholder="Words in the question" value={filter.search} onSearch={(search) => set({ search })} />
+                <Select aria-label="Show" className="lg:w-48" value={filter.show} onChange={(event) => set({ show: event.target.value })}>
                     <option value="all">All questions</option>
                     <option value="live">Learners can see</option>
                     <option value="hidden">Hidden</option>
                     <option value="no-topic">No topic</option>
                     <option value="no-explanation">No explanation</option>
                 </Select>
-                <Select aria-label="Label" value={filter.labelId} onChange={(event) => set({ labelId: event.target.value })}>
+                <Select aria-label="Label" className="lg:w-56" value={filter.labelId} onChange={(event) => set({ labelId: event.target.value })}>
                     <option value="">Any label</option>
                     {labels.data?.groups.filter((group) => group.readOnly).map((group) => (
                         <optgroup key={group.id} label={group.name}>
@@ -92,7 +93,7 @@ export function AdminQuestions() {
                         </optgroup>
                     ))}
                 </Select>
-            </div>
+            </Filters>
             {filter.importId && (
                 <p className="text-ink-muted">
                     Only questions from one upload.{' '}
@@ -105,16 +106,26 @@ export function AdminQuestions() {
             {error ? (
                 <LoadError title="Could not load questions" error={error} onRetry={() => void refetch()} />
             ) : !data ? (
-                <Skeleton className="h-96" />
+                <TableSkeleton rows={8} picks />
             ) : !rows.length ? (
                 <EmptyState
+                    scene={filtered ? 'search' : 'questions'}
                     title={filtered ? 'No questions match' : 'No questions yet'}
-                    description={filtered ? 'Try other words or filters.' : 'Add one here, or upload a CSV under Uploads.'}
+                    description={
+                        filtered ? 'Try other words, or set the filters back to all.' : 'Add them one by one here, or many at once from a CSV.'
+                    }
+                    action={
+                        !filtered && (
+                            <Link to="/admin/uploads" className={buttonClass({})}>
+                                Upload a CSV
+                            </Link>
+                        )
+                    }
                 />
             ) : (
-                <div>
-                    <div className="sticky top-0 z-10 flex min-h-12 flex-wrap items-center gap-1 border-b-2 border-ink bg-surface">
-                        <label className="mr-auto flex min-h-11 items-center gap-3 font-semibold">
+                <Card>
+                    <div className="sticky top-0 z-10 flex min-h-12 flex-wrap items-center gap-1 rounded-t-card border-b bg-surface px-4">
+                        <label className="mr-auto flex min-h-12 items-center gap-3 font-semibold">
                             <input
                                 type="checkbox"
                                 className="h-5 w-5 accent-brand"
@@ -143,12 +154,12 @@ export function AdminQuestions() {
                             </>
                         )}
                     </div>
-                    <ul>
+                    <ul className="divide-y">
                         {rows.map((question) => {
                             const answer = question.options.find((option) => option.key === question.correctKey)?.text;
                             return (
-                                <li key={question.id} className="flex items-start border-b border-line py-1.5">
-                                    <label className="-ml-3 grid h-11 w-11 shrink-0 cursor-pointer place-items-center lg:h-8">
+                                <li key={question.id} className="flex items-start px-4 py-1.5">
+                                    <label className="-ml-3 grid size-12 shrink-0 cursor-pointer place-items-center lg:h-8">
                                         <input
                                             type="checkbox"
                                             aria-label={`Select: ${question.stem.slice(0, 80)}`}
@@ -173,7 +184,7 @@ export function AdminQuestions() {
                                             </p>
                                         </div>
                                         <div className="mt-1 flex flex-wrap content-start items-center gap-x-2 gap-y-1 text-sm text-ink-muted lg:mt-0">
-                                            {question.hiddenAt && <Badge tone="warn">Hidden</Badge>}
+                                            {question.hiddenAt && <Badge tone="bad">Hidden</Badge>}
                                             {!question.explanation && <Badge>No explanation</Badge>}
                                             <span>{question.labels.map(({ name }) => name).join(', ')}</span>
                                             {question.learners > 0 && <span>Answered by {plural(question.learners, 'learner')}</span>}
@@ -192,7 +203,7 @@ export function AdminQuestions() {
                             );
                         })}
                     </ul>
-                </div>
+                </Card>
             )}
             {data && <Pager page={page} pageSize={data.pageSize} total={data.total} onPage={(next) => set({ page: String(next) })} />}
 
@@ -205,6 +216,6 @@ export function AdminQuestions() {
                     onClose={() => setEditing(null)}
                 />
             )}
-        </>
+        </AdminPage>
     );
 }

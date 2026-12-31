@@ -1,13 +1,14 @@
 import { memo, useEffect, useRef, useState } from 'react';
+import { Flag } from 'lucide-react';
 import { NOT_ATTEMPTED } from '@mantra/shared';
 import type { Answers } from '@/lib/attemptStore';
 import type { PlayableQuestion } from '@/lib/types';
 import { cn, formatMarks } from '@/lib/utils';
-import { Tabs } from '@/components/ui';
+import { Ledger, Tabs } from '@/components/ui';
 
 type Show = 'all' | 'blank' | 'marked';
 
-/** Every question as a bubble, the way the answer sheet shows them. */
+/** Every question as a numbered square: filled when answered, dashed when a blank costs marks. */
 export const QuestionList = memo(function QuestionList({
     questions,
     answers,
@@ -71,17 +72,18 @@ export const QuestionList = memo(function QuestionList({
                                 .join(', ')}
                             onClick={() => onPick(position)}
                             className={cn(
-                                'num relative grid h-11 w-11 scroll-my-16 place-content-center rounded-full text-[15px] font-semibold leading-none lg:h-[38px] lg:w-[38px] lg:text-sm lg:leading-none',
-                                answered && 'bg-brand text-on-brand',
-                                skipped && 'border-2 border-ink-muted bg-raised',
-                                !answered && !skipped && (blankMarks > 0 ? 'border-2 border-dashed border-warn text-warn' : 'border-2 border-edge'),
-                                position === index && 'outline-3 outline-offset-2 outline-ink',
+                                'num relative grid h-12 scroll-my-16 place-content-center rounded-control border text-base/none font-semibold',
+                                answered && 'border-brand bg-brand text-on-brand',
+                                skipped && 'border-ink-muted bg-raised',
+                                !answered && !skipped && 'border-edge',
+                                !answered && !skipped && blankMarks > 0 && 'border-2 border-dashed',
+                                position === index && 'outline-2 outline-offset-2 outline-ink',
                             )}
                         >
                             {position + 1}
-                            {skipped && <span className="text-sm leading-none">E</span>}
+                            {skipped && <span className="text-sm/none">E</span>}
                             {answer?.markedForReview && (
-                                <span className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-surface bg-ink" />
+                                <Flag className="absolute -right-1.5 -top-1.5 size-5 rounded-full bg-review p-1 text-surface" />
                             )}
                         </button>
                     );
@@ -90,7 +92,7 @@ export const QuestionList = memo(function QuestionList({
             {!visible.length && <p className="py-4 text-ink-muted">{show === 'marked' ? 'You have not marked any.' : 'None left.'}</p>}
             {marked > 0 && show !== 'marked' && (
                 <p className="mt-4 flex items-center gap-2 text-sm text-ink-muted">
-                    <span className="h-2.5 w-2.5 rounded-full bg-ink" /> Marked to look at again
+                    <Flag className="size-4 text-review" /> Marked to look at again
                 </p>
             )}
         </>
@@ -103,29 +105,23 @@ export function countAnswers(questions: PlayableQuestion[], answers: Answers) {
     return { answered: chosen.length - skipped, skipped, blank: questions.length - chosen.length };
 }
 
-/** What E and a blank each do to the score, side by side. */
+/** What E and a blank each do to the score. */
 export function Counts({ questions, answers, blankMarks }: { questions: PlayableQuestion[]; answers: Answers; blankMarks: number }) {
     const { answered, skipped, blank } = countAnswers(questions, answers);
     return (
-        <dl className={cn('grid gap-2', blankMarks > 0 ? 'grid-cols-3' : 'grid-cols-2')}>
-            <Count className="border-brand" label="Answered" value={answered} />
-            {blankMarks > 0 && <Count className="border-ink-muted" label="E chosen" value={skipped} note="0 marks" />}
-            <Count
-                className={cn(blankMarks > 0 ? 'border-dashed border-warn' : 'border-edge', blankMarks > 0 && blank > 0 && 'text-warn')}
-                label={blankMarks > 0 ? 'Blank' : 'Not answered'}
-                value={blank}
-                note={blankMarks > 0 ? (blank ? `${formatMarks(-blank * blankMarks)} if left` : '0 marks') : undefined}
-            />
-        </dl>
-    );
-}
-
-function Count({ label, value, note, className }: { label: string; value: number; note?: string; className: string }) {
-    return (
-        <div className={cn('flex flex-col border-t-[3px] pt-1.5', className)}>
-            <dt className="order-2 font-semibold leading-snug">{label}</dt>
-            <dd className="num order-1 text-2xl font-semibold leading-none">{value}</dd>
-            {note && <dd className="num order-3 text-sm">{note}</dd>}
-        </div>
+        <Ledger
+            rows={[
+                { label: 'Answered', value: answered },
+                ...(blankMarks > 0 ? [{ label: 'E chosen, 0 marks', value: skipped }] : []),
+                {
+                    label:
+                        blankMarks > 0
+                            ? `Blank${blank ? `, ${formatMarks(-blank * blankMarks)} if left` : ''}`
+                            : 'Not answered',
+                    value: blank,
+                    tone: blankMarks > 0 && blank > 0 ? 'bad' : undefined,
+                },
+            ]}
+        />
     );
 }

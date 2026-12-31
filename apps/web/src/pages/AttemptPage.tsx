@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronLeft, Clock, Flag, LayoutGrid, Smartphone, TriangleAlert } from 'lucide-react';
+import { Check, ChevronLeft, CircleCheck, Clock, Flag, LayoutGrid, Smartphone, TriangleAlert } from 'lucide-react';
 import { NOT_ATTEMPTED } from '@mantra/shared';
 import { useAuth } from '@/auth/AuthProvider';
 import { api, ApiError } from '@/lib/api';
@@ -18,12 +18,15 @@ import {
 } from '@/lib/attemptStore';
 import { useOnline } from '@/lib/pwa';
 import type { SavedAnswer } from '@/lib/types';
-import { cn, formatClock, formatMarks, plural } from '@/lib/utils';
+import { bringIntoSight, cn, formatClock, formatMarks, langOf, plural } from '@/lib/utils';
+import { PlainPage } from '@/components/AppShell';
 import { BookmarkButton } from '@/components/BookmarkButton';
-import { Pop, Reveal } from '@/components/Motion';
-import { Bubble, Explanation, Options, QuestionNote, QuestionScreen, Stem } from '@/components/Question';
+import { Pop } from '@/components/Motion';
+import { RollingNumber } from '@/components/Numbers';
+import { ComesBack, Options, QuestionNote, QuestionScreen, Result, Stem } from '@/components/Question';
 import { countAnswers, Counts, QuestionList } from '@/components/QuestionList';
-import { Button, LoadError, Modal, Skeleton } from '@/components/ui';
+import { QuestionSkeleton } from '@/components/Skeletons';
+import { Button, LoadError, Modal } from '@/components/ui';
 
 const EMPTY: AnswerState = { selectedKey: null, timeSpentMs: 0, markedForReview: false, guessed: false };
 
@@ -61,25 +64,22 @@ export function AttemptPage() {
     });
 
     if (data?.attempt.state === 'submitted') return <Navigate to={`/attempt/${id}/result`} replace />;
+    if (isPending) return <QuestionSkeleton />;
     if (data?.questions.length) return <Player key={id} paper={data} saved={data.saved} owner={owner} />;
 
     return (
-        <main className="mx-auto max-w-[720px] px-4 py-6">
-            {isPending ? (
-                <div className="space-y-3">
-                    <Skeleton className="h-6 w-40" />
-                    <Skeleton className="h-24" />
-                    <Skeleton className="h-60" />
-                </div>
-            ) : (
-                <>
-                    <LoadError title="Could not open this set" error={error} onRetry={() => void refetch()} />
-                    <Button variant="ghost" className="mt-3" onClick={() => navigate('/')}>
-                        Home
+        <PlainPage title="Your set">
+            <LoadError
+                title="Could not open this set"
+                error={error}
+                onRetry={() => void refetch()}
+                more={
+                    <Button variant="secondary" onClick={() => navigate('/')}>
+                        Go to Home
                     </Button>
-                </>
-            )}
-        </main>
+                }
+            />
+        </PlainPage>
     );
 }
 
@@ -200,10 +200,12 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
     pick.current = goTo;
     const onPick = useCallback((next: number) => pick.current(next), []);
 
+    const result = useRef<HTMLDivElement>(null);
     const select = (key: string) => {
         if (shown || timeUp || key === answer.selectedKey) return;
         change(current.id, { selectedKey: key }, visitMs());
         enteredAt.current = Date.now();
+        if (!timed) requestAnimationFrame(() => bringIntoSight(result.current));
     };
 
     const toggleMark = () => {
@@ -279,6 +281,7 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
 
     const { answered, skipped, blank } = countAnswers(questions, answers);
     const last = index === questions.length - 1;
+
     const list = (
         <QuestionList
             questions={questions}
@@ -290,13 +293,17 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
         />
     );
     const previous = (
-        <Button variant="secondary" className="w-12 shrink-0 px-0" disabled={index === 0} onClick={() => goTo(index - 1)} aria-label="Previous question">
-            <ChevronLeft className="h-5 w-5" />
+        <Button variant="secondary" size="icon" className="shrink-0" disabled={index === 0} onClick={() => goTo(index - 1)} aria-label="Previous question">
+            <ChevronLeft className="size-6" />
         </Button>
     );
     const next = (
-        <Button className="min-w-[84px] shrink-0" onClick={() => (last ? setDialog('finish') : goTo(index + 1))}>
-            {last ? (timed ? 'Submit' : 'Finish') : 'Next'}
+        <Button
+            variant={timed || shown || last ? 'primary' : 'secondary'}
+            className={timed ? 'min-w-[84px] shrink-0' : 'flex-1'}
+            onClick={() => (last ? setDialog('finish') : goTo(index + 1))}
+        >
+            {last ? (timed ? 'Submit' : 'Finish') : timed ? 'Next' : shown ? 'Next question' : 'Skip'}
         </Button>
     );
 
@@ -308,27 +315,39 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
                 questionId={current.id}
                 position={index}
                 progress={(answered + skipped) / questions.length}
+                exam={timed}
                 header={
-                    <>
-                        {deadline !== null ? (
-                            <Countdown deadline={deadline} onTimeUp={onTimeUp} />
-                        ) : (
-                            <p className="min-w-0 flex-1 truncate font-semibold">{attempt.testTitle}</p>
-                        )}
-                        {deadline !== null && <p className="hidden min-w-0 flex-1 truncate text-ink-muted sm:block">{attempt.testTitle}</p>}
+                    timed ? (
+                        <>
+                            {deadline !== null && <Countdown deadline={deadline} onTimeUp={onTimeUp} />}
+                            <p lang={langOf(attempt.testTitle)} className="hidden min-w-0 flex-1 truncate text-ink-muted sm:block">
+                                {attempt.testTitle}
+                            </p>
+                            <Button
+                                variant="ghost"
+                                className="num ml-auto shrink-0 px-2 text-ink lg:hidden"
+                                aria-label={`Question list, ${answered + skipped} of ${questions.length} done`}
+                                onClick={() => setDialog('list')}
+                            >
+                                <LayoutGrid className="size-5 text-ink-muted" /> {answered + skipped} done
+                            </Button>
+                            <Button variant="ghost" className="shrink-0 px-2 sm:px-4" onClick={() => setDialog('finish')}>
+                                Submit
+                            </Button>
+                        </>
+                    ) : (
                         <Button
                             variant="ghost"
-                            size="sm"
-                            className={cn('num ml-auto shrink-0 px-2', timed && 'lg:hidden')}
-                            aria-label={`Question list, ${answered + skipped} of ${questions.length} done`}
+                            className="num shrink-0 px-3 text-ink md:-mr-3"
+                            aria-label={`Question ${index + 1} of ${questions.length}. Open the question list`}
                             onClick={() => setDialog('list')}
                         >
-                            <LayoutGrid className="h-5 w-5" /> {answered + skipped}/{questions.length}
+                            <span className="flex">
+                                <RollingNumber value={index + 1} />/{questions.length}
+                            </span>
+                            <LayoutGrid className="size-5 text-ink-muted" />
                         </Button>
-                        <Button variant="ghost" size="sm" className="shrink-0 px-2" onClick={() => setDialog('finish')}>
-                            {timed ? 'Submit' : 'Finish'}
-                        </Button>
-                    </>
+                    )
                 }
                 aside={timed && list}
                 footer={
@@ -343,17 +362,18 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
                                         aria-pressed={answer.selectedKey === NOT_ATTEMPTED}
                                         onClick={() => select(NOT_ATTEMPTED)}
                                         className={cn(
-                                            'flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded border px-2 text-left leading-tight',
-                                            answer.selectedKey === NOT_ATTEMPTED ? 'border-brand bg-pick' : 'border-edge hover:bg-raised',
+                                            'flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-control border px-2 text-left leading-tight sm:px-3',
+                                            answer.selectedKey === NOT_ATTEMPTED ? 'border-brand bg-pick ring-1 ring-brand' : 'border-edge hover:bg-raised',
                                         )}
                                     >
-                                        <Bubble key={current.id} live mark={answer.selectedKey === NOT_ATTEMPTED ? 'picked' : 'plain'}>
-                                            {skipLetter}
-                                        </Bubble>
+                                        <span className="w-4 shrink-0 text-center font-semibold">{skipLetter}</span>
                                         <span>
                                             <span className="block font-semibold">Not attempted</span>
                                             <span className="block text-sm">0 marks</span>
                                         </span>
+                                        {answer.selectedKey === NOT_ATTEMPTED && (
+                                            <CircleCheck aria-hidden="true" className="ml-auto size-5 shrink-0 text-brand" />
+                                        )}
                                     </button>
                                 ) : (
                                     <span className="flex-1" />
@@ -362,47 +382,37 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
                             </div>
                         </>
                     ) : (
-                        <div className="flex items-center gap-3 px-4 py-2.5">
+                        <div className="flex gap-2 px-4 py-2.5">
                             {previous}
-                            <p className="flex-1 text-[15px] leading-snug" role="status">
-                                {!shown ? (
-                                    <span className="text-ink-muted">Choose an answer, or skip it.</span>
-                                ) : answer.selectedKey === current.correctKey ? (
-                                    <b className="text-good">Right.</b>
-                                ) : (
-                                    <>
-                                        <b className="text-bad">Wrong.</b> It comes back in Revise.
-                                    </>
-                                )}
-                            </p>
                             {next}
                         </div>
                     )
                 }
             >
-                <div className="mb-3 flex min-h-11 items-center justify-between gap-2">
-                    <div className="text-sm leading-snug">
-                        <p className="num text-ink-muted">
-                            Question {index + 1} of {questions.length}
-                        </p>
+                <div className="flex min-h-12 items-center justify-between gap-2">
+                    <div className="num flex min-w-0 flex-wrap gap-x-3 text-sm text-ink-muted">
+                        {timed && (
+                            <p>
+                                Question {index + 1} of {questions.length}
+                            </p>
+                        )}
                         <SaveNote state={saving} started={answered + skipped > 0} />
                     </div>
-                    <div className="-mr-2 flex">
+                    <div className="-mr-3 flex shrink-0">
                         {timed && (
                             <Button
                                 variant="ghost"
-                                size="sm"
-                                className="px-2"
+                                className={cn('px-3', answer.markedForReview ? 'text-review' : 'text-ink-muted')}
                                 aria-pressed={answer.markedForReview}
                                 onClick={toggleMark}
                             >
                                 <Pop on={answer.markedForReview}>
-                                    <Flag className={cn('h-5 w-5', answer.markedForReview && 'fill-current')} />
+                                    <Flag className={cn('size-5', answer.markedForReview && 'fill-current')} />
                                 </Pop>
                                 {answer.markedForReview ? 'Marked' : 'Mark'}
                             </Button>
                         )}
-                        <BookmarkButton question={current} />
+                        <BookmarkButton iconOnly question={current} />
                     </div>
                 </div>
                 <Stem>{current.stem}</Stem>
@@ -412,22 +422,27 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
                     correctKey={shown ? current.correctKey : undefined}
                     onSelect={select}
                 />
-                {shown && (
-                    <Reveal>
-                        <Explanation>{current.explanation}</Explanation>
-                        <div className="-ml-3 mt-3 [&>div]:ml-3 [&>p]:mb-1 [&>p]:ml-3">
+                <div aria-live="polite" ref={result} className="scroll-mb-24">
+                    {shown && (
+                        <Result question={current} selected={answer.selectedKey!}>
+                            {answer.selectedKey !== current.correctKey && <ComesBack>Comes back tomorrow in Revision</ComesBack>}
                             <QuestionNote key={current.id} questionId={current.id} />
-                        </div>
-                    </Reveal>
-                )}
-                <p className="mt-6 hidden text-sm text-ink-muted lg:block">
+                        </Result>
+                    )}
+                </div>
+                <p className="mt-4 hidden text-sm text-ink-muted lg:block">
                     Keys: {current.options.map((option) => option.key).join(' ')}
                     {blankMarks > 0 && skipLetter === 'E' && ' E'} to answer, N next, P previous{timed && ', M mark'}, G question list
                 </p>
             </QuestionScreen>
 
-            <Modal open={dialog === 'list'} onClose={() => setDialog(null)} title="Questions" size="lg">
+            <Modal open={dialog === 'list'} onClose={() => setDialog(null)} title="Questions">
                 {list}
+                {!timed && (
+                    <Button variant="secondary" className="mt-5 w-full" onClick={() => setDialog('finish')}>
+                        Finish this set
+                    </Button>
+                )}
             </Modal>
 
             <Modal
@@ -496,7 +511,7 @@ function finishText(timed: boolean, blank: number, blankMarks: number): string {
 
 function NotSubmitted({ error, waiting }: { error: Error | null; waiting?: boolean }) {
     return (
-        <p role="alert" className="mt-4 rounded bg-warn-soft px-3 py-2.5 text-warn">
+        <p role="alert" className="mt-4 rounded-control bg-bad-soft px-3 py-2.5 text-bad">
             <b>Not submitted yet.</b>{' '}
             {error instanceof ApiError && error.status < 500
                 ? error.message
@@ -524,8 +539,8 @@ function Countdown({ deadline, onTimeUp }: { deadline: number; onTimeUp: () => v
             role="timer"
             aria-label="Time left"
             className={cn(
-                'num flex shrink-0 items-center gap-1.5 rounded px-2 py-1 text-[17px] font-semibold',
-                left < 60_000 ? 'bg-bad-soft text-bad' : left < 300_000 && 'bg-warn-soft text-warn',
+                'num flex shrink-0 items-center gap-1.5 rounded-control px-2 py-1.5 text-lg/snug font-semibold',
+                left < 300_000 && 'bg-bad-soft text-bad',
             )}
         >
             <Clock className="h-[18px] w-[18px]" />
@@ -550,7 +565,7 @@ function Cost({
     return (
         <p
             role="status"
-            className={cn('px-4 py-1.5 text-[15px]', selectedKey === null && blankMarks > 0 ? 'bg-warn-soft text-warn' : 'bg-raised')}
+            className={cn('border-b px-4 py-1.5 text-sm', selectedKey === null && blankMarks > 0 && 'text-bad')}
         >
             {selectedKey === null ? (
                 <>
@@ -582,7 +597,7 @@ function SaveNote({ state, started }: { state: Saving; started: boolean }) {
     }
     if (state === 'saving') return <p className={cn(look, 'text-ink-muted')}>Saving</p>;
     return state === 'phone' ? (
-        <p className={cn(look, 'text-warn')}>
+        <p className={cn(look, 'text-ink')}>
             <Smartphone className="h-4 w-4" /> Saved on phone
         </p>
     ) : (

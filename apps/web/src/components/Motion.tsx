@@ -1,9 +1,6 @@
 import type { ReactNode } from 'react';
 import { domAnimation, LazyMotion, m, MotionConfig } from 'framer-motion';
 
-/** A quick, springy arrival, for a bubble or an icon the learner has just tapped. */
-export const pop = { type: 'spring', stiffness: 600, damping: 26 } as const;
-
 /**
  * Movement answers something the learner did, and never makes them wait. The rules are in DESIGN.md.
  * Use `m` from framer-motion, not `motion`, which brings the whole library.

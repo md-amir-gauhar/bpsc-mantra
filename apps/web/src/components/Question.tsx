@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { AnimatePresence, m } from 'framer-motion';
-import { NotebookPen, X } from 'lucide-react';
+import { m } from 'framer-motion';
+import { CircleCheck, CircleX, NotebookPen, RotateCcw, X, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import type { QuestionOption } from '@/lib/types';
 import { cn, langOf } from '@/lib/utils';
-import { pop } from '@/components/Motion';
-import { Button, Progress, Textarea } from '@/components/ui';
+import { Marked } from '@/components/Marker';
+import { Reveal } from '@/components/Motion';
+import { Button, Card, Progress, Textarea } from '@/components/ui';
 
 /** The one question screen. Practice, revision and mocks fill in the header, the footer and what follows the options. */
 export function QuestionScreen({
@@ -17,6 +18,7 @@ export function QuestionScreen({
     position,
     progress,
     progressFrom,
+    exam,
     header,
     footer,
     aside,
@@ -31,6 +33,8 @@ export function QuestionScreen({
     progress: number;
     /** Where the bar was on the last question, when this screen is new for each one. */
     progressFrom?: number;
+    /** A mock needs its top row for the clock, so the bar goes under it. */
+    exam?: boolean;
     header: ReactNode;
     /** Stays at the bottom of the screen, always the same height for one kind of session. */
     footer?: ReactNode;
@@ -39,37 +43,49 @@ export function QuestionScreen({
     children: ReactNode;
 }) {
     const before = useRef(position);
-    const from = position < before.current ? -16 : 16;
+    const from = position < before.current ? -24 : 24;
     useEffect(() => {
         before.current = position;
     }, [position]);
+    const bar = <Progress value={progress} from={progressFrom} label="Questions done in this set" className={exam ? 'h-1 rounded-none' : undefined} />;
 
     return (
         <div className="flex min-h-dvh flex-col">
-            <header className="sticky top-0 z-30 bg-surface">
-                <div className="mx-auto flex h-14 items-center gap-1 pl-1 pr-3 sm:gap-2 sm:px-4">
-                    <Button variant="ghost" size="icon" className="shrink-0 text-ink" onClick={onClose} aria-label={closeLabel}>
-                        <X className="h-5 w-5" />
+            <header className="sticky top-0 z-30 border-b bg-surface">
+                <div className={cn('mx-auto flex h-14 items-center gap-2 px-1', !exam && 'max-w-[752px] md:px-4')}>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className={cn('shrink-0 text-ink', !exam && 'md:-ml-3')}
+                        onClick={onClose}
+                        aria-label={closeLabel}
+                    >
+                        <X className="size-6" />
                     </Button>
+                    {!exam && bar}
                     {header}
                 </div>
-                <Progress value={progress} from={progressFrom} />
+                {exam && bar}
             </header>
             <div className="flex flex-1">
                 <div className="flex min-w-0 flex-1 flex-col">
-                    <main className="mx-auto w-full max-w-[720px] flex-1 overflow-x-clip px-4 pb-6 pt-4 lg:pt-8">
+                    <main className="mx-auto w-full max-w-[752px] flex-1 overflow-x-clip px-4 pb-6 pt-2 lg:pt-6">
+                        {/* After Transition Panel by Motion Primitives (MIT, https://motion-primitives.com). */}
                         <m.div key={questionId} initial={{ opacity: 0, x: from }} animate={{ opacity: 1, x: 0 }}>
                             {children}
                         </m.div>
                     </main>
                     {footer && (
-                        <div className="sticky bottom-0 z-20 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
-                            <div className="mx-auto max-w-[720px]">{footer}</div>
+                        <div className="sticky bottom-0 z-20 border-t bg-surface pb-[env(safe-area-inset-bottom)]">
+                            <div className="mx-auto max-w-[752px]">{footer}</div>
                         </div>
                     )}
                 </div>
                 {aside && (
-                    <aside className="sticky top-15 hidden h-[calc(100dvh-3.75rem)] w-[340px] shrink-0 overflow-y-auto border-l border-line p-5 lg:block xl:w-[460px]">
+                    <aside
+                        aria-label="Questions"
+                        className="sticky top-[61px] hidden h-[calc(100dvh-61px)] w-[360px] shrink-0 overflow-y-auto border-l bg-surface p-5 lg:block xl:w-[420px]"
+                    >
                         {aside}
                     </aside>
                 )}
@@ -78,67 +94,29 @@ export function QuestionScreen({
     );
 }
 
-export function Stem({ children }: { children: string }) {
-    const hindi = langOf(children);
+/** Numbered statements are set lighter than the question they belong to, so a long one stays readable. */
+export function Stem({ children, as: Tag = 'h1' }: { children: string; as?: 'h1' | 'h2' | 'div' }) {
     return (
-        <h1
-            lang={hindi}
-            className={cn(
-                'whitespace-pre-line font-semibold [overflow-wrap:anywhere]',
-                hindi ? 'text-[20px] leading-[1.6]' : 'text-[19px] leading-normal',
-            )}
-        >
-            {children}
-        </h1>
+        <Tag lang={langOf(children)} className="text-lg font-semibold [overflow-wrap:anywhere]">
+            {children.split('\n').map((line, i) => {
+                const [, number, rest] = /^(\d+\.)\s+(.*)$/.exec(line) ?? [];
+                return number ? (
+                    <span key={i} className="flex gap-2 py-0.5 font-normal">
+                        <span className="num shrink-0">{number}</span> <span className="min-w-0">{rest}</span>
+                    </span>
+                ) : (
+                    <span key={i} className="block min-h-2">
+                        {line}
+                    </span>
+                );
+            })}
+        </Tag>
     );
 }
 
-export type Mark = 'plain' | 'picked' | 'right' | 'wrong';
+type Mark = 'plain' | 'picked' | 'right' | 'wrong' | 'rest';
 
-const fills = { picked: 'bg-brand', right: 'bg-good', wrong: 'bg-bad' } as const;
-
-/** A circle with a letter, filled the way an answer sheet is. `live` ones fill as they are tapped. */
-export function Bubble({
-    mark,
-    live,
-    className,
-    children,
-}: {
-    mark: Mark;
-    live?: boolean;
-    className?: string;
-    children: ReactNode;
-}) {
-    return (
-        <span
-            className={cn(
-                'relative grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full border-2 text-[15px] font-semibold',
-                mark === 'plain' && 'border-edge',
-                mark === 'picked' && 'border-brand text-on-brand',
-                mark === 'right' && 'border-good text-canvas',
-                mark === 'wrong' && 'border-bad text-canvas',
-                mark !== 'plain' && !live && fills[mark],
-                className,
-            )}
-        >
-            {live && (
-                <AnimatePresence initial={false}>
-                    {mark !== 'plain' && (
-                        <m.span
-                            initial={{ scale: 0 }}
-                            animate={{ scale: 1 }}
-                            exit={{ scale: 0, transition: { duration: 0.12 } }}
-                            transition={pop}
-                            className={cn('absolute -inset-px rounded-full', fills[mark])}
-                        />
-                    )}
-                </AnimatePresence>
-            )}
-            <span className={live ? 'relative' : undefined}>{children}</span>
-        </span>
-    );
-}
-
+/** Full-width answers. The verdict is a word, an icon and a border as well as a colour. */
 export function Options({
     options,
     selected,
@@ -154,11 +132,11 @@ export function Options({
     disabled?: boolean;
 }) {
     return (
-        <ul aria-label="Options" className="-mx-4 mt-5 border-t border-line">
+        <ul aria-label="Options" className="mt-5 space-y-2">
             {options.map((option) => {
                 const picked = option.key === selected;
                 const right = option.key === correctKey;
-                const mark: Mark = right ? 'right' : picked ? (correctKey ? 'wrong' : 'picked') : 'plain';
+                const mark: Mark = right ? 'right' : picked ? (correctKey ? 'wrong' : 'picked') : correctKey ? 'rest' : 'plain';
                 return (
                     <li key={option.key}>
                         <button
@@ -167,33 +145,33 @@ export function Options({
                             disabled={disabled || Boolean(correctKey) || !onSelect}
                             onClick={() => onSelect?.(option.key)}
                             className={cn(
-                                'flex min-h-14 w-full items-center gap-3 border-b border-line px-4 py-2.5 text-left',
-                                mark === 'plain' && 'enabled:hover:bg-raised',
-                                mark === 'picked' && 'bg-pick',
-                                mark === 'right' && 'bg-good-soft',
-                                mark === 'wrong' && 'bg-bad-soft',
+                                'relative isolate flex min-h-14 w-full items-center gap-3 overflow-hidden rounded-control border bg-surface px-4 py-2.5 text-left',
+                                mark === 'plain' && 'border-edge enabled:hover:border-brand enabled:hover:bg-pick',
+                                mark === 'picked' && 'border-brand bg-pick ring-1 ring-brand',
+                                mark === 'right' && 'border-good ring-1 ring-good',
+                                mark === 'wrong' && 'border-bad ring-1 ring-bad',
+                                mark === 'rest' && 'text-ink-muted',
                             )}
                         >
-                            <m.span
-                                initial={false}
-                                animate={{ x: mark === 'wrong' ? [0, -4, 4, -2, 0] : 0 }}
-                                transition={{ duration: 0.3 }}
-                            >
-                                <Bubble mark={mark} live>
-                                    {option.key}
-                                </Bubble>
-                            </m.span>
-                            <span lang={langOf(option.text)} className="min-w-0 flex-1 leading-normal [overflow-wrap:anywhere]">
+                            {(mark === 'right' || mark === 'wrong') && (
+                                <span className={cn('wipe absolute inset-0 -z-10', mark === 'right' ? 'bg-good-soft' : 'bg-bad-soft')} />
+                            )}
+                            <span className={cn('w-4 shrink-0 font-semibold', mark === 'plain' && 'text-ink-muted', mark === 'picked' && 'text-brand')}>
+                                {option.key}
+                            </span>
+                            <span lang={langOf(option.text)} className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                                 {option.text}
                             </span>
-                            {correctKey && (right || picked) && (
-                                <m.span
-                                    initial={{ opacity: 0, x: 8 }}
-                                    animate={{ opacity: 1, x: 0 }}
-                                    className={cn('shrink-0 text-sm font-semibold', right ? 'text-good' : 'text-bad')}
-                                >
-                                    {right ? (picked ? 'You are right' : 'Right answer') : 'Your answer'}
-                                </m.span>
+                            {mark === 'picked' && <CircleCheck aria-hidden="true" className="size-5 shrink-0 text-brand" />}
+                            {mark === 'right' && (
+                                <Verdict icon={CircleCheck} className="text-good">
+                                    {picked ? 'Your answer' : 'Right answer'}
+                                </Verdict>
+                            )}
+                            {mark === 'wrong' && (
+                                <Verdict icon={CircleX} className="text-bad">
+                                    Your answer
+                                </Verdict>
                             )}
                         </button>
                     </li>
@@ -203,12 +181,60 @@ export function Options({
     );
 }
 
-export function Explanation({ children }: { children: string | null | undefined }) {
-    if (!children) return null;
+function Verdict({ icon: Icon, className, children }: { icon: LucideIcon; className: string; children: string }) {
     return (
-        <p lang={langOf(children)} className="mt-4 whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">
-            <b lang="en">Why: </b>
-            {children}
+        <span className={cn('flex shrink-0 items-center gap-1.5 text-sm font-semibold', className)}>
+            {children} <Icon className="size-5" />
+        </span>
+    );
+}
+
+/** What happened and why, straight after an answer. `children` say what comes next. */
+export function Result({
+    question,
+    selected,
+    className,
+    children,
+}: {
+    question: { correctKey?: string; options: QuestionOption[]; explanation?: string | null };
+    selected: string;
+    className?: string;
+    children?: ReactNode;
+}) {
+    const right = selected === question.correctKey;
+    return (
+        <Reveal>
+            <Card className={cn('mt-4 p-4', className)}>
+                <h2 className={cn('flex items-center gap-2 text-lg/snug font-semibold', right ? 'text-good' : 'text-bad')}>
+                    {right ? <CircleCheck className="size-6 shrink-0" /> : <CircleX className="size-6 shrink-0" />}
+                    {right ? 'Correct' : `Wrong. The answer is ${question.correctKey}`}
+                </h2>
+                <Explanation question={question} />
+                {children && <div className="mt-3 border-t pt-1 [&>button]:-ml-3">{children}</div>}
+            </Card>
+        </Reveal>
+    );
+}
+
+/** The reason, with the answer's own words marked in it where they appear. */
+export function Explanation({
+    question: { correctKey, options, explanation },
+}: {
+    question: { correctKey?: string; options: QuestionOption[]; explanation?: string | null };
+}) {
+    if (!explanation) return null;
+    return (
+        <p lang={langOf(explanation)} className="relative isolate mt-2 whitespace-pre-line text-base/relaxed [overflow-wrap:anywhere]">
+            <Marked text={explanation} find={options.find((option) => option.key === correctKey)?.text ?? ''} />
+        </p>
+    );
+}
+
+/** When a question returns, always in the colour of revision. */
+export function ComesBack({ children }: { children: ReactNode }) {
+    return (
+        <p className="flex min-h-12 items-center gap-2 text-sm text-review">
+            <RotateCcw className="size-4 shrink-0" /> {children}
         </p>
     );
 }
