@@ -144,9 +144,6 @@ other database, and use stand-ins for R2 and Razorpay.
 | `pnpm db:push` | Pushes the schema straight to the database |
 | `pnpm db:studio` | Opens Drizzle Studio |
 
-The landing page shows real app screens. To retake them, run the app with dev sign-in and a sample learner
-who has some history, then `node apps/web/scripts/landing-screens.mjs http://localhost:5173 <their email>`.
-
 ## How the pieces fit
 
 **Questions, not tests, are the unit of memory.** A test is a view over your question bank, so review
