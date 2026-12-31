@@ -1,7 +1,7 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, Clock, LayoutGrid } from 'lucide-react';
+import { ArrowRight, ChevronDown, Clock, LayoutGrid } from 'lucide-react';
 import { CCE_PATTERN, FREE_LIMITS, planLength, rupees } from '@mantra/shared';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -68,9 +68,13 @@ export function LandingPage() {
                             <div data-exam="bpsc_tre">
                                 <Ticket title="BPSC TRE" note="Teacher Recruitment Exam" count={96} unit={DAYS} />
                                 <p className="mt-5 text-2xl font-bold">Today</p>
-                                <ol className="divide-y">
+                                <ol className="mt-1">
                                     <PlanStep status="done" title="18 questions revised" />
-                                    <PlanStep status="now" title="Practise 12 new questions" detail="Not tried before" />
+                                    <PlanStep status="now" title="Practise 12 new questions" detail="Not tried before">
+                                        <span aria-hidden="true" className={buttonClass({}, 'mt-4 w-full')}>
+                                            Start practice <ArrowRight className="size-5" strokeWidth={2.25} />
+                                        </span>
+                                    </PlanStep>
                                     <PlanStep status="later" title="Take this week's mock" detail="2 hours" />
                                 </ol>
                             </div>
@@ -98,28 +102,30 @@ export function LandingPage() {
                     />
                 </div>
                 <div className="bg-exam text-on-exam">
-                    <div className={cn(WIDTH, 'py-20 lg:py-32')}>
-                        <h2 className="max-w-[14ch] text-display font-bold tracking-[-0.03em]">Your story isn't over.</h2>
+                    <div className={cn(WIDTH, 'py-24 lg:py-40')}>
+                        <h2 className="rise max-w-[14ch] text-display font-bold tracking-[-0.03em]">Your story isn't over.</h2>
                         <p className="mt-5 text-xl font-semibold">Start with today's questions.</p>
                         <GoogleButton onCard className={cn(GOOGLE, 'mt-8')} />
                     </div>
                 </div>
 
-                <section className={cn(WIDTH, 'py-16 lg:py-24')}>
-                    <h2 className="text-2xl font-bold">Free and Pro</h2>
-                    <p className="mt-2 max-w-[56ch] text-ink-muted">
-                        {earlyAccess
-                            ? 'The app is in early access, so everything in Pro is open to everyone for now, free of charge.'
-                            : `Start on Free. Pro removes the daily limits and adds mocks and deeper analysis.${onSale === false ? ' It is not on sale yet.' : ''}`}
-                    </p>
-                    <div className="mt-6">
+                <section className={cn(WIDTH, 'grid-page py-16 lg:py-28')}>
+                    <div className="lg:col-span-4">
+                        <h2 className="text-2xl font-bold">Free and Pro</h2>
+                        <p className="mt-3 max-w-[56ch] text-ink-muted">
+                            {earlyAccess
+                                ? 'The app is in early access, so everything in Pro is open to everyone for now, free of charge.'
+                                : `Start on Free. Pro removes the daily limits and adds mocks and deeper analysis.${onSale === false ? ' It is not on sale yet.' : ''}`}
+                        </p>
+                    </div>
+                    <div className="lg:col-span-8">
                         <PlanCards price={price} />
                     </div>
                 </section>
 
-                <section className={cn(WIDTH, 'pb-16 lg:pb-24')}>
-                    <h2 className="text-2xl font-bold">Before you start</h2>
-                    <div className="mt-3 max-w-[760px] divide-y border-y">
+                <section className={cn(WIDTH, 'grid-page gap-y-4 pb-16 lg:pb-28')}>
+                    <h2 className="text-2xl font-bold lg:col-span-4">Before you start</h2>
+                    <div className="divide-y border-y lg:col-span-8">
                         {questions(earlyAccess, onSale).map(({ q, a }) => (
                             <details key={q} className="group">
                                 <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-lg/snug font-semibold [&::-webkit-details-marker]:hidden">
@@ -157,66 +163,142 @@ const DAYS = (
 
 const order = (i: number) => ({ '--i': i }) as CSSProperties;
 
-/** From the back to the front. `soon` are not in the app yet. */
-const DECK: { code: string; name: string; colour?: string; exam?: string; soon?: boolean }[] = [
+interface DeckCard {
+    code: string;
+    name: string;
+    colour?: string;
+    exam?: string;
+    /** Not in the app yet. */
+    soon?: boolean;
+}
+
+/** From the back to the front, where the last one is the learner's own. */
+const DECK: DeckCard[] = [
     { code: 'UPSC CSE', name: 'Civil Services', colour: 'bg-bad-solid text-paper', soon: true },
     { code: 'IBPS PO', name: 'Probationary Officer', colour: 'bg-good-solid text-paper', soon: true },
     { code: 'SSC CGL', name: 'Combined Graduate Level', colour: 'bg-review-solid text-paper', soon: true },
     { code: 'BSSC', name: 'Graduate or Inter Level', exam: 'bssc' },
     { code: 'BPSC CCE', name: 'Combined Competitive Exam', exam: 'bpsc_cce' },
 ];
+const FRONT = {
+    code: 'BPSC TRE',
+    name: 'Teacher Recruitment Exam',
+    count: 108,
+    facts: [
+        { label: 'Today', value: '20 questions' },
+        { label: 'Time', value: 'About 10 min' },
+    ],
+};
 
 function Opening() {
     return (
-        <div className={cn(WIDTH, 'grid items-center gap-x-16 gap-y-10 pb-16 pt-5 lg:grid-cols-[1.25fr_1fr] lg:pb-24 lg:pt-10')}>
-            <div>
-                <h1 className="text-display font-bold tracking-[-0.03em]">Pick your exam. Know what to do today.</h1>
-                <p className="mt-5 max-w-[32ch] text-lg text-ink-muted lg:text-stem">
-                    Daily practice, timed mocks, and revision that brings back what you got wrong.
-                </p>
-                <GoogleButton className={cn(GOOGLE, 'mt-6')} />
-                <p className="mt-3 text-sm text-ink-muted">Free to start. Your first questions are a minute away.</p>
-            </div>
-            <div>
-                <ul className="lg:mx-auto lg:max-w-[440px]">
-                    {DECK.map(({ code, name, colour, exam, soon }, i) => (
-                        <li
-                            key={code}
-                            data-exam={exam}
-                            style={order(i)}
-                            className={cn('deal -mb-6 flex items-start justify-between gap-3 rounded-t-card px-5 pb-10 pt-4', colour ?? 'bg-exam text-on-exam')}
-                        >
-                            <span>
-                                <b className="block text-xl font-bold">{code}</b>
-                                <span className="block opacity-90">{name}</span>
-                            </span>
-                            {soon && <span className="mt-0.5 rounded-[10px] border-[1.5px] px-2.5 py-0.5 text-sm font-semibold" style={{ borderColor: 'currentColor' }}>Soon</span>}
-                        </li>
-                    ))}
-                    <li data-exam="bpsc_tre" className="deal" style={order(DECK.length)}>
-                        <Ticket
-                            title="BPSC TRE"
-                            note="Teacher Recruitment Exam"
-                            count={108}
-                            unit={DAYS}
-                            facts={[
-                                { label: 'Today', value: '20 questions' },
-                                { label: 'Time', value: 'About 10 min' },
-                            ]}
-                        />
-                    </li>
-                </ul>
-                <p className="mt-3 text-center text-sm text-ink-muted">The numbers are an example. You set your own date and target.</p>
+        <div className="overflow-x-clip">
+            <div className={cn(WIDTH, 'grid-page items-center pb-16 pt-6 lg:min-h-[calc(100svh-4rem)] lg:pb-20 lg:pt-10')}>
+                <div className="stagger lg:col-span-7">
+                    <h1 className="text-display font-bold tracking-[-0.035em]">Pick your exam. Know what to do today.</h1>
+                    <p className="arrive mt-6 max-w-[34ch] text-stem text-ink-muted lg:text-xl/snug">
+                        Daily practice, timed mocks, and revision that brings back what you got wrong.
+                    </p>
+                    <div className="arrive mt-7">
+                        <GoogleButton className={GOOGLE} />
+                    </div>
+                    <p className="arrive mt-3 text-sm text-ink-muted">Free to start. Your first questions are a minute away.</p>
+                </div>
+                <div className="lg:col-span-5">
+                    <Deck />
+                    <p className="relative mt-3 text-center text-sm text-ink-muted lg:mt-8">The numbers are an example. You set your own date and target.</p>
+                </div>
             </div>
         </div>
+    );
+}
+
+/** The exam cards. A capable phone or computer turns them into a deep drawer of cards once the page can be read. */
+function Deck() {
+    const canvas = useRef<HTMLCanvasElement>(null);
+    const front = useRef<HTMLLIElement>(null);
+    const [deep, setDeep] = useState(false);
+
+    useEffect(() => {
+        if (!isCapable()) return;
+        let stop: (() => void) | null = null;
+        let gone = false;
+        const start = async () => {
+            const { openDrawer } = await import('@/lib/drawer');
+            if (gone || !front.current || !canvas.current) return;
+            const looks = [...front.current.parentElement!.children].map((card) => getComputedStyle(card.matches('[data-front]') ? card.firstElementChild! : card));
+            const cards = [...DECK, { ...FRONT, ticket: { count: String(FRONT.count), unit: ['days', 'to go'] as [string, string], facts: FRONT.facts } }];
+            stop = await openDrawer(
+                canvas.current,
+                front.current,
+                cards.map((card, i) => ({ ...card, colour: looks[i]!.backgroundColor, ink: looks[i]!.color })),
+                () => setDeep(false),
+            );
+            if (gone) stop?.();
+            else setDeep(Boolean(stop));
+        };
+        // After the headline, the button and the flat cards are on screen.
+        const wait = setTimeout(() => void start().catch(() => setDeep(false)), 900);
+        return () => {
+            gone = true;
+            clearTimeout(wait);
+            stop?.();
+        };
+    }, []);
+
+    return (
+        <div className="relative lg:mx-auto lg:max-w-[440px]">
+            <ul className={cn(deep && 'opacity-0')}>
+                {DECK.map(({ code, name, colour, exam, soon }, i) => (
+                    <li
+                        key={code}
+                        data-exam={exam}
+                        style={order(i)}
+                        className={cn('deal -mb-6 flex items-start justify-between gap-3 rounded-t-card px-5 pb-10 pt-4', colour ?? 'bg-exam text-on-exam')}
+                    >
+                        <span>
+                            <b className="block text-xl font-bold">{code}</b>
+                            <span className="block opacity-90">{name}</span>
+                        </span>
+                        {soon && <span className="mt-0.5 rounded-[10px] border-[1.5px] px-2.5 py-0.5 text-sm font-semibold" style={{ borderColor: 'currentColor' }}>Soon</span>}
+                    </li>
+                ))}
+                <li ref={front} data-front="" data-exam="bpsc_tre" className="deal" style={order(DECK.length)}>
+                    <Ticket title={FRONT.code} note={FRONT.name} count={FRONT.count} unit={DAYS} facts={FRONT.facts} />
+                </li>
+            </ul>
+            <canvas
+                ref={canvas}
+                aria-hidden="true"
+                className={cn(
+                    'pointer-events-none absolute -left-4 -top-12 h-[calc(100%+6rem)] w-[calc(100%+2rem)] lg:-left-28 lg:-top-32 lg:h-[calc(100%+13rem)] lg:w-[calc(100%+7rem+max(2.5rem,(100vw-70rem)/2))]',
+                    !deep && 'opacity-0',
+                )}
+            />
+        </div>
+    );
+}
+
+/** Strong enough to draw the drawer without slowing the page, on a connection that will not notice it. */
+function isCapable(): boolean {
+    const { connection, deviceMemory = 8, hardwareConcurrency = 8 } = navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+        deviceMemory?: number;
+    };
+    return (
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+        !connection?.saveData &&
+        (connection?.effectiveType ?? '4g') === '4g' &&
+        deviceMemory >= 4 &&
+        hardwareConcurrency >= 4
     );
 }
 
 /** One thing that happens to Ravi. Large words first, then one picture. */
 function Moment({ title, text, art, children }: { title: ReactNode; text?: string; art: ReactNode; children?: ReactNode }) {
     return (
-        <section className={cn(WIDTH, 'grid items-center gap-x-20 gap-y-9 py-16 lg:min-h-[78vh] lg:grid-cols-2 lg:py-24 lg:even:[&>*:first-child]:order-2')}>
-            <div className="min-w-0">
+        <section className={cn(WIDTH, 'group/moment grid-page items-center py-16 lg:min-h-[86vh] lg:py-24')}>
+            <div className="lg:col-span-6 lg:row-start-1 lg:group-even/moment:col-start-7">
                 <h2 className="rise max-w-[15ch] text-story font-bold tracking-[-0.025em]">{title}</h2>
                 {text && (
                     <p className="rise mt-5 max-w-[38ch] text-lg lg:text-stem" style={order(2)}>
@@ -225,7 +307,7 @@ function Moment({ title, text, art, children }: { title: ReactNode; text?: strin
                 )}
                 {children}
             </div>
-            <div className="rise min-w-0" style={order(1)}>
+            <div className="rise lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:group-even/moment:col-start-1" style={order(1)}>
                 {art}
             </div>
         </section>
@@ -286,10 +368,12 @@ const NOTES = [
 
 function Notes() {
     return (
-        <div role="img" aria-label="Eight lines of notes. The first is clear, and each one after it is fainter." className="mx-auto max-w-[460px] rounded-card bg-paper px-5 py-3 text-on-paper">
+        <div role="img" aria-label="Eight lines of notes. The first is clear, and each one after it is fainter." className="notes mx-auto max-w-[460px] rounded-card bg-paper px-5 py-3 text-on-paper">
             {NOTES.map((note, i) => (
                 <p key={note} className="border-b py-2.5 text-lg/snug font-semibold last:border-0" style={{ borderColor: '#e3e4ea' }}>
-                    <span style={{ opacity: Math.max(0.05, 1 - i * 0.15) }}>{note}</span>
+                    <span className="forget block" style={{ ...order(i), opacity: Math.max(0.05, 1 - i * 0.15) }}>
+                        {note}
+                    </span>
                 </p>
             ))}
         </div>
@@ -304,7 +388,7 @@ function Sums() {
     ];
     return (
         <div className="mx-auto max-w-[460px]">
-            <p aria-hidden="true" className="num text-[clamp(150px,22vw,260px)]/[0.8] font-bold tracking-[-0.05em] text-marker">
+            <p aria-hidden="true" className="num text-numeral font-bold tracking-[-0.05em] text-marker">
                 −2
             </p>
             <dl className="mt-10 border-t border-night-muted/40">
@@ -319,11 +403,16 @@ function Sums() {
     );
 }
 
+/** The sizes a phone would use, whatever screen this is on. */
+const PHONE_TYPE = { '--text-xl': '24px', '--text-2xl': '34px', '--text-count': '100px' } as CSSProperties;
+
 /** A piece of the real app, at the size of a phone. */
 function Phone({ label, children }: { label: string; children: ReactNode }) {
     return (
         <figure className="mx-auto max-w-[380px]">
-            <div className="overflow-clip rounded-[36px] border-[8px] border-ink-solid bg-canvas p-4">{children}</div>
+            <div style={PHONE_TYPE} className="still overflow-clip rounded-[36px] border-[8px] border-ink-solid bg-canvas p-4">
+                {children}
+            </div>
             <figcaption className="mt-3 text-center text-sm text-ink-muted">{label}.</figcaption>
         </figure>
     );
@@ -401,11 +490,13 @@ function Mock() {
                         <LayoutGrid className="size-5 text-ink-muted" /> 28 done
                     </span>
                 </div>
-                <div className="num mt-4 grid grid-cols-6 gap-2 font-semibold">
+                <div className="paper num mt-4 grid grid-cols-6 gap-2 font-semibold">
                     {Array.from({ length: 42 }, (_, i) => (
                         <span
                             key={i}
+                            style={order(i)}
                             className={cn(
+                                !BLANK.has(i) && 'fill-in',
                                 'grid h-11 place-items-center rounded-[12px] border',
                                 i === 33 && 'outline-2 outline-offset-2 outline-ink',
                                 BLANK.has(i) ? 'border-dashed border-edge' : 'border-brand bg-brand text-on-brand',
@@ -424,12 +515,12 @@ function Mock() {
 function Scores() {
     return (
         <figure>
-            <div role="img" aria-label="Scores of nine mocks. Some are lower than the one before, and the last is the highest." className="flex h-64 items-end gap-2 border-b-2 border-ink lg:h-80 lg:gap-3">
+            <div role="img" aria-label="Scores of nine mocks. Some are lower than the one before, and the last is the highest." className="scores flex h-64 items-end gap-2 border-b-2 border-ink lg:h-80 lg:gap-3">
                 {[38, 46, 41, 55, 60, 47, 66, 58, 78].map((height, i, all) => (
                     <span
                         key={i}
-                        className={cn('flex-1 rounded-t-[10px]', height < (all[i - 1] ?? 0) ? 'bg-bad-solid' : i === all.length - 1 ? 'bg-brand' : 'bg-line')}
-                        style={{ height: `${height}%` }}
+                        className={cn('grow-up flex-1 rounded-t-[10px]', height < (all[i - 1] ?? 0) ? 'bg-bad-solid' : i === all.length - 1 ? 'bg-brand' : 'bg-line')}
+                        style={{ ...order(i), height: `${height}%` }}
                     />
                 ))}
             </div>
