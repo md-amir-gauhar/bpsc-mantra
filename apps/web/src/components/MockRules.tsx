@@ -33,11 +33,11 @@ export function MockRules({
                 rows={[
                     { label: 'Right answer', value: `+${formatMarks(CCE_PATTERN.marksPerCorrect)}`, tone: 'good' },
                     { label: 'Wrong answer', value: `−${formatMarks(CCE_PATTERN.negativeMarks)}`, tone: 'bad' },
-                    { label: 'Left blank', value: `−${formatMarks(CCE_PATTERN.blankMarks)}`, tone: 'warn' },
+                    { label: 'Left blank', value: `−${formatMarks(CCE_PATTERN.blankMarks)}`, tone: 'bad' },
                     { label: 'E, Not attempted', value: '0' },
                 ]}
             />
-            <p className="mt-3 rounded bg-warn-soft px-3 py-2.5 text-warn">
+            <p className="mt-3 rounded-control bg-bad-soft px-3 py-2.5 text-bad">
                 <b>A blank loses marks. E does not.</b> If you cannot answer a question, choose E.
             </p>
             <p className="mt-3 text-ink-muted">

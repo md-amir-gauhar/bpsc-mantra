@@ -7,14 +7,14 @@ import { CCE_PATTERN, examMinutes, type SmartFilter } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { PracticeLabel, TestSummary } from '@/lib/types';
 import { useQuickTest } from '@/lib/useQuickTest';
-import { cn, formatMarks, langOf, pct, plural } from '@/lib/utils';
+import { formatMarks, langOf, pct, plural } from '@/lib/utils';
 import { DrillRow } from '@/components/DrillRow';
 import { ProOnly } from '@/components/Pro';
 import { MockRules, type Mock } from '@/components/MockRules';
 import { relativeDay } from '@/components/Heatmap';
 import { useLimits, useMe } from '@/lib/useMe';
 import { FilterPanel } from '@/components/FilterPanel';
-import { Button, Input, Label, LoadError, Modal, PageTitle, rowClass, RowText, Section, Skeleton, Switch } from '@/components/ui';
+import { Button, Card, Input, Label, LoadError, Modal, Page, rowClass, RowText, Section, Skeleton, Switch } from '@/components/ui';
 
 export function TestsPage() {
     const navigate = useNavigate();
@@ -28,26 +28,24 @@ export function TestsPage() {
     const nothing = !tests.data && !mocks.data && tests.isError && mocks.isError;
 
     return (
-        <div className="space-y-6">
-            <PageTitle
+        <Page
+                title="Mocks"
                 note="Timed papers, marked the way BPSC marks them."
                 action={
                     <div className="flex gap-2">
                         {!limits && (
-                            <Button size="sm" variant="secondary" onClick={() => setBuilderOpen(true)}>
+                            <Button size="sm" variant="band" onClick={() => setBuilderOpen(true)}>
                                 Build your own
                             </Button>
                         )}
                         {isAdmin && (
-                            <Button size="sm" variant="secondary" onClick={() => navigate('/import')}>
+                            <Button size="sm" variant="band" onClick={() => navigate('/import')}>
                                 Upload a paper
                             </Button>
                         )}
                     </div>
                 }
-            >
-                Mocks
-            </PageTitle>
+        >
 
             {nothing ? (
                 <LoadError
@@ -56,19 +54,19 @@ export function TestsPage() {
                     onRetry={() => void Promise.all([me.refetch(), tests.refetch(), mocks.refetch()])}
                 />
             ) : (
-                <>
+                <div className="space-y-7">
                     <ProOnly feature="mocks">
                         <Mocks />
                     </ProOnly>
-                    <div className="grid items-start gap-x-14 gap-y-6 lg:grid-cols-2">
+                    <div className="grid items-start gap-x-6 gap-y-7 lg:grid-cols-2 [&>*:only-child]:col-span-full">
                         <Results />
                         <SavedTests />
                     </div>
-                </>
+                </div>
             )}
 
             <SmartTestBuilder open={builderOpen} onClose={() => setBuilderOpen(false)} />
-        </div>
+        </Page>
     );
 }
 
@@ -93,13 +91,12 @@ function SavedTests() {
     if (!data.tests.length) return null;
 
     return (
-        <Section title="Saved papers and your own tests">
-            <ul>
+        <Section rows title="Saved papers and your own tests">
                 {data.tests.map((test) => (
-                    <li key={test.id} className="flex items-center border-t border-line">
-                        <Link to={`/tests/${test.id}`} className={cn(rowClass, 'border-t-0')}>
+                    <div key={test.id} className="flex items-center">
+                        <Link to={`/tests/${test.id}`} className={rowClass}>
                             <RowText title={<span lang={langOf(test.title)}>{test.title}</span>} note={testNote(test)} />
-                            <ChevronRight className="h-5 w-5 shrink-0 text-brand" />
+                            <ChevronRight className="size-5 shrink-0 text-ink-muted" />
                         </Link>
                         {(!test.shared || isAdmin) && (
                             <Button
@@ -112,9 +109,8 @@ function SavedTests() {
                                 <Trash2 className="h-5 w-5" />
                             </Button>
                         )}
-                    </li>
+                    </div>
                 ))}
-            </ul>
             <Modal
                 open={Boolean(deleting)}
                 onClose={() => setDeleting(null)}
@@ -172,8 +168,9 @@ function Mocks() {
 
     return (
         <>
-            <Section title="Full mock">
-                <p className="max-w-[60ch] text-ink-muted">
+            <Card className="p-4 lg:p-6">
+                <h2 className="text-xl font-semibold">Full mock</h2>
+                <p className="mt-0.5 max-w-[60ch] text-ink-muted">
                     {CCE_PATTERN.questions} questions in {CCE_PATTERN.durationMinutes / 60} hours, as in the BPSC CCE prelims.
                     {total < CCE_PATTERN.questions &&
                         ` This opens once the question bank has ${CCE_PATTERN.questions} questions. It has ${total} now.`}
@@ -184,27 +181,27 @@ function Mocks() {
                 </p>
                 {total >= CCE_PATTERN.questions && (
                     <Button
-                        className="mt-4 w-full sm:w-auto"
+                        className="mt-4 w-full sm:w-auto sm:min-w-64"
                         onClick={() => setMock(paper('Full-length mock', [], CCE_PATTERN.questions))}
                     >
                         Take a full mock
                     </Button>
                 )}
-            </Section>
+            </Card>
 
-            <div className="grid items-start gap-x-14 gap-y-6 lg:grid-cols-2">
-            <PaperList
-                title="Previous-year papers"
-                papers={usable(papers).map((label) => paper(label.name, [label.id], Math.min(label.total, CCE_PATTERN.questions)))}
-                onPick={setMock}
-            />
-            <PaperList
-                title="By subject"
-                papers={usable(subjects).map((label) =>
-                    paper(`${label.name} mock`, [label.id], Math.min(label.total, SUBJECT_MOCK_SIZE)),
-                )}
-                onPick={setMock}
-            />
+            <div className="mt-7 grid items-start gap-x-6 gap-y-7 empty:hidden lg:grid-cols-2">
+                <PaperList
+                    title="Previous-year papers"
+                    papers={usable(papers).map((label) => paper(label.name, [label.id], Math.min(label.total, CCE_PATTERN.questions)))}
+                    onPick={setMock}
+                />
+                <PaperList
+                    title="By subject"
+                    papers={usable(subjects).map((label) =>
+                        paper(`${label.name} mock`, [label.id], Math.min(label.total, SUBJECT_MOCK_SIZE)),
+                    )}
+                    onPick={setMock}
+                />
             </div>
 
             <MockRules
@@ -240,7 +237,7 @@ function Results() {
     if (!submitted.length) return null;
 
     return (
-        <Section title="Your results">
+        <Section rows title="Your results">
             {(all ? submitted : submitted.slice(0, RESULTS_SHOWN)).map((attempt) => (
                 <Link key={attempt.id} to={`/attempt/${attempt.id}/result`} className={rowClass}>
                     <RowText
@@ -256,7 +253,7 @@ function Results() {
                 </Link>
             ))}
             {!all && submitted.length > RESULTS_SHOWN && (
-                <Button variant="ghost" size="sm" className="-ml-3" onClick={() => setAll(true)}>
+                <Button variant="ghost" className="w-full rounded-none" onClick={() => setAll(true)}>
                     Show all {submitted.length}
                 </Button>
             )}
@@ -267,7 +264,7 @@ function Results() {
 function PaperList({ title, papers, onPick }: { title: string; papers: Mock[]; onPick: (mock: Mock) => void }) {
     if (!papers.length) return null;
     return (
-        <Section title={title}>
+        <Section rows title={title}>
             {papers.map((mock) => (
                 <DrillRow
                     key={mock.labelIds[0]}
@@ -339,7 +336,7 @@ function SmartTestBuilder({ open, onClose }: { open: boolean; onClose: () => voi
 
                 <FilterPanel value={filter} onChange={setFilter} />
 
-                <div className="border-y border-line py-1">
+                <div className="divide-y border-y">
                     <Switch checked={timed} onChange={setTimed} label="Timed at exam pace" />
                     <Switch checked={negative} onChange={setNegative} label="Exam marking: −1/3 for a wrong answer or a blank" />
                 </div>

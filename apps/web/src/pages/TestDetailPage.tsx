@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { useLimits } from '@/lib/useMe';
 import { useStartAttempt } from '@/lib/useStartAttempt';
 import { formatMarks, langOf, plural } from '@/lib/utils';
-import { BackLink, Badge, Button, Choices, Ledger, LoadError, PageTitle, Section, Skeleton } from '@/components/ui';
+import { BackLink, Badge, Button, Card, Choices, Ledger, LoadError, Page, Section, Skeleton } from '@/components/ui';
 
 export function TestDetailPage() {
     const { id = '' } = useParams();
@@ -17,13 +17,23 @@ export function TestDetailPage() {
     const { data, isLoading, error, refetch } = useQuery({ queryKey: ['test', id], queryFn: () => api.tests.get(id) });
     const start = useStartAttempt();
 
-    if (isLoading) return <Skeleton className="h-96 max-w-[720px]" />;
+    const back = (
+        <BackLink onBand to="/tests">
+            Mocks
+        </BackLink>
+    );
+    if (isLoading) {
+        return (
+            <Page tabs={back}>
+                <Skeleton className="h-96" />
+            </Page>
+        );
+    }
     if (!data) {
         return (
-            <>
-                <BackLink to="/tests">Mocks</BackLink>
+            <Page tabs={back}>
                 <LoadError title="Could not load this test" error={error} onRetry={() => void refetch()} />
-            </>
+            </Page>
         );
     }
 
@@ -33,15 +43,14 @@ export function TestDetailPage() {
         test.kind === 'smart' ? Math.min(test.availableQuestions, test.filter?.limit ?? 25) : test.questionCount;
 
     return (
-        <div className="max-w-[720px] space-y-5">
-            <div>
-                <BackLink to="/tests">Mocks</BackLink>
-                <PageTitle note={test.description && <span className="[overflow-wrap:anywhere]">{test.description}</span>}>
-                    <span lang={langOf(test.title)}>{test.title}</span>
-                </PageTitle>
-            </div>
-
-            <Section title="How do you want to take it?">
+        <Page
+            back={back}
+            title={<span lang={langOf(test.title)}>{test.title}</span>}
+            note={test.description && <span className="[overflow-wrap:anywhere]">{test.description}</span>}
+            className="grid items-start gap-x-6 gap-y-7 lg:grid-cols-[1.35fr_1fr]"
+        >
+            <Card className="p-4 lg:p-6">
+                <h2 className="mb-3 text-xl font-semibold">How do you want to take it?</h2>
                 <Choices<AttemptMode>
                     label="How do you want to take it?"
                     value={mode}
@@ -60,12 +69,12 @@ export function TestDetailPage() {
                     ]}
                 />
                 {mode === 'exam' && Boolean(blankMarks) && (
-                    <p className="mt-3 rounded bg-warn-soft px-3 py-2.5 text-warn">
+                    <p className="mt-3 rounded-control bg-bad-soft px-3 py-2.5 text-bad">
                         <b>A blank loses marks. E does not.</b> If you cannot answer a question, choose E.
                     </p>
                 )}
                 <Button
-                    className="mt-4 w-full sm:w-auto"
+                    className="mt-4 w-full"
                     loading={start.isPending}
                     disabled={usable === 0}
                     onClick={() => start.mutate({ testId: id, mode })}
@@ -73,9 +82,9 @@ export function TestDetailPage() {
                     {mode === 'exam' ? 'Start the exam' : 'Start practice'}
                 </Button>
                 {usable === 0 && <p className="mt-2 text-ink-muted">No questions match this test right now.</p>}
-            </Section>
+            </Card>
 
-            <Section title="About this test">
+            <Section onBand="lg" title="About this test">
                 <Ledger
                     rows={[
                         { label: 'Questions', value: usable },
@@ -95,6 +104,6 @@ export function TestDetailPage() {
                     </p>
                 )}
             </Section>
-        </div>
+        </Page>
     );
 }
