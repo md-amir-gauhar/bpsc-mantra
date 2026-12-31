@@ -59,8 +59,8 @@ Reading sizes never change. From `text-xl` up, sizes grow with the screen, so th
 |---|---|---|
 | `text-sm` | 15 | Supporting text. Nothing is smaller |
 | `text-base` | 16 | Body, rows |
-| `text-lg` | 18 | Question text, options, main button |
-| `text-stem` | 20 | Question text on a wide screen, landing text |
+| `text-lg` | 18 | Options, main button |
+| `text-stem` | 20 | Question text, landing text |
 | `text-xl` | 24 to 28 | Section and card heading |
 | `text-2xl` | 34 to 46 | Page title |
 | `text-figure` | 42 to 56 | A number in a tile |
