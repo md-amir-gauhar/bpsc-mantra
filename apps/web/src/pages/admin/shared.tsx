@@ -31,7 +31,7 @@ const TABS = [
 
 /** The tabs come first here, so they stay put however long the note under a title is. */
 export function AdminPage(props: { title: string; note?: ReactNode; action?: ReactNode; children: ReactNode }) {
-    return <Page back={<div className="pb-1"><PageTabs label="Admin" tabs={TABS} /></div>} className="space-y-6" {...props} />;
+    return <Page back={<div className="pb-3 lg:pb-5"><PageTabs label="Admin" tabs={TABS} /></div>} className="space-y-6" {...props} />;
 }
 
 /** Search and filters, above the list they change. */

@@ -69,8 +69,8 @@ function Practice() {
 
     return (
         <>
-            <div className="grid items-start gap-x-6 gap-y-7 lg:grid-cols-2">
-                <div className="space-y-7">
+            <div className="grid items-start gap-x-6 gap-y-8 lg:grid-cols-2 stagger">
+                <div className="stagger space-y-8">
                     <Card className="divide-y overflow-hidden">
                         <div className="p-4 lg:p-5">
                             <h2 className="text-xl font-bold">Quick start</h2>
@@ -139,7 +139,7 @@ function Practice() {
                     <FreePractice />
                 </div>
 
-                <div className="space-y-7">
+                <div className="stagger space-y-8">
                     {(data.subjects.length > 0 || looseTopics.length > 0) && (
                         <Section rows title="By subject and topic">
                             {data.subjects.map((subject) => {

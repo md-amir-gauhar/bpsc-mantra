@@ -99,7 +99,7 @@ function Revision() {
             <DueMonths months={months} />
         </>
     );
-    if (data.nextSession === 0) return <div className="space-y-7">{parts}</div>;
+    if (data.nextSession === 0) return <div className="stagger space-y-8">{parts}</div>;
 
     return (
         <WithTicket

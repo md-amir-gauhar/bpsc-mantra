@@ -55,8 +55,8 @@ function Marker({ children }: { children: ReactNode }) {
                     <path
                         key={i}
                         d={shape(line, i + 1)}
-                        className="fill-marker-ink"
-                        style={{ clipPath: `inset(-20px ${drawn ? '-20px' : '100%'} -20px -20px)`, transition: `clip-path 480ms ${EASE} ${250 + i * 420}ms` }}
+                        className="fill-marker-ink motion-reduce:transition-none!"
+                        style={{ transformBox: 'fill-box', transformOrigin: 'left', transform: `scaleX(${drawn ? 1 : 0})`, transition: `transform 480ms ${EASE} ${250 + i * 420}ms` }}
                     />
                 ))}
             </svg>

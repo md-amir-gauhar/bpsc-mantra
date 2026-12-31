@@ -163,7 +163,7 @@ export function AppShell() {
                         }
                     >
                         <span className="relative">
-                            <Icon className="size-6 group-aria-[current]:stroke-[2.5]" strokeWidth={1.75} />
+                            <Icon className="size-6 tick-here group-aria-[current]:stroke-[2.5]" strokeWidth={1.75} />
                             {to === '/review' && dueNow > 0 && (
                                 <span className="num absolute -top-1.5 left-4 rounded-full bg-review-solid px-1.5 text-sm/5 font-semibold text-paper">
                                     {dueNow > 99 ? '99+' : dueNow}

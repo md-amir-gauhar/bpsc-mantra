@@ -75,7 +75,7 @@ function Group({ title, items }: { title: string; items: Item[] }) {
     return (
         <section>
             <h2 className="mb-3 text-xl font-bold">{title}</h2>
-            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-4">
+            <div className="grid grid-cols-2 gap-2.5 stagger lg:grid-cols-4 lg:gap-6">
                 {items.map(({ label, value, to, gap }) => {
                     const content = (
                         <>
@@ -83,12 +83,12 @@ function Group({ title, items }: { title: string; items: Item[] }) {
                                 {label}
                                 {to && <ChevronRight className="-mr-1 size-5 shrink-0" />}
                             </span>
-                            <b className={cn('num mt-6 block text-[40px]/none font-bold tracking-[-0.02em]', !(gap && value > 0) && 'text-ink')}>
+                            <b className={cn('num mt-6 block text-figure font-bold tracking-[-0.02em]', !(gap && value > 0) && 'text-ink')}>
                                 {value.toLocaleString('en-IN')}
                             </b>
                         </>
                     );
-                    const look = cn('block rounded-card p-4 lg:p-5', gap && value > 0 ? 'bg-bad-soft text-bad' : 'bg-raised text-ink-muted');
+                    const look = cn('arrive lean block rounded-card p-4 lg:p-5', gap && value > 0 ? 'bg-bad-soft text-bad' : 'bg-raised text-ink-muted');
                     return to ? (
                         <Link key={label} to={to} className={cn(look, 'hover:ring-1 hover:ring-edge')}>
                             {content}

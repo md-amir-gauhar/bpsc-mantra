@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Check, ChevronRight, Eraser, Shuffle, Target } from 'lucide-react';
@@ -13,7 +14,7 @@ import { relativeDay } from '@/components/Heatmap';
 import { MonthActions } from '@/components/Month';
 import { RollingNumber } from '@/components/Numbers';
 import { HomeSkeleton } from '@/components/Skeletons';
-import { Button, buttonClass, EmptyState, linkClass, LoadError, Page, RowText, Section, Ticket } from '@/components/ui';
+import { Button, buttonClass, EmptyState, linkClass, LoadError, Page, Progress, RowText, Section, Ticket } from '@/components/ui';
 
 const MAX_SET = 50;
 const MOCK_EVERY_DAYS = 7;
@@ -56,12 +57,12 @@ export function DashboardPage() {
     }
 
     return (
-        <Page className="grid items-start gap-x-10 gap-y-7 lg:grid-cols-[1fr_420px]">
-            <div className="lg:col-start-2">{exam}</div>
-            <div className="lg:col-start-1 lg:row-span-2 lg:row-start-1">
+        <Page className="grid-page">
+            <div className="lg:col-span-5 lg:col-start-8">{exam}</div>
+            <div className="lg:col-span-7 lg:col-start-1 lg:row-span-2 lg:row-start-1">
                 <TodaysPlan data={data} revision={revision.data} today={today} />
             </div>
-            <div className="space-y-8 lg:col-start-2">
+            <div className="stagger space-y-8 lg:col-span-5 lg:col-start-8">
                 <ShortSessions leeches={data.review.leeches} tried={data.bank.attempted > 0} />
                 <CurrentAffairs months={data.magazines} />
             </div>
@@ -215,23 +216,27 @@ function TodaysPlan({ data, revision, today }: { data: Dashboard; revision?: Rev
                 )}
             </div>
 
+            {total > 0 && <Progress value={answered / total} className="mt-3" />}
+
             {done.length + steps.length > 0 && (
-                <ol className="mt-1 divide-y">
+                <ol className="stagger mt-3">
                     {done.map((title) => (
                         <PlanStep key={title} status="done" title={title} />
                     ))}
-                    {now && <PlanStep {...now} status="now" />}
+                    {now && (
+                        <PlanStep {...now} status="now">
+                            <Button className="mt-4 w-full" loading={quickTest.isPending} onClick={now.run}>
+                                {now.action} <ArrowRight className="size-5" strokeWidth={2.25} />
+                            </Button>
+                        </PlanStep>
+                    )}
                     {later.map((step) => (
                         <PlanStep key={step.title} {...step} status="later" disabled={quickTest.isPending} />
                     ))}
                 </ol>
             )}
 
-            {now ? (
-                <Button className="mt-4 w-full" loading={quickTest.isPending} onClick={now.run}>
-                    {now.action} <ArrowRight className="size-5" strokeWidth={2.25} />
-                </Button>
-            ) : (
+            {!now && (
                 <>
                     <p className="mt-2 text-ink-muted">
                         {left === 0
@@ -253,7 +258,7 @@ function TodaysPlan({ data, revision, today }: { data: Dashboard; revision?: Rev
     );
 }
 
-/** One line of the day. Only a later one can be tapped: the button does the first. */
+/** One line of the day. The one to do now stands out and has the page's only button, as its `children`. */
 export function PlanStep({
     status,
     title,
@@ -261,15 +266,31 @@ export function PlanStep({
     time,
     disabled,
     run,
-}: Partial<Step> & { status: 'done' | 'now' | 'later'; title: string; disabled?: boolean }) {
+    children,
+}: Partial<Step> & { status: 'done' | 'now' | 'later'; title: string; disabled?: boolean; children?: ReactNode }) {
+    if (status === 'now') {
+        return (
+            <li className="arrive my-2 rounded-card bg-pick p-4 lg:p-6">
+                <div className="flex items-baseline justify-between gap-4">
+                    <p className="text-xl font-bold">{title}</p>
+                    {time && <span className="num shrink-0 font-semibold">{time}</span>}
+                </div>
+                {detail && (
+                    <p lang={langOf(detail)} className="mt-1 text-ink-muted [overflow-wrap:anywhere]">
+                        {detail}
+                    </p>
+                )}
+                {children}
+            </li>
+        );
+    }
+
     const content = (
         <>
             <span
                 className={cn(
                     'grid size-7 shrink-0 place-items-center rounded-[9px] border-2',
-                    status === 'done' && 'border-brand bg-brand text-on-brand',
-                    status === 'now' && 'border-brand',
-                    status === 'later' && 'border-edge',
+                    status === 'done' ? 'tick border-brand bg-brand text-on-brand' : 'border-edge',
                 )}
             >
                 {status === 'done' && <Check className="size-4" strokeWidth={3.5} />}
@@ -288,9 +309,9 @@ export function PlanStep({
             {time && <span className="num shrink-0 font-semibold">{time}</span>}
         </>
     );
-    const line = 'flex w-full items-center gap-3.5 py-3.5 text-left';
+    const line = 'lean flex w-full items-center gap-3.5 py-3.5 text-left';
     return (
-        <li>
+        <li className="arrive border-b last:border-0">
             {run && status === 'later' ? (
                 <button type="button" disabled={disabled} onClick={run} className={cn(line, 'hover:text-brand')}>
                     {content}

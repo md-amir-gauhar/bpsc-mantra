@@ -48,9 +48,9 @@ export function TestDetailPage() {
             back={back}
             title={<span lang={langOf(test.title)}>{test.title}</span>}
             note={test.description && <span className="[overflow-wrap:anywhere]">{test.description}</span>}
-            className="grid items-start gap-x-6 gap-y-7 lg:grid-cols-[1.35fr_1fr]"
+            className="stagger grid-page"
         >
-            <Card className="p-4 lg:p-6">
+            <Card className="p-4 lg:col-span-7 lg:p-6">
                 <h2 className="mb-3 text-xl font-bold">How do you want to take it?</h2>
                 <Choices<AttemptMode>
                     label="How do you want to take it?"
@@ -85,7 +85,7 @@ export function TestDetailPage() {
                 {usable === 0 && <p className="mt-2 text-ink-muted">No questions match this test right now.</p>}
             </Card>
 
-            <Section title="About this test">
+            <Section title="About this test" className="lg:col-span-5">
                 <Ledger
                     rows={[
                         { label: 'Questions', value: usable },

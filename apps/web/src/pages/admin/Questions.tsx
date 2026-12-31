@@ -168,7 +168,7 @@ export function AdminQuestions() {
                                             onChange={() => toggle(question.id)}
                                         />
                                     </label>
-                                    <div className="min-w-0 flex-1 gap-x-6 py-1 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem]">
+                                    <div className="min-w-0 flex-1 gap-x-6 py-1 lg:grid lg:grid-cols-[8fr_4fr]">
                                         <div>
                                             <p
                                                 lang={langOf(question.stem)}

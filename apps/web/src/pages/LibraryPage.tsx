@@ -75,8 +75,8 @@ function Questions() {
 
     return (
         <>
-            <div className="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[1fr_320px]">
-                <div className="min-w-0">
+            <div className="grid-page">
+                <div className="lg:col-span-7 xl:col-span-8">
                     <Card className="p-4">
                         <div className="flex gap-2">
                             <Input
@@ -175,7 +175,7 @@ function Questions() {
 
                 <aside
                     aria-label="Filters"
-                    className="sticky top-6 hidden max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-card border bg-surface p-4 lg:block"
+                    className="sticky top-6 hidden max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-card border bg-surface p-4 lg:col-span-5 lg:block xl:col-span-4"
                 >
                     <FilterPanel value={filter} onChange={setFilter} showLimit={false} showSearch={false} />
                 </aside>

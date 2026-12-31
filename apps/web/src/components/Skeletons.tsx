@@ -11,7 +11,7 @@ import { Card, listClass, Page, rowClass, WithTicket } from '@/components/ui';
 
 function Loading({ className, children }: { className?: string; children: ReactNode }) {
     return (
-        <div role="status" aria-label="Loading" className={className}>
+        <div role="status" aria-label="Loading" className={cn('still', className)}>
             {children}
         </div>
     );
@@ -101,13 +101,13 @@ const Outline = ({ className }: { className?: string }) => (
 /* ------------------------------------------------------------------ Home */
 
 /** `Ticket`, without a colour until the exam is known. */
-function TicketBone({ facts, button }: { facts?: boolean; button?: boolean }) {
+function TicketBone({ facts, button, className }: { facts?: boolean; button?: boolean; className?: string }) {
     return (
-        <div className="loading-light overflow-hidden rounded-card bg-raised">
+        <div className={cn('loading-light overflow-hidden rounded-card bg-raised', className)}>
             <div className="p-5">
                 <Line className="text-xl" bar="w-32" />
                 <Line bar="w-52" />
-                <Bone className="mt-7 h-[77px] w-40" />
+                <Bone className="mt-7 h-20 w-40 lg:h-[99px]" />
                 {button && <Bone className="mt-6 h-14 w-full" />}
             </div>
             {facts && (
@@ -127,14 +127,20 @@ function TicketBone({ facts, button }: { facts?: boolean; button?: boolean }) {
 export function HomeSkeleton() {
     return (
         <Page>
-            <Loading className="grid items-start gap-x-10 gap-y-7 lg:grid-cols-[1fr_420px]">
-                <div className="lg:col-start-2">
+            <Loading className="grid-page">
+                <div className="lg:col-span-5 lg:col-start-8">
                     <TicketBone facts />
                 </div>
-                <div className="loading-light lg:col-start-1 lg:row-span-2 lg:row-start-1">
+                <div className="loading-light lg:col-span-7 lg:col-start-1 lg:row-span-2 lg:row-start-1">
                     <Line className="text-2xl" bar="w-28" />
-                    <div className="mt-1 divide-y">
-                        {[0, 1, 2].map((step) => (
+                    <Bone className="mt-3 h-2 w-full rounded-full" />
+                    <div className="mb-2 mt-5 rounded-card bg-raised p-4 lg:p-6">
+                        <Line className="text-xl" bar="w-1/2" />
+                        <Line className="mt-1" bar="w-3/5" />
+                        <Bone className="mt-4 h-14 w-full" />
+                    </div>
+                    <div className="divide-y">
+                        {[0, 1].map((step) => (
                             <div key={step} className="flex items-center gap-3.5 py-3.5">
                                 <span className="size-7 shrink-0 rounded-[9px] border-2" />
                                 <span className="min-w-0 flex-1">
@@ -144,9 +150,8 @@ export function HomeSkeleton() {
                             </div>
                         ))}
                     </div>
-                    <Bone className="mt-4 h-14 w-full" />
                 </div>
-                <div className="space-y-8 lg:col-start-2">
+                <div className="space-y-8 lg:col-span-5 lg:col-start-8">
                     <Block rows>
                         <Rows count={3} icon />
                     </Block>
@@ -168,7 +173,7 @@ export function HomeSkeleton() {
 
 export function PracticeSkeleton() {
     return (
-        <Loading className="grid items-start gap-x-6 gap-y-7 lg:grid-cols-2">
+        <Loading className="grid items-start gap-x-6 gap-y-8 lg:grid-cols-2">
             <BoneCard className="divide-y">
                 <div className="p-4 lg:p-5">
                     <Line className="text-xl" bar="w-32" />
@@ -179,7 +184,7 @@ export function PracticeSkeleton() {
                 </div>
                 <Rows count={4} icon />
             </BoneCard>
-            <div className="space-y-7">
+            <div className="space-y-8">
                 <Block rows>
                     <Rows count={4} />
                 </Block>
@@ -214,8 +219,8 @@ export function QuestionsSkeleton() {
 /** The search page: its box and filters too, for when it is not yet known whether the plan has them. */
 export function SearchSkeleton() {
     return (
-        <div className="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[1fr_320px]">
-            <div className="min-w-0">
+        <div className="still grid-page">
+            <div className="lg:col-span-7 xl:col-span-8">
                 <BoneCard className="p-4">
                     <div className="flex gap-2">
                         <span className="h-12 flex-1 rounded-control border" />
@@ -228,7 +233,7 @@ export function SearchSkeleton() {
                 </BoneCard>
                 <QuestionsSkeleton />
             </div>
-            <BoneCard className="hidden p-4 lg:block">
+            <BoneCard className="hidden p-4 lg:col-span-5 lg:block xl:col-span-4">
                 <Fields count={3} />
                 <div className="mt-6 divide-y">
                     {[0, 1, 2].map((group) => (
@@ -397,13 +402,13 @@ export function ListSkeleton({ rows = 3 }: { rows?: number }) {
 
 export function TestSkeleton() {
     return (
-        <Loading className="grid items-start gap-x-6 gap-y-7 lg:grid-cols-[1.35fr_1fr]">
-            <BoneCard className="p-4 lg:p-6">
+        <Loading className="grid-page">
+            <BoneCard className="p-4 lg:col-span-7 lg:p-6">
                 <Line className="mb-3 text-xl" bar="w-3/5" />
                 <Picks count={2} />
                 <Bone className="mt-4 h-12 w-full" />
             </BoneCard>
-            <Block>
+            <Block className="lg:col-span-5">
                 <Figures count={6} />
             </Block>
         </Loading>
@@ -429,17 +434,17 @@ function Picks({ count, notes = true }: { count: number; notes?: boolean }) {
 
 export function ReportSkeleton() {
     return (
-        <Loading className="space-y-7">
-            <div className="grid grid-cols-1 items-start gap-x-10 gap-y-7 lg:grid-cols-[420px_1fr]">
-                <TicketBone facts />
-                <div>
+        <Loading className="space-y-8">
+            <div className="grid-page">
+                <TicketBone facts className="lg:col-span-5" />
+                <div className="lg:col-span-7">
                     <Line className={heading} bar="w-32" />
                     <Line className="mt-1" bar="w-4/5" />
                     <Bone className="mt-4 h-14 w-full lg:max-w-sm" />
                     <Bone className="mt-2 h-14 w-full lg:max-w-sm" />
                 </div>
             </div>
-            <div className="grid gap-x-6 gap-y-7 lg:grid-cols-2">
+            <div className="grid gap-x-6 gap-y-8 lg:grid-cols-2">
                 <Block>
                     <Bars count={3} />
                 </Block>
@@ -501,7 +506,7 @@ export function ChartSkeleton({ bars }: { bars?: boolean }) {
 
 export function ProgressSkeleton() {
     return (
-        <Loading className="space-y-7">
+        <Loading className="space-y-8">
             <WithTicket ticket={<TicketBone facts />}>
                 <PanelBones>
                     <ChartSkeleton />
@@ -511,7 +516,7 @@ export function ProgressSkeleton() {
                 <Switcher parts={2} className="mb-5" />
                 <Bars count={4} />
             </PanelBones>
-            <div className="grid grid-cols-1 items-start gap-x-6 gap-y-7 lg:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-x-6 gap-y-8 lg:grid-cols-2">
                 <PanelBones>
                     <div className="flex justify-between">
                         {Array.from({ length: 7 }, (_, day) => (
@@ -624,11 +629,11 @@ export function OverviewSkeleton() {
             {['w-16', 'w-28'].map((title) => (
                 <div key={title}>
                     <Line className={cn('mb-3', heading)} bar={title} />
-                    <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-4">
+                    <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-6">
                         {[0, 1, 2, 3].map((figure) => (
                             <div key={figure} className="loading-light rounded-card bg-raised p-4 lg:p-5">
                                 <Line bar="w-20" />
-                                <Bone className="mt-6 h-10 w-16" />
+                                <Bone className="mt-6 h-[42px] w-16 lg:h-14" />
                             </div>
                         ))}
                     </div>

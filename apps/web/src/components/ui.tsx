@@ -8,6 +8,7 @@ import {
     useRef,
     type ButtonHTMLAttributes,
     type ComponentProps,
+    type CSSProperties,
     type HTMLAttributes,
     type InputHTMLAttributes,
     type LabelHTMLAttributes,
@@ -49,7 +50,7 @@ interface ButtonLook {
 /** For links that should look like buttons. */
 export function buttonClass({ variant = 'primary', size = 'md' }: ButtonLook, className?: string) {
     return cn(
-        'inline-flex items-center justify-center rounded-control font-semibold transition-transform motion-safe:active:scale-[0.97]',
+        'lean inline-flex items-center justify-center rounded-control font-semibold transition-transform motion-safe:active:scale-[0.97]',
         'disabled:pointer-events-none disabled:opacity-45',
         buttonVariants[variant],
         buttonSizes[size],
@@ -88,7 +89,7 @@ export const inlineLinkClass = 'font-semibold text-brand underline underline-off
 
 /** A white block with a border. Never put one inside another. */
 export function Card({ className, ...props }: ComponentProps<'section'>) {
-    return <section className={cn('rounded-card border bg-surface', className)} {...props} />;
+    return <section className={cn('arrive rounded-card border bg-surface', className)} {...props} />;
 }
 
 /** A list of `rowClass`: from edge to edge on a phone, a card on a wide screen. */
@@ -108,7 +109,7 @@ export function Section({
     rows?: boolean;
 }) {
     return (
-        <section className={cn('min-w-0', className)} {...props}>
+        <section className={cn('arrive min-w-0', className)} {...props}>
             {title && (
                 <div className={cn('flex items-center justify-between gap-4', action ? 'min-h-12' : 'mb-3')}>
                     <h2 className="text-xl font-bold">{title}</h2>
@@ -150,7 +151,7 @@ export function Ticket({
     title: ReactNode;
     note?: ReactNode;
     corner?: ReactNode;
-    count?: ReactNode;
+    count?: string | number;
     /** Beside the number, on two short lines. */
     unit?: ReactNode;
     facts?: { label: string; value: ReactNode }[];
@@ -158,7 +159,7 @@ export function Ticket({
     children?: ReactNode;
 }) {
     return (
-        <section className={cn('overflow-hidden rounded-card', ticketTones[tone], className)}>
+        <section className={cn('arrive overflow-hidden rounded-card', ticketTones[tone], className)}>
             <div className="p-5">
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -169,7 +170,7 @@ export function Ticket({
                 </div>
                 {count !== undefined && (
                     <p className="mt-7 flex flex-wrap items-end gap-3">
-                        <span className="num text-count font-bold tracking-[-0.03em]">{count}</span>
+                        <Digits>{String(count)}</Digits>
                         {unit && <span className="text-xl/[1.05] font-semibold">{unit}</span>}
                     </p>
                 )}
@@ -192,19 +193,32 @@ export function Ticket({
     );
 }
 
+function Digits({ children }: { children: string }) {
+    return (
+        <span className="num text-count font-bold tracking-[-0.03em]">
+            <span className="sr-only">{children}</span>
+            {children.split('').map((digit, i) => (
+                <span key={i} aria-hidden="true" className="digit inline-block" style={{ '--i': i } as CSSProperties}>
+                    {digit}
+                </span>
+            ))}
+        </span>
+    );
+}
+
 /** The ticket first on a phone, and on the right of everything else on a wide screen. */
 export function WithTicket({ ticket, children }: { ticket: ReactNode; children: ReactNode }) {
     return (
-        <div className="grid grid-cols-1 items-start gap-x-10 gap-y-7 lg:grid-cols-[1fr_420px]">
-            <div className="empty:hidden lg:col-start-2 lg:row-start-1">{ticket}</div>
-            <div className="min-w-0 space-y-7 lg:col-start-1 lg:row-start-1">{children}</div>
+        <div className="grid-page">
+            <div className="empty:hidden lg:col-span-5 lg:col-start-8 lg:row-start-1">{ticket}</div>
+            <div className="stagger space-y-8 lg:col-span-7 lg:col-start-1 lg:row-start-1">{children}</div>
         </div>
     );
 }
 
 /** The look of a tappable row in a card. Works on a link or a button. */
 export const rowClass =
-    'flex min-h-16 w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-raised disabled:opacity-45';
+    'lean flex min-h-16 w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-raised disabled:opacity-45';
 
 export function RowText({ title, note, lang }: { title: ReactNode; note?: ReactNode; lang?: string }) {
     return (
@@ -236,7 +250,7 @@ export function Page({
     children: ReactNode;
 }) {
     return (
-        <div className="mx-auto w-full max-w-[1080px] px-4 pb-8 pt-1 lg:px-8 lg:pb-14 lg:pt-8">
+        <div className="mx-auto w-full max-w-[1200px] px-4 pb-8 pt-1 lg:px-8 lg:pb-14 lg:pt-8">
             {back}
             {title && (
                 <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-6 gap-y-2">
@@ -248,7 +262,7 @@ export function Page({
                 </div>
             )}
             {tabs && <div className="mt-2">{tabs}</div>}
-            <div className={cn((title || tabs) && 'mt-5 lg:mt-7', className)}>{children}</div>
+            <div className={cn((title || tabs) && 'mt-5 lg:mt-8', className)}>{children}</div>
         </div>
     );
 }

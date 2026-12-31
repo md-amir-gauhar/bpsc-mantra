@@ -59,7 +59,7 @@ export function ResultPage() {
 
             {/* In the order a learner asks: which subjects, how long, better than before, then the marks. */}
             {!practice && (
-                <div className="mt-7 gap-x-6 lg:columns-2 [&>*]:break-inside-avoid [&>*]:pb-7">
+                <div className="stagger mt-8 gap-x-6 lg:columns-2 [&>*]:break-inside-avoid [&>*]:pb-8">
                     <Breakdown questions={questions} />
                     <TimeReport attempt={attempt} questions={questions} />
                     <Comparison attempt={attempt} previous={previous} />
@@ -93,8 +93,9 @@ function Score({
     const nothing = attempted === 0 && attempt.score === 0;
 
     return (
-        <div className="grid grid-cols-1 items-start gap-x-10 gap-y-7 lg:grid-cols-[420px_1fr]">
+        <div className="grid-page">
             <Ticket
+                className="lg:col-span-5"
                 as="h1"
                 title={<span lang={langOf(attempt.testTitle)}>{attempt.testTitle}</span>}
                 note={nothing ? 'You did not answer any questions' : relativeDay(attempt.submittedAt)}
@@ -112,7 +113,7 @@ function Score({
                     { label: 'Time', value: formatMs(attempt.durationMs) },
                 ]}
             />
-            <div>
+            <div className="lg:col-span-7">
                 <h2 className="text-xl font-bold">Do this next</h2>
                 <p className="mt-1 max-w-[60ch] text-ink-muted">
                     {last &&

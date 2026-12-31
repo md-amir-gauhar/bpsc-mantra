@@ -68,7 +68,7 @@ function Everything() {
     }
 
     return (
-        <div className="space-y-7">
+        <div className="stagger space-y-8">
             <WithTicket ticket={<LastWeeks data={data} today={today} />}>
                 <Accuracy data={data} today={today} />
             </WithTicket>
@@ -78,9 +78,9 @@ function Everything() {
                 <Topics />
             </ProOnly>
 
-            <div className="grid grid-cols-1 items-start gap-x-6 gap-y-7 lg:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-x-6 gap-y-8 lg:grid-cols-2 stagger">
                 <Consistency data={data} today={today} />
-                <div className="min-w-0 space-y-7">
+                <div className="min-w-0 stagger space-y-8">
                     <Loaded title="Could not load your revision" query={summary}>
                         {(revision) => (
                             <Loaded title="Could not load what is coming up" query={forecast}>

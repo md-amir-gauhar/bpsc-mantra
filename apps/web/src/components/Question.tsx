@@ -66,7 +66,7 @@ export function QuestionScreen({
     );
 
     return (
-        <div className="flex min-h-dvh flex-col">
+        <div className={cn('flex min-h-dvh flex-col', exam && 'still')}>
             <header className={cn('sticky top-0 z-30 bg-canvas', exam && 'border-b')}>
                 <div className={cn('mx-auto flex h-14 items-center gap-2 px-1', !exam && 'max-w-[752px] md:px-4')}>
                     <Button

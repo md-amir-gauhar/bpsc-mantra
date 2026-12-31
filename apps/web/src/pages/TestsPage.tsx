@@ -55,11 +55,11 @@ export function TestsPage() {
                     onRetry={() => void Promise.all([me.refetch(), tests.refetch(), mocks.refetch()])}
                 />
             ) : (
-                <div className="space-y-7">
+                <div className="stagger space-y-8">
                     <ProOnly feature="mocks">
                         <Mocks />
                     </ProOnly>
-                    <div className="grid items-start gap-x-6 gap-y-7 lg:grid-cols-2 [&>*:only-child]:col-span-full">
+                    <div className="grid items-start gap-x-6 gap-y-8 lg:grid-cols-2 stagger [&>*:only-child]:col-span-full">
                         <Results />
                         <SavedTests />
                     </div>

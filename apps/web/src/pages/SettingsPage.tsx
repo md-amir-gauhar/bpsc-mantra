@@ -36,7 +36,7 @@ export function SettingsPage() {
 
     return (
         <Page title={user?.displayName || 'Profile'} note={user?.email ?? (me.isLoading && <span className="block h-6 py-1.5"><span className="block h-3 w-44 rounded-[4px] bg-bone" /></span>)}>
-            <div className="grid items-start gap-x-6 gap-y-7 lg:grid-cols-2">
+            <div className="grid items-start gap-x-6 gap-y-8 lg:grid-cols-2 stagger">
                 {me.isLoading ? (
                     <PreparationSkeleton />
                 ) : !user ? (
@@ -45,7 +45,7 @@ export function SettingsPage() {
                 ) : (
                     <Preparation user={user} />
                 )}
-                <div className="space-y-7">
+                <div className="stagger space-y-8">
                     {me.isLoading && <AccountSkeleton />}
                     {user && (
                         <>

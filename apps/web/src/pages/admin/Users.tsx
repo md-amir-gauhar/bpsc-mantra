@@ -90,7 +90,7 @@ function UserRow({
     const name = user.displayName || user.email;
     const paidUntil = isProOn(user.proUntil) ? dayName(user.proUntil!) : null;
     return (
-        <li className="grid gap-x-6 gap-y-1 px-4 py-3 lg:grid-cols-[minmax(0,1fr)_17rem_19rem] lg:items-center">
+        <li className="grid gap-x-6 gap-y-1 px-4 py-3 lg:grid-cols-[5fr_3fr_4fr] lg:items-center">
             <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-1.5 font-semibold leading-snug">
                     <span className="break-words">{name}</span>
