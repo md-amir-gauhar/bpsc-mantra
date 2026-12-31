@@ -67,7 +67,7 @@ export function AdminQuestions() {
             title="Questions"
             note={data ? `${plural(data.total, 'question')}${filtered ? ' match' : ' shared with every learner'}` : 'Loading'}
             action={
-                <Button variant="band" onClick={() => setEditing('new')}>
+                <Button variant="secondary" onClick={() => setEditing('new')}>
                     Add a question
                 </Button>
             }
