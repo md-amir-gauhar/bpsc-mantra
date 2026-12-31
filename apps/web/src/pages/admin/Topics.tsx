@@ -97,7 +97,7 @@ export function AdminTopics() {
                     }
                 >
                     {group.labels.length ? (
-                        <ul className="-mb-px grid sm:grid-cols-2 sm:[&>li]:border-r lg:grid-cols-3 [&>li]:-mr-px [&>li]:border-b">
+                        <ul className="-mb-px grid sm:grid-cols-2 sm:[&>li]:border-r lg:grid-cols-3 sm:[&>li]:-mr-px [&>li]:border-b">
                             {group.labels.map((item) => (
                                 <li key={item.id}>
                                     <button

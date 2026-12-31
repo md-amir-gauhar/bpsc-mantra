@@ -116,7 +116,7 @@ export async function openDrawer(
     }
 
     const pointer = { x: 0, y: 0, at: null as null | [number, number] };
-    const lean = { x: 0, y: 0, open: 0 };
+    const lean = { x: 0, y: 0, open: 0, wave: 0 };
     const lift = new Float32Array(count);
     let hovered = -1;
     let touched = 0;
@@ -135,6 +135,7 @@ export async function openDrawer(
         // The slow wave through the cards dies away, so nothing keeps moving beside the words.
         const wave = Math.max(0, 1 - (now - touched) / 1000 / REST_AFTER);
         const ease = 1 - Math.exp(-step * 7);
+        lean.wave += (wave - lean.wave) * ease * 0.3;
 
         const wide = box.width > 520;
         const open = Math.min(1, Math.max(0, window.scrollY / window.innerHeight));
@@ -149,7 +150,7 @@ export async function openDrawer(
         const [sx, cx, sy, cy] = [Math.sin(rx), Math.cos(rx), Math.sin(ry), Math.cos(ry)];
         const { width, height, cardWidth, cardHeight } = box;
 
-        let moving = age < 2.4 || wave > 0 || Math.abs(open - lean.open) > 0.001 || Math.abs(pointer.x - lean.x) + Math.abs(pointer.y - lean.y) > 0.002;
+        let moving = age < 2.4 || wave > 0 || lean.wave > 0.02 || Math.abs(open - lean.open) > 0.001 || Math.abs(pointer.x - lean.x) + Math.abs(pointer.y - lean.y) > 0.002;
         for (let i = 0; i < count; i++) {
             const goal = hovered < 0 ? 0 : i === hovered ? (i ? 40 : 12) : Math.abs(i - hovered) === 1 && i ? 14 : 0;
             lift[i]! += (goal - lift[i]!) * ease;
@@ -159,7 +160,7 @@ export async function openDrawer(
             const beyond = i - known;
             const arrived = beyond ? out((age - 0.25 - beyond * 0.03) / 0.8) : 1;
             const spread = 1 + lean.open * (wide ? 0.4 : 0.05);
-            const y = (known * box.strip + beyond * (wide ? 22 : 29) * arrived) * spread + lift[i]! + Math.sin(now / 900 - i * 0.55) * 5 * wave * turn;
+            const y = (known * box.strip + beyond * (wide ? 22 : 29) * arrived) * spread + lift[i]! + Math.sin(now / 900 - i * 0.55) * 5 * lean.wave;
             const z = -(known * (wide ? 62 : 26) * turn + beyond * 74 * arrived);
 
             const halfWidth = cardWidth / 2 + PAD;
