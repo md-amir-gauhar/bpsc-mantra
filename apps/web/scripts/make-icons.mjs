@@ -4,8 +4,7 @@
  *
  *   node scripts/make-icons.mjs
  *
- * The mark is three decaying bars at widening gaps — recall fading, intervals
- * stretching.
+ * The mark is two exam cards, one over the other, as in `Logo` in AppShell.tsx.
  */
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -14,9 +13,9 @@ import { fileURLToPath } from 'node:url';
 
 const OUT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../public');
 
-const NAVY = [0x14, 0x2b, 0x49];
 const WHITE = [255, 255, 255];
-const SAFFRON = [0xe9, 0xa2, 0x3b];
+const COBALT = [0x23, 0x40, 0xd9];
+const YELLOW = [0xf4, 0xb2, 0x23];
 
 const crcTable = (() => {
     const table = new Int32Array(256);
@@ -87,47 +86,40 @@ function blend(dst, offset, [r, g, b], alpha) {
     dst[offset + 3] = Math.round(dst[offset + 3] * inverse + 255 * alpha);
 }
 
-/** Three bars, each shorter than the last, each further from the last. */
-const BARS = [
-    { x: 0.0, height: 1.0 },
-    { x: 0.36, height: 0.76 },
-    { x: 0.84, height: 0.52, color: SAFFRON },
+/** Back to front, in parts of the mark's width. */
+const CARDS = [
+    { x: 0, y: 5 / 22, color: COBALT },
+    { x: 5 / 22, y: 0, color: YELLOW },
 ];
-const BAR_WIDTH = 0.16;
+const SIDE = 17 / 22;
+const CORNER = 5 / 22;
 
-function render(size, { maskable = false } = {}) {
+/** `span` is the mark's share of the icon. A small icon has no plate behind it. */
+function render(size, { span, plate = true, maskable = false }) {
     const rgba = Buffer.alloc(size * size * 4);
-
-    const plateRadius = maskable ? 0 : size * 0.22;
-    // Maskable icons get cropped to a circle, so keep the mark inside the safe zone.
-    const markSpan = size * (maskable ? 0.44 : 0.56);
-    const markLeft = (size - markSpan) / 2;
-    const markHeight = size * (maskable ? 0.4 : 0.5);
-    const markBottom = (size + markHeight) / 2;
-    const barWidth = markSpan * BAR_WIDTH;
-    const barRadius = barWidth / 2;
+    const mark = size * span;
+    const left = (size - mark) / 2;
 
     for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
             const offset = (y * size + x) * 4;
-
-            const plate = coverage(roundedRectDistance(x + 0.5, y + 0.5, 0, 0, size, size, plateRadius));
-            if (plate <= 0) continue;
-
-            blend(rgba, offset, NAVY, plate);
-
-            for (const bar of BARS) {
-                const height = markHeight * bar.height;
-                const distance = roundedRectDistance(
-                    x + 0.5,
-                    y + 0.5,
-                    markLeft + markSpan * bar.x,
-                    markBottom - height,
-                    barWidth,
-                    height,
-                    barRadius,
-                );
-                blend(rgba, offset, bar.color ?? WHITE, coverage(distance) * plate);
+            const inside = plate ? coverage(roundedRectDistance(x + 0.5, y + 0.5, 0, 0, size, size, maskable ? 0 : size * 0.22)) : 0;
+            const cards = CARDS.map((card) => ({
+                color: card.color,
+                alpha: coverage(
+                    roundedRectDistance(x + 0.5, y + 0.5, left + mark * card.x, left + mark * card.y, mark * SIDE, mark * SIDE, mark * CORNER),
+                ),
+            }));
+            if (plate) {
+                blend(rgba, offset, WHITE, inside);
+                for (const { color, alpha } of cards) blend(rgba, offset, color, alpha * inside);
+                continue;
+            }
+            // Without a plate the edges fade to nothing, so keep each colour whole and let only the last value fade.
+            const top = cards.findLast(({ alpha }) => alpha > 0);
+            if (top) {
+                rgba.set(top.color, offset);
+                rgba[offset + 3] = Math.round(255 * Math.max(...cards.map(({ alpha }) => alpha)));
             }
         }
     }
@@ -138,11 +130,12 @@ function render(size, { maskable = false } = {}) {
 mkdirSync(OUT_DIR, { recursive: true });
 
 const targets = [
-    ['favicon-32x32.png', 32, {}],
-    ['pwa-192x192.png', 192, {}],
-    ['pwa-512x512.png', 512, {}],
-    ['apple-touch-icon.png', 180, {}],
-    ['maskable-512x512.png', 512, { maskable: true }],
+    ['favicon-32x32.png', 32, { span: 0.92, plate: false }],
+    ['pwa-192x192.png', 192, { span: 0.62 }],
+    ['pwa-512x512.png', 512, { span: 0.62 }],
+    ['apple-touch-icon.png', 180, { span: 0.62, maskable: true }],
+    // Cropped to a circle by some phones, so the mark stays inside the safe zone.
+    ['maskable-512x512.png', 512, { span: 0.5, maskable: true }],
 ];
 
 for (const [name, size, options] of targets) {
@@ -150,16 +143,9 @@ for (const [name, size, options] of targets) {
     console.log(`wrote public/${name}`);
 }
 
-const bars = BARS.map((bar) => {
-    const height = 44 * bar.height;
-    const width = 56 * BAR_WIDTH;
-    return `<rect x="${(36 + 56 * bar.x).toFixed(2)}" y="${(74 - height).toFixed(2)}" width="${width.toFixed(2)}" height="${height.toFixed(2)}" rx="${(width / 2).toFixed(2)}" fill="${bar.color ? '#e9a23b' : '#fff'}"/>`;
-}).join('');
-
 writeFileSync(
     resolve(OUT_DIR, 'favicon.svg'),
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-<rect width="128" height="128" rx="28" fill="#142b49"/>${bars}</svg>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="1" y="6" width="17" height="17" rx="5" fill="#2340d9"/><rect x="6" y="1" width="17" height="17" rx="5" fill="#f4b223"/></svg>
 `,
 );
 console.log('wrote public/favicon.svg');

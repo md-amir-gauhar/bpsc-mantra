@@ -19,13 +19,13 @@ export function TestDetailPage() {
     const start = useStartAttempt();
 
     const back = (
-        <BackLink onBand to="/tests">
+        <BackLink to="/tests">
             Mocks
         </BackLink>
     );
     if (isLoading) {
         return (
-            <Page back={back} title={<span className="block h-6 w-56 rounded-[5px] bg-on-band/30" />}>
+            <Page back={back} title={<span className="block h-6 w-56 rounded-[5px] bg-bone" />}>
                 <TestSkeleton />
             </Page>
         );
@@ -48,10 +48,10 @@ export function TestDetailPage() {
             back={back}
             title={<span lang={langOf(test.title)}>{test.title}</span>}
             note={test.description && <span className="[overflow-wrap:anywhere]">{test.description}</span>}
-            className="grid items-start gap-x-6 gap-y-7 lg:grid-cols-[1.35fr_1fr]"
+            className="stagger grid-page"
         >
-            <Card className="p-4 lg:p-6">
-                <h2 className="mb-3 text-xl font-semibold">How do you want to take it?</h2>
+            <Card className="p-4 lg:col-span-7 lg:p-6">
+                <h2 className="mb-3 text-xl font-bold">How do you want to take it?</h2>
                 <Choices<AttemptMode>
                     label="How do you want to take it?"
                     value={mode}
@@ -85,7 +85,7 @@ export function TestDetailPage() {
                 {usable === 0 && <p className="mt-2 text-ink-muted">No questions match this test right now.</p>}
             </Card>
 
-            <Section onBand="lg" title="About this test">
+            <Section title="About this test" className="lg:col-span-5">
                 <Ledger
                     rows={[
                         { label: 'Questions', value: usable },

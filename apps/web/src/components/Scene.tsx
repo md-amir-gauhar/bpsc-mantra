@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 /**
  * The pictures on empty and error screens. Each is drawn from the app's own things (a question, the memory curve,
@@ -20,14 +20,9 @@ export type SceneName =
     | 'locked';
 
 export function Scene({ name, className }: { name: SceneName; className?: string }) {
-    const lit = `lit${useId()}`;
     return (
         <svg viewBox="0 0 200 132" aria-hidden="true" className={className} fill="none" strokeLinecap="round" strokeLinejoin="round">
-            <linearGradient id={lit} x1="0" y1="0" x2="1" y2="1">
-                <stop stopColor="var(--color-brand-hi)" />
-                <stop offset="1" stopColor="var(--color-brand)" />
-            </linearGradient>
-            {SCENES[name](`url(#${lit})`)}
+            {SCENES[name]('var(--color-brand)')}
         </svg>
     );
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, Timer } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { differenceInCalendarDays, format, parseISO, startOfToday } from 'date-fns';
 import { WEAK_TOPIC } from '@mantra/shared';
 import { api } from '@/lib/api';
@@ -14,7 +14,7 @@ import { DueMonths } from '@/components/Month';
 import { ProNote } from '@/components/Pro';
 import { RevisionTrack } from '@/components/RevisionTrack';
 import { DaysSkeleton, RevisionSkeleton } from '@/components/Skeletons';
-import { Badge, Button, Card, EmptyState, LoadError, Page, Progress, RowText, Tabs } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, LoadError, Page, Progress, RowText, Tabs, Ticket, WithTicket } from '@/components/ui';
 
 type Tab = 'due' | 'upcoming' | 'weak';
 
@@ -48,42 +48,8 @@ function Revision() {
     // A month never practised is new work, not revision.
     const months = (dashboard.data?.magazines ?? []).filter((month) => month.nextDueAt);
 
-    return (
-        <div className="space-y-7">
-            {data.nextSession > 0 && (
-                <Card className="overflow-hidden">
-                    <div className="p-4 lg:p-6">
-                        <h2 className="text-xl font-semibold">
-                            {plural(data.due, 'question')} <span className="text-review">due</span>
-                        </h2>
-                        <p className="mt-0.5 text-ink-muted">
-                            About {plural(revisionMinutes(data, data.due), 'minute')}
-                            {data.overdue > 0 && `. ${data.overdue} ${data.overdue === 1 ? 'is' : 'are'} late`}.
-                        </p>
-                        <Button className="mt-4 w-full lg:w-auto lg:min-w-64" onClick={() => navigate('/review/session')}>
-                            {data.nextSession < data.due ? `Revise the first ${data.nextSession}` : `Revise all ${data.due}`}
-                        </Button>
-                        {data.doneToday >= data.dailyLimit && (
-                            <p className="mt-3 text-sm text-ink-muted">
-                                You have revised {data.doneToday} questions today, which reaches your daily limit of{' '}
-                                {data.dailyLimit}. You can stop here or carry on.
-                            </p>
-                        )}
-                    </div>
-                    {data.priority > 0 && data.priority < data.due && (
-                        <div className="border-t">
-                            <DrillRow
-                                icon={Timer}
-                                title={`Short on time? Revise ${data.priority > data.nextSession ? `the first ${data.nextSession}` : `these ${data.priority}`}`}
-                                detail="Missed, guessed or often wrong"
-                                end={`${revisionMinutes(data, data.priority)} min`}
-                                onClick={() => navigate('/review/session?priority=1')}
-                            />
-                        </div>
-                    )}
-                </Card>
-            )}
-
+    const parts = (
+        <>
             {limits && data.due > 0 && data.nextSession === 0 && (
                 <ProNote
                     title="You have done today's free revision"
@@ -131,7 +97,45 @@ function Revision() {
             )}
 
             <DueMonths months={months} />
-        </div>
+        </>
+    );
+    if (data.nextSession === 0) return <div className="stagger space-y-8">{parts}</div>;
+
+    return (
+        <WithTicket
+            ticket={
+                <Ticket
+                    tone="review"
+                    title="Due for revision"
+                    count={data.due}
+                    unit={data.due === 1 ? 'question' : 'questions'}
+                    facts={[
+                        { label: 'Time', value: `About ${revisionMinutes(data, data.due)} min` },
+                        { label: 'Late', value: data.overdue },
+                        { label: 'Done today', value: data.doneToday },
+                    ]}
+                >
+                    <div className="mt-6 space-y-2">
+                        <Button variant="paper" className="w-full" onClick={() => navigate('/review/session')}>
+                            {data.nextSession < data.due ? `Revise the first ${data.nextSession}` : `Revise all ${data.due}`}
+                        </Button>
+                        {data.priority > 0 && data.priority < data.due && (
+                            <Button variant="shade" className="w-full" onClick={() => navigate('/review/session?priority=1')}>
+                                {revisionMinutes(data, data.priority)} minutes: the {Math.min(data.priority, data.nextSession)} most urgent
+                            </Button>
+                        )}
+                    </div>
+                    {data.doneToday >= data.dailyLimit && (
+                        <p className="mt-3 text-sm">
+                            You have revised {data.doneToday} questions today, which reaches your daily limit of {data.dailyLimit}. You
+                            can stop here or carry on.
+                        </p>
+                    )}
+                </Ticket>
+            }
+        >
+            {parts}
+        </WithTicket>
     );
 }
 

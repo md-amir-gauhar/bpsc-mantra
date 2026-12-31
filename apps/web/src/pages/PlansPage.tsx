@@ -13,7 +13,7 @@ export function PlansPage() {
     return (
         <Page
             back={
-                <BackLink onBand to="/profile">
+                <BackLink to="/profile">
                     Profile
                 </BackLink>
             }

@@ -1,9 +1,10 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { AppShell, PlainPage, Splash } from '@/components/AppShell';
 import { AdminSkeleton, ProgressSkeleton, QuestionSkeleton, ReaderSkeleton } from '@/components/Skeletons';
 import { DashboardPage } from '@/pages/DashboardPage';
+import { LandingPage } from '@/pages/LandingPage';
 import { LibraryPage } from '@/pages/LibraryPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { MagazinesPage } from '@/pages/MagazinesPage';
@@ -17,12 +18,10 @@ import { SettingsPage } from '@/pages/SettingsPage';
 import { TestDetailPage } from '@/pages/TestDetailPage';
 import { TestsPage } from '@/pages/TestsPage';
 import { WelcomePage } from '@/pages/WelcomePage';
+import { useExamColour } from '@/lib/exam';
 import { useMe } from '@/lib/useMe';
 import { ApiError } from '@/lib/api';
 import { Button, buttonClass, EmptyState, Page } from '@/components/ui';
-
-// Brings Anime.js with it, and learners who are signed in never see it.
-const LandingPage = lazy(() => import('@/pages/LandingPage').then((page) => ({ default: page.LandingPage })));
 
 // Brings the chart library with it, which nothing else needs.
 const ProgressPage = lazy(() => import('@/pages/ProgressPage').then((page) => ({ default: page.ProgressPage })));
@@ -33,21 +32,25 @@ const ReadPage = lazy(() => import('@/pages/ReadPage').then((page) => ({ default
 // Learners never download these.
 const AdminArea = lazy(() => import('@/pages/admin').then((page) => ({ default: page.AdminArea })));
 
+/** Someone was signed in here last time. index.html reads it too. */
+const SIGNED_IN = 'mantra.signedIn';
+
 /** `loading` stands in for the page until it is known who is signed in. */
 function Protected({ loading = <Splash />, children }: { loading?: React.ReactNode; children: React.ReactNode }) {
     const { status } = useAuth();
     const location = useLocation();
 
-    if (status === 'loading') return loading;
+    useEffect(() => {
+        if (status === 'authenticated') localStorage.setItem(SIGNED_IN, '1');
+        if (status === 'anonymous') localStorage.removeItem(SIGNED_IN);
+    }, [status]);
 
+    // The start page is already in the document (see prerender.tsx), so a visitor never waits for the sign-in check.
+    if (location.pathname === '/' && (status === 'anonymous' || (status === 'loading' && !localStorage.getItem(SIGNED_IN)))) {
+        return <LandingPage />;
+    }
+    if (status === 'loading') return loading;
     if (status === 'anonymous') {
-        if (location.pathname === '/') {
-            return (
-                <Suspense fallback={<Splash />}>
-                    <LandingPage />
-                </Suspense>
-            );
-        }
         return <Navigate to="/login" replace state={{ from: location.pathname }} />;
     }
 
@@ -58,13 +61,14 @@ function Protected({ loading = <Splash />, children }: { loading?: React.ReactNo
 function Unblocked({ children }: { children: React.ReactNode }) {
     const { signOut } = useAuth();
     const { error } = useMe();
+    useExamColour();
     if (!(error instanceof ApiError && error.status === 403)) return <>{children}</>;
     return (
         <PlainPage title="Your account">
             <EmptyState
                 scene="locked"
                 title={error.message}
-                description="Your progress is kept. If you think this is a mistake, contact whoever runs BPSC Mantra."
+                description="Your progress is kept. If you think this is a mistake, contact whoever runs Mantra."
                 action={<Button variant="secondary" onClick={signOut}>Sign out</Button>}
             />
         </PlainPage>

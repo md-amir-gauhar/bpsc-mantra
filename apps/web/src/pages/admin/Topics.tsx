@@ -72,17 +72,16 @@ export function AdminTopics() {
                     description="They come from your questions. Give a question a subject or topic, or upload a CSV that has them, and they are listed here."
                 />
             )}
-            {groups.map((group, i) => (
+            {groups.map((group) => (
                 <Section
                     rows
                     key={group.id}
-                    onBand={i === 0}
                     title={group.name}
                     action={
                         <Button
                             variant="ghost"
                             size="sm"
-                            className={cn('-mr-3', i === 0 ? 'text-on-band outline-on-band hover:bg-band-well' : 'text-bad')}
+                            className="-mr-3 text-bad"
                             disabled={removeGroup.isPending}
                             onClick={() =>
                                 ask({
@@ -98,7 +97,7 @@ export function AdminTopics() {
                     }
                 >
                     {group.labels.length ? (
-                        <ul className="-mb-px grid sm:grid-cols-2 sm:[&>li]:border-r lg:grid-cols-3 [&>li]:-mr-px [&>li]:border-b">
+                        <ul className="-mb-px grid sm:grid-cols-2 sm:[&>li]:border-r lg:grid-cols-3 sm:[&>li]:-mr-px [&>li]:border-b">
                             {group.labels.map((item) => (
                                 <li key={item.id}>
                                     <button

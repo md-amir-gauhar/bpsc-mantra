@@ -42,17 +42,21 @@ function Toasts() {
                     background: 'var(--color-surface)',
                     color: 'var(--color-ink)',
                     borderColor: 'var(--color-edge)',
-                    borderRadius: 12,
+                    borderRadius: 16,
                     fontFamily: 'var(--font-sans)',
                     fontSize: 16,
                 },
-                actionButtonStyle: { background: 'var(--color-brand)', color: 'var(--color-on-brand)', minHeight: 48, borderRadius: 10 },
+                actionButtonStyle: { background: 'var(--color-action)', color: 'var(--color-on-action)', minHeight: 48, borderRadius: 14 },
             }}
         />
     );
 }
 
-createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root')!;
+// The start page is on screen already, so its opening movement does not play a second time.
+if (root.hasChildNodes()) document.documentElement.dataset.ready = '';
+
+createRoot(root).render(
     <StrictMode>
         <QueryClientProvider client={queryClient}>
             <AuthProvider>

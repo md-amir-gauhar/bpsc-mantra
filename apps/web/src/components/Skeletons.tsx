@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { Card, Page, rowClass } from '@/components/ui';
+import { Card, listClass, Page, rowClass, WithTicket } from '@/components/ui';
 
 /*
  * What a page looks like before its words arrive. Each one is built from the same cards, rows and heights as the
@@ -11,7 +11,7 @@ import { Card, Page, rowClass } from '@/components/ui';
 
 function Loading({ className, children }: { className?: string; children: ReactNode }) {
     return (
-        <div role="status" aria-label="Loading" className={className}>
+        <div role="status" aria-label="Loading" className={cn('still', className)}>
             {children}
         </div>
     );
@@ -31,7 +31,7 @@ function Line({ className, bar = 'w-2/3' }: { className?: string; bar?: string }
     );
 }
 
-const heading = 'text-lg/snug';
+const heading = 'text-xl';
 
 function BoneCard({ className, children }: { className?: string; children: ReactNode }) {
     return <Card className={cn('loading-light', className)}>{children}</Card>;
@@ -56,15 +56,11 @@ function Rows({ count, icon, end }: { count: number; icon?: boolean; end?: React
 }
 
 /** `Section`: a heading, then a card. */
-function Block({ onBand, rows, className, children }: { onBand?: boolean; rows?: boolean; className?: string; children: ReactNode }) {
+function Block({ rows, className, children }: { rows?: boolean; className?: string; children: ReactNode }) {
     return (
         <div className={className}>
-            <div className="mb-2">
-                <span className={cn('block', heading)}>
-                    <span className={cn('inline-block h-[0.7em] w-40 rounded-[4px] bg-bone', onBand && 'lg:bg-on-band/30')} />
-                </span>
-            </div>
-            <BoneCard className={rows ? 'divide-y' : 'p-4 lg:p-5'}>{children}</BoneCard>
+            <Line className={cn('mb-3', heading)} bar="w-40" />
+            {rows ? <div className={cn('loading-light', listClass)}>{children}</div> : <BoneCard className="p-4 lg:p-5">{children}</BoneCard>}
         </div>
     );
 }
@@ -88,7 +84,7 @@ function Switcher({ parts, className }: { parts: number; className?: string }) {
     return (
         <div className={cn('grid auto-cols-fr grid-flow-col rounded-control bg-raised p-1', className)}>
             {Array.from({ length: parts }, (_, i) => (
-                <span key={i} className={cn('grid h-12 place-items-center rounded-[7px]', i === 0 && 'border border-line bg-surface')}>
+                <span key={i} className={cn('grid h-12 place-items-center rounded-[10px]', i === 0 && 'bg-surface ring-1 ring-line')}>
                     <Bone className="h-3 w-10 rounded-[4px]" />
                 </span>
             ))}
@@ -97,44 +93,66 @@ function Switcher({ parts, className }: { parts: number; className?: string }) {
 }
 
 const Outline = ({ className }: { className?: string }) => (
-    <span className={cn('grid h-12 place-items-center rounded-control border border-line', className)}>
+    <span className={cn('grid h-14 place-items-center rounded-control bg-raised', className)}>
         <Bone className="h-3 w-1/2 max-w-24 rounded-[4px]" />
     </span>
 );
 
 /* ------------------------------------------------------------------ Home */
 
-export function HomeSkeleton() {
-    const fact = (width: string) => <span className={cn('h-4 rounded-[4px] bg-on-band/30', width)} />;
+/** `Ticket`, without a colour until the exam is known. */
+function TicketBone({ facts, button, className }: { facts?: boolean; button?: boolean; className?: string }) {
     return (
-        <Page
-            tabs={
-                <div className="flex min-h-12 items-center justify-between">
-                    {fact('w-40')}
-                    {fact('w-24')}
+        <div className={cn('loading-light overflow-hidden rounded-card bg-raised', className)}>
+            <div className="p-5">
+                <Line className="text-xl" bar="w-32" />
+                <Line bar="w-52" />
+                <Bone className="mt-7 h-20 w-40 lg:h-[99px]" />
+                {button && <Bone className="mt-6 h-14 w-full" />}
+            </div>
+            {facts && (
+                <div className="mx-5 flex justify-between border-t-2 border-dashed pb-4 pt-3.5">
+                    {[0, 1, 2].map((fact) => (
+                        <span key={fact} className="w-16">
+                            <Line className="text-sm" bar="w-12" />
+                            <Line bar="w-16" />
+                        </span>
+                    ))}
                 </div>
-            }
-        >
-            <Loading className="grid items-start gap-x-6 gap-y-7 lg:grid-cols-[1.35fr_1fr]">
-                <BoneCard className="p-4 lg:p-6">
-                    <Line className="text-xl" bar="w-36" />
-                    <Bone className="mt-2 h-1.5 w-full rounded-full" />
-                    <div className="mt-3">
-                        {[0, 1, 2].map((step) => (
-                            <div key={step} className="relative flex gap-3">
-                                {step < 2 && <span className="absolute -bottom-4 left-[11px] top-10 w-0.5 bg-line" />}
-                                <span className="relative mt-3 size-6 shrink-0 rounded-full border-2 border-line" />
-                                <span className="min-w-0 flex-1 py-3">
-                                    <Line className={step === 0 ? heading : undefined} bar={step === 1 ? 'w-1/2' : 'w-3/5'} />
+            )}
+        </div>
+    );
+}
+
+export function HomeSkeleton() {
+    return (
+        <Page>
+            <Loading className="grid-page">
+                <div className="lg:col-span-5 lg:col-start-8">
+                    <TicketBone facts />
+                </div>
+                <div className="loading-light lg:col-span-7 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+                    <Line className="text-2xl" bar="w-28" />
+                    <Bone className="mt-3 h-2 w-full rounded-full" />
+                    <div className="mb-2 mt-5 rounded-card bg-raised p-4 lg:p-6">
+                        <Line className="text-xl" bar="w-1/2" />
+                        <Line className="mt-1" bar="w-3/5" />
+                        <Bone className="mt-4 h-14 w-full" />
+                    </div>
+                    <div className="divide-y">
+                        {[0, 1].map((step) => (
+                            <div key={step} className="flex items-center gap-3.5 py-3.5">
+                                <span className="size-7 shrink-0 rounded-[9px] border-2" />
+                                <span className="min-w-0 flex-1">
+                                    <Line className="text-lg/snug" bar={step === 1 ? 'w-1/2' : 'w-3/5'} />
                                     <Line className="text-sm" bar={step === 1 ? 'w-3/5' : 'w-2/5'} />
                                 </span>
                             </div>
                         ))}
                     </div>
-                    <Bone className="mt-3 h-12 w-full" />
-                </BoneCard>
-                <div className="space-y-7">
-                    <Block onBand rows>
+                </div>
+                <div className="space-y-8 lg:col-span-5 lg:col-start-8">
+                    <Block rows>
                         <Rows count={3} icon />
                     </Block>
                     <Block>
@@ -155,7 +173,7 @@ export function HomeSkeleton() {
 
 export function PracticeSkeleton() {
     return (
-        <Loading className="grid items-start gap-x-6 gap-y-7 lg:grid-cols-2">
+        <Loading className="grid items-start gap-x-6 gap-y-8 lg:grid-cols-2">
             <BoneCard className="divide-y">
                 <div className="p-4 lg:p-5">
                     <Line className="text-xl" bar="w-32" />
@@ -166,8 +184,8 @@ export function PracticeSkeleton() {
                 </div>
                 <Rows count={4} icon />
             </BoneCard>
-            <div className="space-y-7">
-                <Block onBand rows>
+            <div className="space-y-8">
+                <Block rows>
                     <Rows count={4} />
                 </Block>
                 <Block rows>
@@ -201,8 +219,8 @@ export function QuestionsSkeleton() {
 /** The search page: its box and filters too, for when it is not yet known whether the plan has them. */
 export function SearchSkeleton() {
     return (
-        <div className="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[1fr_320px]">
-            <div className="min-w-0">
+        <div className="still grid-page">
+            <div className="lg:col-span-7 xl:col-span-8">
                 <BoneCard className="p-4">
                     <div className="flex gap-2">
                         <span className="h-12 flex-1 rounded-control border" />
@@ -215,7 +233,7 @@ export function SearchSkeleton() {
                 </BoneCard>
                 <QuestionsSkeleton />
             </div>
-            <BoneCard className="hidden p-4 lg:block">
+            <BoneCard className="hidden p-4 lg:col-span-5 lg:block xl:col-span-4">
                 <Fields count={3} />
                 <div className="mt-6 divide-y">
                     {[0, 1, 2].map((group) => (
@@ -277,17 +295,8 @@ export function ReaderSkeleton() {
 
 export function RevisionSkeleton() {
     return (
-        <Loading className="space-y-7">
-            <BoneCard>
-                <div className="p-4 lg:p-6">
-                    <Line className="text-xl" bar="w-44" />
-                    <Line className="mt-0.5" bar="w-56" />
-                    <Bone className="mt-4 h-12 w-full lg:w-64" />
-                </div>
-                <div className="border-t">
-                    <Row icon />
-                </div>
-            </BoneCard>
+        <Loading>
+            <WithTicket ticket={<TicketBone facts button />}>
             <BoneCard>
                 <Switcher parts={3} className="rounded-b-none rounded-t-card border-b" />
                 <div className="divide-y">
@@ -305,6 +314,7 @@ export function RevisionSkeleton() {
                     ))}
                 </div>
             </BoneCard>
+            </WithTicket>
         </Loading>
     );
 }
@@ -328,12 +338,12 @@ export function DaysSkeleton() {
 export function QuestionSkeleton() {
     return (
         <Loading className="flex min-h-dvh flex-col">
-            <div className="border-b bg-surface">
+            <div>
                 <div className="mx-auto flex h-14 max-w-[752px] items-center gap-2 px-1 md:px-4">
                     <Link to="/" aria-label="Leave" className="grid size-12 shrink-0 place-items-center rounded-control hover:bg-raised md:-ml-3">
                         <X className="size-6" />
                     </Link>
-                    <Bone className="h-1.5 flex-1 rounded-full" />
+                    <Bone className="h-2 flex-1 rounded-full" />
                     <Bone className="mx-3 h-4 w-14 rounded-[4px]" />
                 </div>
             </div>
@@ -341,21 +351,21 @@ export function QuestionSkeleton() {
                 <div className="flex min-h-12 items-center">
                     <Line className="text-sm" bar="w-32" />
                 </div>
-                <Line className="text-lg" bar="w-full" />
-                <Line className="text-lg" bar="w-3/5" />
-                <div className="mt-5 space-y-2">
+                <Line className="text-stem" bar="w-full" />
+                <Line className="text-stem" bar="w-3/5" />
+                <div className="mt-5 space-y-2.5">
                     {['w-1/2', 'w-2/3', 'w-2/5', 'w-3/5'].map((bar) => (
-                        <div key={bar} className="loading-light flex min-h-14 items-center gap-3 rounded-control border bg-surface px-4">
-                            <Bone className="size-3.5 rounded-[4px]" />
+                        <div key={bar} className="loading-light flex min-h-15 items-center gap-3.5 rounded-control border bg-surface pl-3 pr-4">
+                            <Bone className="size-8 rounded-[10px]" />
                             <Line className="flex-1" bar={bar} />
                         </div>
                     ))}
                 </div>
             </div>
-            <div className="border-t bg-surface">
-                <div className="mx-auto flex max-w-[752px] gap-2 px-4 py-2">
-                    <Outline className="w-12" />
-                    <Bone className="h-12 flex-1 shrink" />
+            <div className="border-t">
+                <div className="mx-auto flex max-w-[752px] gap-2 px-4 py-2.5">
+                    <Bone className="size-12" />
+                    <Bone className="h-14 flex-1 shrink" />
                 </div>
             </div>
         </Loading>
@@ -367,20 +377,14 @@ export function QuestionSkeleton() {
 export function MocksSkeleton() {
     return (
         <Loading>
-            <BoneCard className="p-4 lg:p-6">
-                <Line className="text-xl" bar="w-28" />
-                <Line className="mt-0.5" bar="w-full max-w-md" />
-                <Line bar="w-1/2 max-w-60" />
-                <Bone className="mt-4 h-12 w-full sm:w-64" />
-            </BoneCard>
-            <div className="mt-7 grid gap-x-6 gap-y-7 lg:grid-cols-2">
+            <WithTicket ticket={<TicketBone facts button />}>
                 <Block rows>
                     <Rows count={2} />
                 </Block>
                 <Block rows>
                     <Rows count={2} />
                 </Block>
-            </div>
+            </WithTicket>
         </Loading>
     );
 }
@@ -398,13 +402,13 @@ export function ListSkeleton({ rows = 3 }: { rows?: number }) {
 
 export function TestSkeleton() {
     return (
-        <Loading className="grid items-start gap-x-6 gap-y-7 lg:grid-cols-[1.35fr_1fr]">
-            <BoneCard className="p-4 lg:p-6">
+        <Loading className="grid-page">
+            <BoneCard className="p-4 lg:col-span-7 lg:p-6">
                 <Line className="mb-3 text-xl" bar="w-3/5" />
                 <Picks count={2} />
                 <Bone className="mt-4 h-12 w-full" />
             </BoneCard>
-            <Block onBand>
+            <Block className="lg:col-span-5">
                 <Figures count={6} />
             </Block>
         </Loading>
@@ -430,22 +434,17 @@ function Picks({ count, notes = true }: { count: number; notes?: boolean }) {
 
 export function ReportSkeleton() {
     return (
-        <Loading className="space-y-7">
-            <BoneCard className="p-4 lg:grid lg:grid-cols-2 lg:gap-8 lg:p-6">
-                <div>
-                    <Line className="text-sm" bar="w-1/2" />
-                    <Line className="mt-1 text-display" bar="w-2/5" />
-                    <Bone className="mt-2 h-1.5 w-full rounded-full" />
-                    <Line className="mt-3" bar="w-4/5" />
+        <Loading className="space-y-8">
+            <div className="grid-page">
+                <TicketBone facts className="lg:col-span-5" />
+                <div className="lg:col-span-7">
+                    <Line className={heading} bar="w-32" />
+                    <Line className="mt-1" bar="w-4/5" />
+                    <Bone className="mt-4 h-14 w-full lg:max-w-sm" />
+                    <Bone className="mt-2 h-14 w-full lg:max-w-sm" />
                 </div>
-                <div className="max-lg:mt-4 max-lg:border-t max-lg:pt-4">
-                    <Line className={heading} bar="w-28" />
-                    <Line bar="w-4/5" />
-                    <Bone className="mt-3 h-12 w-full" />
-                    <Outline className="mt-2" />
-                </div>
-            </BoneCard>
-            <div className="grid gap-x-6 gap-y-7 lg:grid-cols-2">
+            </div>
+            <div className="grid gap-x-6 gap-y-8 lg:grid-cols-2">
                 <Block>
                     <Bars count={3} />
                 </Block>
@@ -507,11 +506,17 @@ export function ChartSkeleton({ bars }: { bars?: boolean }) {
 
 export function ProgressSkeleton() {
     return (
-        <Loading className="space-y-6">
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+        <Loading className="space-y-8">
+            <WithTicket ticket={<TicketBone facts />}>
                 <PanelBones>
                     <ChartSkeleton />
                 </PanelBones>
+            </WithTicket>
+            <PanelBones>
+                <Switcher parts={2} className="mb-5" />
+                <Bars count={4} />
+            </PanelBones>
+            <div className="grid grid-cols-1 items-start gap-x-6 gap-y-8 lg:grid-cols-2">
                 <PanelBones>
                     <div className="flex justify-between">
                         {Array.from({ length: 7 }, (_, day) => (
@@ -530,17 +535,8 @@ export function ProgressSkeleton() {
                         <Figures count={4} />
                     </div>
                 </PanelBones>
-            </div>
-            <PanelBones>
-                <Switcher parts={2} className="mb-5" />
-                <Bars count={4} />
-            </PanelBones>
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
                 <PanelBones>
                     <ChartSkeleton bars />
-                </PanelBones>
-                <PanelBones>
-                    <Bars count={3} />
                 </PanelBones>
             </div>
         </Loading>
@@ -590,7 +586,7 @@ export function PreparationSkeleton() {
 export function AccountSkeleton() {
     return (
         <>
-            <Block onBand rows>
+            <Block rows>
                 <Row wide />
             </Block>
             <Block rows>
@@ -603,18 +599,23 @@ export function AccountSkeleton() {
 
 export function SetupSkeleton() {
     return (
-        <Loading>
-            <BoneCard className="space-y-7 p-4 lg:p-6">
-                <div>
-                    <Line className={cn('mb-2', heading)} bar="w-3/4" />
-                    <Picks count={4} notes={false} />
+        <Loading className="space-y-9">
+            <div>
+                <Line className={cn('mb-3', heading)} bar="w-3/4" />
+                <div className="grid grid-cols-2 gap-2.5">
+                    {[0, 1, 2, 3, 4].map((exam) => (
+                        <div key={exam} className="loading-light flex min-h-28 flex-col justify-between rounded-card bg-raised p-4 last:col-span-2 last:min-h-24">
+                            <Line className="text-xl/tight" bar="w-3/4" />
+                            <Line className="text-sm" bar="w-full" />
+                        </div>
+                    ))}
                 </div>
-                <div>
-                    <Line className={heading} bar="w-28" />
-                    <Line className="mb-2" bar="w-4/5" />
-                    <span className="block h-12 rounded-control border" />
-                </div>
-            </BoneCard>
+            </div>
+            <div>
+                <Line className={heading} bar="w-28" />
+                <Line className="mb-2" bar="w-4/5" />
+                <span className="block h-14 rounded-control border" />
+            </div>
         </Loading>
     );
 }
@@ -623,30 +624,21 @@ export function SetupSkeleton() {
 
 /** `Overview`: names and figures in two cards. */
 export function OverviewSkeleton() {
-    const group = (
-        <BoneCard className="divide-y">
-            {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="flex min-h-12 items-center justify-between px-4">
-                    <Line className="flex-1" bar={i % 2 ? 'w-2/5' : 'w-1/3'} />
-                    <Bone className="h-4 w-10 rounded-[4px]" />
+    return (
+        <Loading className="space-y-8">
+            {['w-16', 'w-28'].map((title) => (
+                <div key={title}>
+                    <Line className={cn('mb-3', heading)} bar={title} />
+                    <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-6">
+                        {[0, 1, 2, 3].map((figure) => (
+                            <div key={figure} className="loading-light rounded-card bg-raised p-4 lg:p-5">
+                                <Line bar="w-20" />
+                                <Bone className="mt-6 h-[42px] w-16 lg:h-14" />
+                            </div>
+                        ))}
+                    </div>
                 </div>
             ))}
-        </BoneCard>
-    );
-    return (
-        <Loading className="grid gap-6 lg:grid-cols-2">
-            <div>
-                <span className="mb-2 block text-lg/snug">
-                    <span className="inline-block h-[0.7em] w-16 rounded-[4px] bg-on-band/30" />
-                </span>
-                {group}
-            </div>
-            <div>
-                <span className="mb-2 block text-lg/snug">
-                    <span className="inline-block h-[0.7em] w-24 rounded-[4px] bg-bone lg:bg-on-band/30" />
-                </span>
-                {group}
-            </div>
         </Loading>
     );
 }
@@ -658,7 +650,7 @@ export function AdminSkeleton() {
             tabs={
                 <div className="flex h-24 items-center gap-6">
                     {['w-20', 'w-12', 'w-12', 'w-20'].map((width, i) => (
-                        <span key={i} className={cn('mb-12 h-4 rounded-[4px] bg-on-band/30', width)} />
+                        <span key={i} className={cn('mb-12 h-4 rounded-[4px] bg-bone', width)} />
                     ))}
                 </div>
             }
@@ -696,7 +688,7 @@ export function LabelsSkeleton() {
             {[3, 6].map((count, i) => (
                 <div key={count}>
                     <span className="flex min-h-12 items-center">
-                        <span className={cn('h-4 w-32 rounded-[4px]', i === 0 ? 'bg-on-band/30' : 'bg-bone')} />
+                        <span className={cn('h-4 w-32 rounded-[4px]', i === 0 ? 'bg-bone' : 'bg-bone')} />
                     </span>
                     <BoneCard className="grid sm:grid-cols-2 lg:grid-cols-3">
                         {Array.from({ length: count }, (_, item) => (

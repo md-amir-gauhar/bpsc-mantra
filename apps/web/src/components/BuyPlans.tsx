@@ -46,7 +46,7 @@ const RESULTS: Record<BuyResult['kind'], { title: string; body: string; block: s
     },
     unverified: {
         title: 'We could not confirm this payment',
-        body: 'Do not pay again. Contact whoever runs BPSC Mantra and mention the time of the payment.',
+        body: 'Do not pay again. Contact whoever runs Mantra and mention the time of the payment.',
         block: 'border-bad',
         heading: 'text-bad',
     },
@@ -94,7 +94,7 @@ export function BuyPlans({ user }: { user: Me }) {
             <div role="status" className="empty:hidden">
                 {shown && (
                     <Reveal key={kind} className={cn('rounded-card border bg-surface p-4 lg:p-6', shown.block)}>
-                        <p className={cn('text-xl font-semibold', shown.heading)}>{shown.title}</p>
+                        <p className={cn('text-xl font-bold', shown.heading)}>{shown.title}</p>
                         {result && 'reason' in result && <p className="mt-1">{result.reason}</p>}
                         <p className="mt-1 max-w-[60ch]">{shown.body}</p>
                         {kind === 'paid' && (
@@ -110,7 +110,7 @@ export function BuyPlans({ user }: { user: Me }) {
             )}
             {plan && user.plan !== 'pro' && !waiting && !(kind && NO_PAYING.has(kind)) && (
                 <Card className="p-4 lg:p-6">
-                    <h2 className="mb-3 text-xl font-semibold">{user.limits || user.isAdmin ? 'Get Pro' : 'Add more time'}</h2>
+                    <h2 className="mb-3 text-xl font-bold">{user.limits || user.isAdmin ? 'Get Pro' : 'Add more time'}</h2>
                     <fieldset disabled={busy}>
                         <Choices
                             label="Plan"

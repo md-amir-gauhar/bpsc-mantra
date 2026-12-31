@@ -11,9 +11,9 @@ import { Reveal } from '@/components/Motion';
 import { PlainPage } from '@/components/AppShell';
 import { ProNote } from '@/components/Pro';
 import { RollingNumber } from '@/components/Numbers';
-import { ComesBack, Options, QuestionNote, QuestionScreen, Result, Stem } from '@/components/Question';
+import { Options, QuestionNote, QuestionScreen, Reason, Stem } from '@/components/Question';
 import { QuestionSkeleton } from '@/components/Skeletons';
-import { Button, Card, EmptyState, inlineLinkClass, LoadError, Progress } from '@/components/ui';
+import { Button, EmptyState, inlineLinkClass, LoadError, Ticket } from '@/components/ui';
 
 const RATING_LABEL: Record<Confidence, string> = { guessed: 'Guessed', unsure: 'Unsure', sure: 'Sure' };
 
@@ -226,13 +226,23 @@ function Question({
             position={position}
             progress={(position - 1) / total}
             progressFrom={Math.max(0, position - 2) / total}
+            parts={total}
+            verdict={
+                selected
+                    ? {
+                          right: isRight,
+                          text: isRight ? 'Right' : `Wrong. It is ${question.correctKey}`,
+                          note: isRight ? undefined : 'Comes back tomorrow',
+                      }
+                    : undefined
+            }
             header={
                 <p className="num flex shrink-0 px-3 font-semibold md:pr-0" aria-label={`Question ${position} of ${total}`}>
                     <RollingNumber value={position} />/{total}
                 </p>
             }
             footer={
-                <div className="flex min-h-[92px] items-center px-4 py-2.5">
+                <div className="flex min-h-20 items-center px-4 py-3">
                     {!selected ? (
                         <p className="text-ink-muted">Choose the answer you remember.</p>
                     ) : isRight ? (
@@ -245,10 +255,10 @@ function Question({
                                             key={confidence}
                                             type="button"
                                             onClick={() => rate(confidence)}
-                                            className="min-h-14 rounded-control border border-edge bg-surface px-1 leading-tight hover:border-brand hover:bg-pick disabled:opacity-45"
+                                            className="min-h-15 rounded-control bg-paper px-1 leading-tight text-on-paper outline-paper disabled:opacity-45"
                                         >
                                             <span className="block font-semibold">{RATING_LABEL[confidence]}</span>
-                                            <span className="num block text-sm text-review">
+                                            <span className="num block text-sm">
                                                 {returnsIn(question.nextDays[confidence])}
                                             </span>
                                         </button>
@@ -259,11 +269,11 @@ function Question({
                     ) : (
                         <Reveal className="w-full">
                             {isError && (
-                                <p role="alert" className="mb-2 text-sm text-bad">
+                                <p role="alert" className="mb-2 text-sm">
                                     <b>Not saved yet.</b> Check your internet.
                                 </p>
                             )}
-                            <Button onClick={next} loading={isPending} className="w-full">
+                            <Button variant="paper" onClick={next} loading={isPending} className="w-full">
                                 {isError ? 'Save again' : 'Next question'}
                             </Button>
                         </Reveal>
@@ -286,16 +296,12 @@ function Question({
                 correctKey={selected ? question.correctKey : undefined}
                 onSelect={answer}
             />
-            <p className="sr-only" role="status">
-                {selected && (isRight ? 'Right.' : `Wrong. The answer is ${question.correctKey}.`)}
-            </p>
-            <div ref={result} className="scroll-mb-32">
+            <div ref={result} className="scroll-mb-52">
                 {selected && (
-                    <Result question={question} selected={selected}>
-                        {!isRight && <ComesBack>Comes back tomorrow</ComesBack>}
-                        <p className="pt-2 text-sm text-ink-muted">Why you are seeing this: {question.reason}</p>
+                    <Reason question={question}>
+                        <p className="mb-1 text-sm text-ink-muted">Why you are seeing this: {question.reason}</p>
                         <QuestionNote questionId={question.id} note={question.note} />
-                    </Result>
+                    </Reason>
                 )}
             </div>
             <p className="mt-4 hidden text-sm text-ink-muted lg:block">
@@ -335,21 +341,25 @@ function Finished({
     const left = freeDone ? 0 : due;
 
     return (
-        <Card className="p-5 lg:p-6">
-            <h1 className="text-2xl font-semibold">Revision done</h1>
-            <p className="mt-3 text-lg/snug">
-                You got{' '}
-                <b className="num">
-                    {tally.correct} of {total}
-                </b>{' '}
-                right.
-            </p>
-            <Progress from={0} value={total ? tally.correct / total : 0} className="mt-2" />
-            {tally.tomorrow > 0 && (
-                <ComesBack>
-                    {tally.tomorrow} {tally.tomorrow === 1 ? 'comes' : 'come'} back tomorrow
-                </ComesBack>
-            )}
+        <>
+            <Ticket
+                as="h1"
+                tone="review"
+                title="Revision done"
+                count={tally.correct}
+                unit={
+                    <>
+                        of {total}
+                        <br />
+                        right
+                    </>
+                }
+                facts={[
+                    { label: 'Missed', value: tally.wrong },
+                    { label: 'Back tomorrow', value: tally.tomorrow },
+                    ...(left > 0 ? [{ label: 'Still due', value: left }] : []),
+                ]}
+            />
             {freeDone && (
                 <p className="mt-4 text-ink-muted">
                     That is today's free revision. {FREE_DONE}{' '}
@@ -371,6 +381,6 @@ function Finished({
                     Back to Revision
                 </Button>
             </div>
-        </Card>
+        </>
     );
 }

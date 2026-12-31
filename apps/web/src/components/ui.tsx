@@ -8,6 +8,7 @@ import {
     useRef,
     type ButtonHTMLAttributes,
     type ComponentProps,
+    type CSSProperties,
     type HTMLAttributes,
     type InputHTMLAttributes,
     type LabelHTMLAttributes,
@@ -25,17 +26,19 @@ import { Scene, type SceneName } from '@/components/Scene';
 
 const buttonVariants = {
     /** At most one per screen: the next action. */
-    primary: 'sheen',
-    secondary: 'bg-surface text-ink border border-edge hover:bg-raised',
-    /** On the blue at the top of a page. */
-    band: 'bg-on-band text-band',
-    ghost: 'text-brand hover:bg-raised',
-    danger: 'bg-surface text-bad border border-bad hover:bg-bad-soft',
+    primary: 'bg-action text-on-action',
+    secondary: 'bg-raised text-ink hover:bg-line',
+    /** On a card or panel of one solid colour. */
+    paper: 'bg-paper text-on-paper outline-paper',
+    /** Beside a `paper` button. */
+    shade: 'bg-on-paper/25 text-paper outline-paper',
+    ghost: 'text-ink hover:bg-raised',
+    danger: 'bg-bad-solid text-paper',
 } as const;
 
 const buttonSizes = {
-    sm: 'min-h-12 px-3 gap-1.5 lg:min-h-10',
-    md: 'min-h-12 px-4 gap-2',
+    sm: 'min-h-12 px-3.5 gap-1.5 lg:min-h-10',
+    md: 'min-h-14 px-5 gap-2 text-lg/snug',
     icon: 'size-12',
 } as const;
 
@@ -47,7 +50,7 @@ interface ButtonLook {
 /** For links that should look like buttons. */
 export function buttonClass({ variant = 'primary', size = 'md' }: ButtonLook, className?: string) {
     return cn(
-        'inline-flex items-center justify-center rounded-control text-base font-semibold transition-transform motion-safe:active:scale-[0.97]',
+        'lean inline-flex items-center justify-center rounded-control font-semibold transition-transform motion-safe:active:scale-[0.97]',
         'disabled:pointer-events-none disabled:opacity-45',
         buttonVariants[variant],
         buttonSizes[size],
@@ -86,15 +89,17 @@ export const inlineLinkClass = 'font-semibold text-brand underline underline-off
 
 /** A white block with a border. Never put one inside another. */
 export function Card({ className, ...props }: ComponentProps<'section'>) {
-    return <section className={cn('rounded-card border bg-surface', className)} {...props} />;
+    return <section className={cn('arrive rounded-card border bg-surface', className)} {...props} />;
 }
 
-/** A heading with its card under it. `rows` is for a list of `rowClass`, which reaches the edges of the card. */
+/** A list of `rowClass`: from edge to edge on a phone, a card on a wide screen. */
+export const listClass = '-mx-4 divide-y border-y lg:mx-0 lg:overflow-hidden lg:rounded-card lg:border';
+
+/** A heading with its card under it. `rows` is for a list of `rowClass`. */
 export function Section({
     title,
     action,
     rows,
-    onBand,
     className,
     children,
     ...props
@@ -102,25 +107,118 @@ export function Section({
     title?: ReactNode;
     action?: ReactNode;
     rows?: boolean;
-    /** The heading is over the blue at the top of the page: always, or only beside another card on a wide screen. */
-    onBand?: boolean | 'lg';
 }) {
     return (
-        <section className={cn('min-w-0', className)} {...props}>
+        <section className={cn('arrive min-w-0', className)} {...props}>
             {title && (
-                <div className={cn('flex items-center justify-between gap-4', action ? 'min-h-12' : 'mb-2')}>
-                    <h2 className={cn('text-lg/snug font-semibold', onBand === true && 'text-on-band', onBand === 'lg' && 'lg:text-on-band')}>{title}</h2>
+                <div className={cn('flex items-center justify-between gap-4', action ? 'min-h-12' : 'mb-3')}>
+                    <h2 className="text-xl font-bold">{title}</h2>
                     {action}
                 </div>
             )}
-            <div className={cn('rounded-card border bg-surface', rows ? 'divide-y overflow-hidden' : 'p-4 lg:p-5')}>{children}</div>
+            <div className={rows ? listClass : 'rounded-card border bg-surface p-4 lg:p-5'}>{children}</div>
         </section>
+    );
+}
+
+/* ---------------------------------------------------------------- Ticket */
+
+const ticketTones = {
+    exam: 'bg-exam text-on-exam',
+    review: 'bg-review-solid text-paper',
+    good: 'bg-good-solid text-paper',
+    ink: 'bg-ink-solid text-paper',
+} as const;
+
+/**
+ * The card every exam gets, in the colour of that exam: one big number, and what is printed on an admit card below the
+ * tear line. At most one on a screen, for the thing that page is about.
+ */
+export function Ticket({
+    tone = 'exam',
+    as: Heading = 'h2',
+    title,
+    note,
+    corner,
+    count,
+    unit,
+    facts,
+    className,
+    children,
+}: {
+    tone?: keyof typeof ticketTones;
+    as?: 'h1' | 'h2';
+    title: ReactNode;
+    note?: ReactNode;
+    corner?: ReactNode;
+    count?: string | number;
+    /** Beside the number, on two short lines. */
+    unit?: ReactNode;
+    facts?: { label: string; value: ReactNode }[];
+    className?: string;
+    children?: ReactNode;
+}) {
+    return (
+        <section className={cn('arrive overflow-hidden rounded-card', ticketTones[tone], className)}>
+            <div className="p-5">
+                <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                        <Heading className="text-xl font-bold [overflow-wrap:anywhere]">{title}</Heading>
+                        {note && <p className="opacity-90">{note}</p>}
+                    </div>
+                    {corner}
+                </div>
+                {count !== undefined && (
+                    <p className="mt-7 flex flex-wrap items-end gap-3">
+                        <Digits>{String(count)}</Digits>
+                        {unit && <span className="text-xl/[1.05] font-semibold">{unit}</span>}
+                    </p>
+                )}
+                {children}
+            </div>
+            {facts && facts.length > 0 && (
+                <>
+                    <div aria-hidden="true" className="tear mx-5" />
+                    <dl className="flex justify-between gap-4 px-5 pb-4 pt-3.5">
+                        {facts.map(({ label, value }) => (
+                            <div key={label}>
+                                <dt className="text-sm opacity-90">{label}</dt>
+                                <dd className="num font-semibold">{value}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                </>
+            )}
+        </section>
+    );
+}
+
+function Digits({ children }: { children: string }) {
+    return (
+        <span className="num text-count font-bold tracking-[-0.03em]">
+            <span className="sr-only">{children}</span>
+            {children.split('').map((digit, i) => (
+                <span key={i} aria-hidden="true" className="digit inline-block" style={{ '--i': i } as CSSProperties}>
+                    {digit}
+                </span>
+            ))}
+        </span>
+    );
+}
+
+/** The ticket first on a phone, and on the right of everything else on a wide screen. */
+export function WithTicket({ ticket, children }: { ticket: ReactNode; children: ReactNode }) {
+    return (
+        <div className="grid-page">
+            <div className="empty:hidden lg:col-span-5 lg:col-start-8 lg:row-start-1">{ticket}</div>
+            <div className="stagger space-y-8 lg:col-span-7 lg:col-start-1 lg:row-start-1">{children}</div>
+        </div>
     );
 }
 
 /** The look of a tappable row in a card. Works on a link or a button. */
 export const rowClass =
-    'flex min-h-16 w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-raised disabled:opacity-45';
+    'lean flex min-h-16 w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-raised disabled:opacity-45';
 
 export function RowText({ title, note, lang }: { title: ReactNode; note?: ReactNode; lang?: string }) {
     return (
@@ -131,17 +229,13 @@ export function RowText({ title, note, lang }: { title: ReactNode; note?: ReactN
     );
 }
 
-/**
- * Every page inside the app: its name on the blue, and its first card over the edge of it.
- * Turn `overlap` off when the page starts with plain text, which would be lost on the blue.
- */
+/** Every page inside the app: its name in large type, then its parts. */
 export function Page({
     back,
     title,
     note,
     action,
     tabs,
-    overlap = true,
     className,
     children,
 }: {
@@ -150,45 +244,38 @@ export function Page({
     title?: ReactNode;
     note?: ReactNode;
     action?: ReactNode;
-    /** `BandTabs`, or anything else that belongs on the blue. */
+    /** `PageTabs` */
     tabs?: ReactNode;
-    overlap?: boolean;
     className?: string;
     children: ReactNode;
 }) {
-    const width = 'mx-auto w-full max-w-[1080px] px-4 lg:px-8';
     return (
-        <>
-            {/* On a phone it runs up behind the header, so the light crosses both. */}
-            <div className={cn('band text-on-band max-lg:-mt-14 max-lg:pt-14', overlap ? 'pb-16 lg:pb-24' : 'pb-4 lg:pb-6')}>
-                <div className={cn(width, 'pt-1 lg:pt-6')}>
-                    {back}
-                    {title && (
-                        <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-6 gap-y-2">
-                            <div className="min-w-0">
-                                <h1 className="text-2xl font-semibold [overflow-wrap:anywhere]">{title}</h1>
-                                {note && <p className="mt-0.5 max-w-[60ch]">{note}</p>}
-                            </div>
-                            {action}
-                        </div>
-                    )}
-                    {tabs && <div className={cn(title && 'mt-2')}>{tabs}</div>}
+        <div className="mx-auto w-full max-w-[1200px] px-4 pb-8 pt-1 lg:px-8 lg:pb-14 lg:pt-8">
+            {back}
+            {title && (
+                <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                    <div className="min-w-0">
+                        <h1 className="text-2xl font-bold [overflow-wrap:anywhere]">{title}</h1>
+                        {note && <p className="mt-1 max-w-[60ch] text-ink-muted">{note}</p>}
+                    </div>
+                    {action}
                 </div>
-            </div>
-            <div className={cn(width, 'relative pb-8 lg:pb-12', overlap ? '-mt-12 lg:-mt-16' : 'pt-4 lg:pt-6', className)}>{children}</div>
-        </>
+            )}
+            {tabs && <div className="mt-2">{tabs}</div>}
+            <div className={cn((title || tabs) && 'mt-5 lg:mt-8', className)}>{children}</div>
+        </div>
     );
 }
 
-/** The parts of a page, on the blue. */
-export function BandTabs({ label, tabs }: { label: string; tabs: { to: string; label: string }[] }) {
+/** The parts of a page, under its name. */
+export function PageTabs({ label, tabs }: { label: string; tabs: { to: string; label: string }[] }) {
     const nav = useRef<HTMLElement>(null);
     // On a phone the tab you are on may be past the edge.
     useEffect(() => {
         nav.current?.querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
     }, []);
     return (
-        <nav ref={nav} aria-label={label} className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:px-0">
+        <nav ref={nav} aria-label={label} className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] lg:mx-0 lg:px-0">
             {tabs.map((tab) => (
                 <NavLink
                     key={tab.to}
@@ -196,8 +283,8 @@ export function BandTabs({ label, tabs }: { label: string; tabs: { to: string; l
                     end
                     className={({ isActive }) =>
                         cn(
-                            'flex min-h-12 shrink-0 items-center rounded-control px-3.5 font-semibold outline-on-band',
-                            isActive ? 'bg-band-well' : 'hover:underline',
+                            'flex min-h-12 shrink-0 items-center rounded-control px-4 font-semibold',
+                            isActive ? 'bg-action text-on-action' : 'bg-raised text-ink-muted hover:text-ink',
                         )
                     }
                 >
@@ -208,9 +295,9 @@ export function BandTabs({ label, tabs }: { label: string; tabs: { to: string; l
     );
 }
 
-export function BackLink({ to, onBand, children }: { to: string; onBand?: boolean; children: ReactNode }) {
+export function BackLink({ to, children }: { to: string; children: ReactNode }) {
     return (
-        <Link to={to} className={cn(linkClass, 'gap-1.5', onBand && 'text-on-band outline-on-band')}>
+        <Link to={to} className={cn(linkClass, 'gap-1.5 text-ink')}>
             <ArrowLeft className="h-5 w-5" /> {children}
         </Link>
     );
@@ -268,7 +355,7 @@ export function Choices<T extends string>({
             {options.map((option) => (
                 <label
                     key={option.value}
-                    className="flex min-h-16 cursor-pointer items-center gap-3 rounded-control border border-edge bg-surface px-4 py-2 hover:border-brand has-[:checked]:border-brand has-[:checked]:bg-pick has-[:checked]:ring-1 has-[:checked]:ring-brand has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
+                    className="flex min-h-16 cursor-pointer items-center gap-3 rounded-control border border-edge bg-surface px-4 py-2 hover:border-ink has-[:checked]:border-ink has-[:checked]:bg-raised has-[:checked]:ring-1 has-[:checked]:ring-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
                 >
                     <input
                         type="radio"
@@ -276,7 +363,7 @@ export function Choices<T extends string>({
                         name={label}
                         checked={value === option.value}
                         onChange={() => onChange(option.value)}
-                        className="h-5 w-5 shrink-0 accent-brand outline-none"
+                        className="h-5 w-5 shrink-0 accent-ink outline-none"
                     />
                     <RowText title={option.title} note={option.note} />
                 </label>
@@ -303,7 +390,7 @@ export function Badge({
     return (
         <span
             className={cn(
-                'inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-sm',
+                'inline-flex shrink-0 items-center gap-1 rounded-[8px] px-2 py-0.5 text-sm font-semibold',
                 badgeTones[tone],
                 className,
             )}
@@ -315,11 +402,11 @@ export function Badge({
 /* ----------------------------------------------------------------- Input */
 
 const fieldClass =
-    'w-full rounded-control border border-edge bg-surface px-3.5 text-base text-ink placeholder:text-ink-muted disabled:opacity-45';
+    'w-full rounded-control border border-edge bg-surface px-4 text-base text-ink placeholder:text-ink-muted disabled:opacity-45';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
     function Input({ className, ...props }, ref) {
-        return <input ref={ref} className={cn(fieldClass, 'h-12', className)} {...props} />;
+        return <input ref={ref} className={cn(fieldClass, 'h-14', className)} {...props} />;
     },
 );
 
@@ -332,7 +419,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(
     function Select({ className, ...props }, ref) {
         return (
-            <select ref={ref} className={cn(fieldClass, 'select-arrow h-12 appearance-none pr-9', className)} {...props} />
+            <select ref={ref} className={cn(fieldClass, 'select-arrow h-14 appearance-none pr-9', className)} {...props} />
         );
     },
 );
@@ -349,17 +436,41 @@ export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElem
 /* -------------------------------------------------------------- Progress */
 
 /** Moves when `value` changes. `from` makes it move on arrival too, for a result just earned. */
-export function Progress({ value, from, label, className }: { value: number; from?: number; /** Leave it out when the figure is written beside it. */ label?: string; className?: string }) {
+export function Progress({
+    value,
+    from,
+    parts,
+    label,
+    className,
+}: {
+    value: number;
+    from?: number;
+    /** One piece for each question of a short set, instead of one long bar. */
+    parts?: number;
+    /** Leave it out when the figure is written beside it. */
+    label?: string;
+    className?: string;
+}) {
     const part = (share: number) => Math.min(1, Math.max(0, share));
+    const meaning = label
+        ? { role: 'progressbar', 'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(part(value) * 100) }
+        : { 'aria-hidden': true };
+    if (parts) {
+        return (
+            <div {...meaning} className={cn('flex w-full gap-[3px]', className)}>
+                {Array.from({ length: parts }, (_, i) => (
+                    <span key={i} className={cn('h-2 flex-1 rounded-full transition-colors', i < Math.round(value * parts) ? 'bg-brand' : 'bg-line')} />
+                ))}
+            </div>
+        );
+    }
     return (
         <div
-            {...(label
-                ? { role: 'progressbar', 'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(part(value) * 100) }
-                : { 'aria-hidden': true })}
-            className={cn('h-1.5 w-full overflow-hidden rounded-full bg-line', className)}
+            {...meaning}
+            className={cn('h-2 w-full overflow-hidden rounded-full bg-line', className)}
         >
             <m.div
-                className="h-full origin-left rounded-full bg-linear-to-r from-brand to-brand-hi"
+                className="h-full origin-left rounded-full bg-brand"
                 initial={from === undefined ? false : { scaleX: part(from) }}
                 animate={{ scaleX: part(value) }}
                 transition={{ duration: 0.4, ease: 'easeOut' }}
@@ -393,7 +504,7 @@ export function Tabs<T extends string>({
             <div className="relative isolate grid auto-cols-fr grid-flow-col">
                 <span
                     aria-hidden="true"
-                    className="absolute inset-y-0 left-0 -z-10 rounded-[7px] border border-edge bg-surface motion-safe:transition-transform motion-safe:duration-200"
+                    className="absolute inset-y-0 left-0 -z-10 rounded-[10px] bg-surface ring-1 ring-edge motion-safe:transition-transform motion-safe:duration-200"
                     style={{ width: `${100 / options.length}%`, transform: `translateX(${Math.max(0, at) * 100}%)` }}
                 />
                 {options.map((option) => (
@@ -402,7 +513,7 @@ export function Tabs<T extends string>({
                         type="button"
                         aria-pressed={value === option.value}
                         onClick={() => onChange(option.value)}
-                        className={cn('min-h-12 px-2 font-semibold leading-tight', value === option.value ? 'text-brand' : 'text-ink-muted')}
+                        className={cn('min-h-12 px-2 font-semibold leading-tight', value === option.value ? 'text-ink' : 'text-ink-muted')}
                     >
                         {option.label}
                     </button>
@@ -440,7 +551,7 @@ export function EmptyState({
     const Box = inside ? 'div' : Card;
     const words = (
         <>
-            <h2 className={cn('font-semibold', compact ? 'text-lg/snug' : 'text-xl')}>{title}</h2>
+            <h2 className="text-xl font-bold">{title}</h2>
             {description && <p className="mt-1 max-w-[52ch] text-ink-muted">{description}</p>}
             {action && <div className="mt-4 flex flex-wrap gap-2 max-sm:[&>*]:w-full">{action}</div>}
         </>
@@ -455,7 +566,7 @@ export function EmptyState({
     return (
         <Box role={role} className="@container overflow-hidden">
             <div className="@2xl:flex">
-                <div className="grid place-items-center bg-linear-to-b from-pick to-surface px-5 pb-2 pt-6 @2xl:w-[38%] @2xl:bg-linear-to-r @2xl:py-10">
+                <div className="grid place-items-center bg-pick px-5 py-6 @2xl:w-[38%] @2xl:py-10">
                     <Scene name={scene} className="h-36 w-auto max-w-full @2xl:h-40" />
                 </div>
                 <div className="p-5 @2xl:flex-1 @2xl:self-center @2xl:p-8">{words}</div>
@@ -621,13 +732,13 @@ export function Modal({
                         aria-label={title}
                         tabIndex={-1}
                         className={cn(
-                            'relative flex max-h-[90dvh] w-full flex-col rounded-t-card border-t border-edge bg-surface outline-none sm:rounded-card sm:border',
+                            'relative flex max-h-[90dvh] w-full flex-col rounded-t-card bg-surface outline-none sm:rounded-card',
                             widths[size],
                         )}
                     >
                         <div
                             className={cn(
-                                'relative flex items-start justify-between gap-4 border-b py-2 pl-4 pr-1 sm:pl-6 sm:pr-3',
+                                'relative flex items-start justify-between gap-4 py-2 pl-4 pr-1 sm:pl-6 sm:pr-3',
                                 onClose && 'touch-none pt-3 sm:touch-auto sm:pt-2',
                             )}
                             onPointerDown={(event) => {
@@ -643,7 +754,7 @@ export function Modal({
                                 <span aria-hidden="true" className="absolute inset-x-0 top-1.5 mx-auto h-1 w-9 rounded-full bg-edge sm:hidden" />
                             )}
                             <div className="py-2">
-                                <h2 className="text-xl font-semibold">{title}</h2>
+                                <h2 className="text-xl font-bold">{title}</h2>
                                 {description && <p className="mt-0.5 text-ink-muted">{description}</p>}
                             </div>
                             {onClose && (
@@ -652,7 +763,7 @@ export function Modal({
                                 </Button>
                             )}
                         </div>
-                        <div className="overflow-y-auto px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-6">{children}</div>
+                        <div className="overflow-y-auto px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 sm:px-6 sm:pb-6">{children}</div>
                     </m.div>
                 </m.div>
             )}
@@ -684,13 +795,13 @@ export function Switch({
             <span
                 className={cn(
                     'relative h-7 w-12 shrink-0 rounded-full border transition-colors',
-                    checked ? 'border-brand bg-brand' : 'border-edge bg-raised',
+                    checked ? 'border-action bg-action' : 'border-edge bg-raised',
                 )}
             >
                 <m.span
                     initial={false}
                     animate={{ x: checked ? 20 : 0 }}
-                    className={cn('absolute left-[3px] top-[3px] h-5 w-5 rounded-full', checked ? 'bg-on-brand' : 'bg-edge')}
+                    className={cn('absolute left-[3px] top-[3px] h-5 w-5 rounded-full', checked ? 'bg-on-action' : 'bg-edge')}
                 />
             </span>
         </button>

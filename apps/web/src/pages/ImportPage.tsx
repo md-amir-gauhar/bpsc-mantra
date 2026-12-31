@@ -199,10 +199,9 @@ export function ImportPage() {
             {step === 'map' && (
                 <>
                     <Section
-                        onBand
                         title="Match your columns"
                         action={
-                            <Button variant="ghost" size="sm" className="-mr-3 text-on-band outline-on-band hover:bg-band-well" onClick={reset}>
+                            <Button variant="ghost" size="sm" className="-mr-3" onClick={reset}>
                                 Start over
                             </Button>
                         }

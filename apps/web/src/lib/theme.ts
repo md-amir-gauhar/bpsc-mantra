@@ -21,7 +21,7 @@ function current(): 'light' | 'dark' {
 function apply() {
     const theme = current();
     document.documentElement.dataset.theme = theme;
-    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = theme === 'dark' ? '#17307f' : '#1a46cf';
+    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = theme === 'dark' ? '#0e0f13' : '#ffffff';
     for (const listener of listeners) listener();
 }
 

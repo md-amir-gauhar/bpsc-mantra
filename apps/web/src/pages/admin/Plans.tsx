@@ -21,7 +21,7 @@ export function AdminPlans({ me }: { me: Me }) {
             title="Plans"
             note={`Every plan opens all of Pro. Changes apply to later purchases only.${me.earlyAccess ? ' Learners do not see plans while everything is free for everyone.' : ''}`}
             action={
-                <Button variant="band" onClick={() => setEditing('new')}>
+                <Button variant="secondary" onClick={() => setEditing('new')}>
                     Add plan
                 </Button>
             }
@@ -156,7 +156,7 @@ function AdminPayments() {
     return (
         <section className="space-y-3">
             <div>
-                <h2 className="text-lg/snug font-semibold">Payments</h2>
+                <h2 className="text-xl font-bold">Payments</h2>
                 <p className="max-w-[60ch] text-sm text-ink-muted">
                     To refund someone, use Razorpay's website. A full refund ends the time that payment added.
                 </p>

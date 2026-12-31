@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { OverviewSkeleton } from '@/components/Skeletons';
-import { inlineLinkClass, LoadError, rowClass, Section } from '@/components/ui';
+import { inlineLinkClass, LoadError } from '@/components/ui';
 import { AdminPage } from './shared';
 
 export function AdminOverview() {
@@ -25,7 +25,7 @@ export function AdminOverview() {
     const { users, questions } = data;
     return (
         <AdminPage title="Overview">
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="space-y-8">
                 <Group
                     title="Users"
                     items={[
@@ -70,30 +70,36 @@ interface Item {
     gap?: boolean;
 }
 
+/** One large figure for each, the ones with a list behind them as links. */
 function Group({ title, items }: { title: string; items: Item[] }) {
     return (
-        <Section rows onBand={title === 'Users' || 'lg'} title={title}>
-            {items.map(({ label, value, to, gap }) => {
-                const figure = (
-                    <span className={cn('num text-lg font-semibold', gap && value > 0 && 'text-bad')}>
-                        {value.toLocaleString('en-IN')}
-                    </span>
-                );
-                return to ? (
-                    <Link key={label} to={to} className={cn(rowClass, 'min-h-12')}>
-                        <span>{label}</span>
-                        <span className="flex items-center gap-2">
-                            {figure}
-                            <ChevronRight className="size-5 text-ink-muted" />
-                        </span>
-                    </Link>
-                ) : (
-                    <p key={label} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 pr-11">
-                        <span>{label}</span>
-                        {figure}
-                    </p>
-                );
-            })}
-        </Section>
+        <section>
+            <h2 className="mb-3 text-xl font-bold">{title}</h2>
+            <div className="grid grid-cols-2 gap-2.5 stagger lg:grid-cols-4 lg:gap-6">
+                {items.map(({ label, value, to, gap }) => {
+                    const content = (
+                        <>
+                            <span className="flex items-start justify-between gap-2">
+                                {label}
+                                {to && <ChevronRight className="-mr-1 size-5 shrink-0" />}
+                            </span>
+                            <b className={cn('num mt-6 block text-figure font-bold tracking-[-0.02em]', !(gap && value > 0) && 'text-ink')}>
+                                {value.toLocaleString('en-IN')}
+                            </b>
+                        </>
+                    );
+                    const look = cn('arrive lean block rounded-card p-4 lg:p-5', gap && value > 0 ? 'bg-bad-soft text-bad' : 'bg-raised text-ink-muted');
+                    return to ? (
+                        <Link key={label} to={to} className={cn(look, 'hover:ring-1 hover:ring-edge')}>
+                            {content}
+                        </Link>
+                    ) : (
+                        <p key={label} className={look}>
+                            {content}
+                        </p>
+                    );
+                })}
+            </div>
+        </section>
     );
 }

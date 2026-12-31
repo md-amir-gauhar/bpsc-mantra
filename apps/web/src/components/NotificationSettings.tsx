@@ -68,7 +68,7 @@ export function NotificationSettings({ user }: { user: Me }) {
         <Section title="Reminders">
             {unsupported ? (
                 <p className="text-ink-muted">
-                    This browser cannot show reminders. On an iPhone, add BPSC Mantra to your home screen first, then open it
+                    This browser cannot show reminders. On an iPhone, add Mantra to your home screen first, then open it
                     from there.
                 </p>
             ) : capability.isLoading ? (

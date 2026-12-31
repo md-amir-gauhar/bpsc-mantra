@@ -52,10 +52,10 @@ export function MagazinesPage() {
             action={
                 isAdmin && (
                     <div className="flex gap-2">
-                        <Button size="sm" variant="band" onClick={() => setCreateOpen(true)}>
+                        <Button size="sm" variant="secondary" onClick={() => setCreateOpen(true)}>
                             New month
                         </Button>
-                        <Button size="sm" variant="band" onClick={() => navigate('/import')}>
+                        <Button size="sm" variant="secondary" onClick={() => navigate('/import')}>
                             Upload a CSV
                         </Button>
                     </div>

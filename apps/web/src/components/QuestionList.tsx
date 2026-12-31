@@ -72,7 +72,7 @@ export const QuestionList = memo(function QuestionList({
                                 .join(', ')}
                             onClick={() => onPick(position)}
                             className={cn(
-                                'num relative grid h-12 scroll-my-16 place-content-center rounded-control border text-base/none font-semibold',
+                                'num relative grid h-12 scroll-my-16 place-content-center rounded-[12px] border text-base/none font-semibold',
                                 answered && 'border-brand bg-brand text-on-brand',
                                 skipped && 'border-ink-muted bg-raised',
                                 !answered && !skipped && 'border-edge',
@@ -83,7 +83,7 @@ export const QuestionList = memo(function QuestionList({
                             {position + 1}
                             {skipped && <span className="text-sm/none">E</span>}
                             {answer?.markedForReview && (
-                                <Flag className="absolute -right-1.5 -top-1.5 size-5 rounded-full bg-review p-1 text-surface" />
+                                <Flag className="absolute -right-1.5 -top-1.5 size-5 rounded-full bg-review-solid p-1 text-paper" />
                             )}
                         </button>
                     );

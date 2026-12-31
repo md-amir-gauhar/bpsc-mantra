@@ -14,7 +14,7 @@ import { ExpandableQuestion } from '@/components/ExpandableQuestion';
 import { relativeDay } from '@/components/Heatmap';
 import { Explanation, Options, QuestionNote } from '@/components/Question';
 import { ReportSkeleton } from '@/components/Skeletons';
-import { BackLink, Button, Card, inlineLinkClass, LoadError, Page, Progress, Section, Tabs } from '@/components/ui';
+import { BackLink, Button, Card, inlineLinkClass, LoadError, Page, Section, Tabs, Ticket } from '@/components/ui';
 
 export function ResultPage() {
     const { id = '' } = useParams();
@@ -34,7 +34,7 @@ export function ResultPage() {
         return (
             <Page
                 back={
-                    <BackLink onBand to="/">
+                    <BackLink to="/">
                         Home
                     </BackLink>
                 }
@@ -50,7 +50,7 @@ export function ResultPage() {
     return (
         <Page
             back={
-                <BackLink onBand to={practice ? '/practice' : '/tests'}>
+                <BackLink to={practice ? '/practice' : '/tests'}>
                     {practice ? 'Practice' : 'Mocks'}
                 </BackLink>
             }
@@ -59,7 +59,7 @@ export function ResultPage() {
 
             {/* In the order a learner asks: which subjects, how long, better than before, then the marks. */}
             {!practice && (
-                <div className="mt-7 gap-x-6 lg:columns-2 [&>*]:break-inside-avoid [&>*]:pb-7">
+                <div className="stagger mt-8 gap-x-6 lg:columns-2 [&>*]:break-inside-avoid [&>*]:pb-8">
                     <Breakdown questions={questions} />
                     <TimeReport attempt={attempt} questions={questions} />
                     <Comparison attempt={attempt} previous={previous} />
@@ -93,52 +93,40 @@ function Score({
     const nothing = attempted === 0 && attempt.score === 0;
 
     return (
-        <Card className="p-4 lg:grid lg:grid-cols-2 lg:gap-8 lg:p-6">
-            <div>
-                <p className="text-sm text-ink-muted">
-                    <span lang={langOf(attempt.testTitle)}>{attempt.testTitle}</span>, {relativeDay(attempt.submittedAt)}
-                </p>
-                <h1 className="num mt-1 font-semibold">
-                    {nothing ? (
-                        <span className="text-xl">You did not answer any questions</span>
-                    ) : (
-                        <>
-                            <span className="text-display">{practice ? attempt.correctCount : formatMarks(attempt.score)}</span>{' '}
-                            <span className="text-lg font-normal text-ink-muted">
-                                {practice ? `right out of ${attempted} answered` : `out of ${formatMarks(attempt.maxScore)}`}
-                            </span>
-                        </>
-                    )}
-                </h1>
-                {!nothing && (
-                    <Progress
-                        from={0}
-                        value={practice ? attempt.correctCount / Math.max(1, attempted) : attempt.score / attempt.maxScore}
-                        className="mt-2"
-                    />
-                )}
-                {last && (
-                    <p className="mt-3">
-                        {Math.abs(change) < 0.005
-                            ? 'The same score as last time.'
-                            : `${marksText(Math.abs(change))} ${change > 0 ? 'more' : 'less'} than last time (${formatMarks(last.score)}).`}
-                    </p>
-                )}
-                <p className={cn('num text-ink-muted', last ? 'mt-0.5' : 'mt-3')}>
-                    {attempted} of {questions.length} answered{attempted > 0 && `, ${pct(attempt.accuracy)} of them right`}.{' '}
-                    {formatMs(attempt.durationMs)} in all.
-                </p>
-            </div>
-            <div className="mt-4 border-t pt-4 lg:mt-0 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-                <h2 className="text-lg/snug font-semibold">Do this next</h2>
-                <p className="mt-0.5 text-ink-muted">
+        <div className="grid-page">
+            <Ticket
+                className="lg:col-span-5"
+                as="h1"
+                title={<span lang={langOf(attempt.testTitle)}>{attempt.testTitle}</span>}
+                note={nothing ? 'You did not answer any questions' : relativeDay(attempt.submittedAt)}
+                count={practice ? attempt.correctCount : formatMarks(attempt.score)}
+                unit={
+                    <>
+                        {practice ? 'right' : 'marks'}
+                        <br />
+                        of {practice ? attempted : formatMarks(attempt.maxScore)}
+                    </>
+                }
+                facts={[
+                    { label: 'Answered', value: `${attempted} of ${questions.length}` },
+                    { label: 'Right', value: attempted > 0 ? pct(attempt.accuracy) : '0%' },
+                    { label: 'Time', value: formatMs(attempt.durationMs) },
+                ]}
+            />
+            <div className="lg:col-span-7">
+                <h2 className="text-xl font-bold">Do this next</h2>
+                <p className="mt-1 max-w-[60ch] text-ink-muted">
+                    {last &&
+                        (Math.abs(change) < 0.005
+                            ? 'The same score as last time. '
+                            : `${marksText(Math.abs(change))} ${change > 0 ? 'more' : 'less'} than last time (${formatMarks(last.score)}). `)}
                     {attempt.wrongCount > 0
                         ? `${weak.length ? `Your weakest ${weak.length > 1 ? 'subjects were' : 'subject was'} ${weak.join(' and ')}. ` : ''}Go over up to 20 questions you got wrong, weakest first.`
                         : attempted > 0
                           ? 'You got nothing wrong. Try another set.'
                           : 'Try again when you have time to answer.'}
                 </p>
-                <div className="mt-3 flex flex-col gap-2">
+                <div className="mt-4 flex flex-col gap-2 lg:max-w-sm">
                     {attempt.wrongCount > 0 && (
                         <Button
                             loading={quickTest.isPending}
@@ -157,7 +145,7 @@ function Score({
                     </Button>
                 </div>
             </div>
-        </Card>
+        </div>
     );
 }
 
@@ -230,7 +218,7 @@ function Solutions({ attempt, questions }: { attempt: AttemptRecord; questions: 
 
     return (
         <section className="mt-7">
-            <h2 className="mb-2 text-lg/snug font-semibold">Solutions</h2>
+            <h2 className="mb-3 text-xl font-bold">Solutions</h2>
             <Card>
                 <Tabs<Filter>
                     label="Show"

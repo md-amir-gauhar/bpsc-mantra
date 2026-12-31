@@ -15,7 +15,7 @@ import { relativeDay } from '@/components/Heatmap';
 import { useLimits, useMe } from '@/lib/useMe';
 import { FilterPanel } from '@/components/FilterPanel';
 import { ListSkeleton, MocksSkeleton } from '@/components/Skeletons';
-import { Button, Card, EmptyState, Input, Label, LoadError, Modal, Page, rowClass, RowText, Section, Switch } from '@/components/ui';
+import { Button, EmptyState, Input, Label, LoadError, Modal, Page, rowClass, RowText, Section, Switch, Ticket, WithTicket } from '@/components/ui';
 
 export function TestsPage() {
     const navigate = useNavigate();
@@ -31,16 +31,16 @@ export function TestsPage() {
     return (
         <Page
                 title="Mocks"
-                note="Timed papers, marked the way BPSC marks them."
+                note="Timed papers with real marking."
                 action={
                     <div className="flex gap-2">
                         {!limits && (
-                            <Button size="sm" variant="band" onClick={() => setBuilderOpen(true)}>
+                            <Button size="sm" variant="secondary" onClick={() => setBuilderOpen(true)}>
                                 Build your own
                             </Button>
                         )}
                         {isAdmin && (
-                            <Button size="sm" variant="band" onClick={() => navigate('/import')}>
+                            <Button size="sm" variant="secondary" onClick={() => navigate('/import')}>
                                 Upload a paper
                             </Button>
                         )}
@@ -55,11 +55,11 @@ export function TestsPage() {
                     onRetry={() => void Promise.all([me.refetch(), tests.refetch(), mocks.refetch()])}
                 />
             ) : (
-                <div className="space-y-7">
+                <div className="stagger space-y-8">
                     <ProOnly feature="mocks">
                         <Mocks />
                     </ProOnly>
-                    <div className="grid items-start gap-x-6 gap-y-7 lg:grid-cols-2 [&>*:only-child]:col-span-full">
+                    <div className="grid items-start gap-x-6 gap-y-8 lg:grid-cols-2 stagger [&>*:only-child]:col-span-full">
                         <Results />
                         <SavedTests />
                     </div>
@@ -169,28 +169,47 @@ function Mocks() {
 
     return (
         <>
-            <Card className="p-4 lg:p-6">
-                <h2 className="text-xl font-semibold">Full mock</h2>
-                <p className="mt-0.5 max-w-[60ch] text-ink-muted">
-                    {CCE_PATTERN.questions} questions in {CCE_PATTERN.durationMinutes / 60} hours, as in the BPSC CCE prelims.
-                    {total < CCE_PATTERN.questions &&
-                        ` This opens once the question bank has ${CCE_PATTERN.questions} questions. It has ${total} now.`}
-                    {total >= CCE_PATTERN.questions &&
-                        subjects.length > 0 &&
-                        subjects.length < 3 &&
-                        ` The question bank covers ${subjects.map((subject) => subject.name).join(' and ')} so far. The real paper covers more subjects.`}
-                </p>
-                {total >= CCE_PATTERN.questions && (
-                    <Button
-                        className="mt-4 w-full sm:w-auto sm:min-w-64"
-                        onClick={() => setMock(paper('Full-length mock', [], CCE_PATTERN.questions))}
+            <WithTicket
+                ticket={
+                    <Ticket
+                        title="Full mock"
+                        note="The BPSC CCE prelims pattern"
+                        count={CCE_PATTERN.questions}
+                        unit={
+                            <>
+                                questions
+                                <br />
+                                {CCE_PATTERN.durationMinutes / 60} hours
+                            </>
+                        }
+                        facts={[
+                            { label: 'Right', value: `+${formatMarks(CCE_PATTERN.marksPerCorrect)}` },
+                            { label: 'Wrong', value: `−${formatMarks(CCE_PATTERN.negativeMarks)}` },
+                            { label: 'Left blank', value: `−${formatMarks(CCE_PATTERN.blankMarks)}` },
+                        ]}
                     >
-                        Take a full mock
-                    </Button>
-                )}
-            </Card>
-
-            <div className="mt-7 grid items-start gap-x-6 gap-y-7 empty:hidden lg:grid-cols-2">
+                        {total >= CCE_PATTERN.questions ? (
+                            <Button
+                                variant="paper"
+                                className="mt-6 w-full"
+                                onClick={() => setMock(paper('Full-length mock', [], CCE_PATTERN.questions))}
+                            >
+                                Take a full mock
+                            </Button>
+                        ) : (
+                            <p className="mt-5">
+                                This opens once the question bank has {CCE_PATTERN.questions} questions. It has {total} now.
+                            </p>
+                        )}
+                        {total >= CCE_PATTERN.questions && subjects.length > 0 && subjects.length < 3 && (
+                            <p className="mt-3 text-sm">
+                                The question bank covers {subjects.map((subject) => subject.name).join(' and ')} so far. The real
+                                paper covers more subjects.
+                            </p>
+                        )}
+                    </Ticket>
+                }
+            >
                 <PaperList
                     title="Previous-year papers"
                     papers={usable(papers).map((label) => paper(label.name, [label.id], Math.min(label.total, CCE_PATTERN.questions)))}
@@ -203,7 +222,7 @@ function Mocks() {
                     )}
                     onPick={setMock}
                 />
-            </div>
+            </WithTicket>
 
             <MockRules
                 mock={mock}

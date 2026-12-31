@@ -1,19 +1,29 @@
-# BPSC Mantra design
+# Mantra design
 
-A calm, sharp study tool for Bihar exam aspirants, mostly on budget Android phones and patchy internet.
-Content first, one clear action per screen.
+Exam cards: every exam has its own coloured card, like an admit card, and the app is built around the card you chose.
+For people preparing for government exams, mostly on budget Android phones and patchy internet.
+The product is called **Mantra** on screen. It is not tied to one exam, so never write copy that assumes BPSC.
 
 ## Rules
 
 1. The question and its options are the most important thing on the screen.
-2. One main action per screen. It is the only filled blue button.
-3. A white card on a pale page holds one job. Never put a card inside a card: use rows with a line between them.
-4. Borders before shadows. Only something floating over the page, such as a message, has a shadow.
+2. One thing on a screen is biggest: the number or the card that page is about. One filled button is the next action.
+3. At most one `Ticket` (a whole card in one solid colour) on a screen. Everything else is white, with a thin border.
+4. Never put a card inside a card. Use rows with a line between them.
 5. Colour never carries meaning alone. Add a word, a letter or an icon.
 6. Say what happened and what to do next, in plain words. Never show raw errors such as "Failed to fetch".
-7. Gradients are for the blue only: the band (`band`), the main button and logo (`sheen`), progress bars, and the pale
-   ground under a picture on an empty or error screen. Never behind a question, an option or text in a card.
-8. No glass effects, emoji as icons, rows of matching stat boxes, or movement for decoration.
+7. No gradients, glass effects, emoji as icons or shadows, except under something floating over the page.
+
+## Hierarchy
+
+Squint at a phone screenshot. You should see one thing first, then the next action, then the rest as one even tone.
+
+| Level | What | How |
+|---|---|---|
+| 1 | What the page is about: days to go, questions due, the score | `Ticket` with `text-count` |
+| 2 | What to do now | The filled button. On Home, the step to do now sits on `bg-pick` with the only filled button in the plan |
+| 3 | Sections | `text-xl` heading, white card or rows |
+| 4 | Details | `text-sm text-ink-muted` |
 
 ## Colour
 
@@ -21,62 +31,60 @@ Tokens live in `apps/web/src/index.css`. Use the names, never a hex value.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `canvas` | `#f4f6fb` | `#0a0d14` | Page |
-| `surface` | `#ffffff` | `#141923` | Cards, sheets, bars |
-| `raised` | `#ebeff7` | `#1f2633` | Hover, inactive tracks |
-| `bone` | `#e2e8f3` | `#283142` | Loading blocks |
-| `line` | `#dbe1ed` | `#283142` | Lines and card borders. Never the only edge of a control |
-| `edge` | `#7a859b` | `#6f7c93` | Edge of a control: option, field, secondary button (3:1 or more) |
-| `ink`, `ink-muted` | `#0d1220`, `#4f596e` | `#edf1fa`, `#a3aec2` | Text, supporting text |
-| `fill`, `fill-hi` | `#1b49d8`, `#2e66f5` | `#2857e0`, `#3a6af2` | The main button and the logo, painted with `sheen`. White text |
-| `brand`, `brand-hi`, `on-brand` | `#1b49d8`, `#2e66f5`, `#ffffff` | `#93b1ff`, `#b5caff`, `#071438` | Links, current place, progress and pictures, and text on it |
-| `pick` | `#e6edff` | `#18274f` | Behind the chosen answer or current place |
-| `good`, `good-soft` | `#0c7547`, `#e2f6ec` | `#62dc9d`, `#15301f` | Right answer |
-| `bad`, `bad-soft` | `#c4271c`, `#ffebe9` | `#ff978b`, `#3c1d1a` | Wrong answer, blank in a mock, destructive action |
-| `review`, `review-soft` | `#6d3bd1`, `#f1eaff` | `#c3a2ff`, `#2c2242` | Revision: due, late, comes back on |
-| `band`, `band-deep`, `band-glow` | `#1a46cf`, `#10297f`, `#2b66f6` | `#17307f`, `#0b1843`, `#2449b3` | The blue behind the top of a page, painted with `band` |
-| `band-well`, `on-band` | `#0b1d5e`, `#ffffff` | `#071130`, `#ffffff` | Pressed into the blue: open tab, countdown digits. Text on the blue |
-| `marker`, `marker-ink` | `#ffd84d`, `#ffe07a` | `#ffd84d`, `#6b5a14` | Highlighter pen. Never for text |
+| `canvas`, `surface` | `#ffffff`, `#ffffff` | `#0e0f13`, `#16181e` | Page. Cards, sheets, bars |
+| `raised` | `#f2f3f6` | `#22252d` | Secondary button, tile, hover |
+| `bone` | `#e6e8ee` | `#2b2e38` | Loading blocks |
+| `line` | `#e3e4ea` | `#2b2e38` | Lines and card borders. Never the only edge of a control |
+| `edge` | `#858894` | `#747885` | Edge of a control: option, field (3:1 or more) |
+| `ink`, `ink-muted` | `#111217`, `#5a5d69` | `#f4f4f7`, `#a7aab6` | Text, supporting text |
+| `action`, `on-action` | `#111217`, `#ffffff` | `#f4f4f7`, `#111217` | The main button. Black on every exam, so it never fights the card |
+| `exam`, `on-exam` | from the exam | the same | The card of the learner's exam |
+| `brand`, `pick` | from the exam | from the exam | The exam's colour as text, progress and current place. The pale ground of a chosen thing |
+| `good`, `bad`, `review` | `#0b6b4f`, `#b22a16`, `#6a2a8e` | `#62d3a4`, `#ff9a8a`, `#cfa3ee` | Right. Wrong, blank in a mock, destructive. Revision |
+| `…-soft`, `…-solid` | | | A pale ground, and a whole card with white text (the same in both themes) |
+| `marker-ink` | `#ffe07a` | `#6b5a14` | Highlighter pen. Never for text |
 
-Check white text against the lightest end of a gradient, `band-glow` and `fill-hi`, not the average.
 Text meets 4.5:1 and control edges meet 3:1 in both themes.
 The theme follows the device. Profile has a switch, saved on that device only (`src/lib/theme.ts`).
 
+**Adding an exam's colour:** add one `[data-exam='…']` block in `index.css` with `--exam` and `--on-exam`.
+If the colour is too pale to read on white, as with yellow, add `--exam-text`. Nothing else changes.
+
 ## Type
 
-Mukta, stored in `apps/web/public/fonts`, for both Hindi and English. Two weights: 400 and 600.
+Anek Latin for English and numbers, Mukta for Hindi, both stored in `apps/web/public/fonts`.
+Reading sizes never change. From `text-xl` up, sizes grow with the screen, so the steps between levels widen on a desktop.
 
-| Class | Size and line height | Use |
+| Class | Size | Use |
 |---|---|---|
-| `text-sm` | 14 / 1.45 | Supporting text. Nothing is smaller |
-| `text-base` | 16 / 1.5 | Body, options, buttons |
-| `text-lg` | 18 / 1.6 | Question, section heading |
-| `text-xl` | 22 / 1.3 | Card heading that matters most on the page |
-| `text-2xl` | 28 / 1.2 | Page title, score |
-| `text-display` | 36 to 60 / 1.08 | The landing headline only |
+| `text-sm` | 15 | Supporting text. Nothing is smaller |
+| `text-base` | 16 | Body, rows |
+| `text-lg` | 18 | Options, main button |
+| `text-stem` | 20 | Question text, landing text |
+| `text-xl` | 24 to 28 | Section and card heading |
+| `text-2xl` | 34 to 46 | Page title |
+| `text-figure` | 42 to 56 | A number in a tile |
+| `text-count` | 100 to 124 | The one big number on a `Ticket` |
+| `text-story`, `text-display`, `text-numeral` | 38 to 66, 44 to 92, 150 to 260 | Landing page only |
 
-Text in Devanagari gets `lang="hi"` (`langOf` in `src/lib/utils.ts`). Never tighten letter spacing: it breaks matras.
+A new size must also be named in `src/lib/utils.ts`. Otherwise `cn` takes it for a colour and drops it.
+Text in Devanagari gets `lang="hi"` (`langOf` in `src/lib/utils.ts`). Never tighten its letter spacing: it breaks matras.
 Timers, scores and numbers that line up use `num`. Keep the line breaks in questions (`whitespace-pre-line`).
 
-## Space and shape
+## Grid, space and shape
 
-- Everything sits on a 4px scale. Side gutter 16px on phones.
-- Tap targets are at least 48px. Rows of small actions on a wide screen may use 40px (`size="sm"`).
-- Cards have 12px corners (`rounded-card`), controls 10px (`rounded-control`).
+- `grid-page` is one column on a phone and twelve from 1024px, with 24px between columns and 32px between rows.
+  Children say how many they take. The usual splits are 7 and 5, 8 and 4, 6 and 6. `WithTicket` is 7 and 5.
+- Everything sits on a 4px scale. Side gutter 16px on phones. Pages are at most 1200px wide.
+- Tap targets are at least 48px, the main button 56px. Small actions in rows on a wide screen may use 40px (`size="sm"`).
+- Cards have 20px corners (`rounded-card`), controls 14px (`rounded-control`).
 - Icons come from `lucide-react` only.
 
-## Page
-
-`Page` in `src/components/ui.tsx` draws the blue band with the title. The first card overlaps the band.
-Tabs, a back link or one action may sit on the band. Nothing else does.
+## Pages
 
 Five places: Home, Practice, Mocks, Revision, Progress. Bottom bar on phones, sidebar from 1024px.
-Profile and Admin are in the header on phones, at the foot of the sidebar on wide screens.
+Profile is in the header on phones and at the foot of the sidebar on wide screens.
 Use these names everywhere. **Practise** is the verb, **practice** the noun.
-
-- **Home:** countdown and streak in one row, then "Today's plan" with one Start or Resume button. Charts belong in Progress.
-- **Practice:** quick start first, then subject and topic, then previous papers. Filters open in a sheet on phones.
-- **Report:** score first, then topics, time, comparison and solutions.
 
 ## The question
 
@@ -109,22 +117,36 @@ On Free and Pro the learner picks a plan and presses one button that says the ex
 
 ## Movement
 
-Movement shows what a tap just did. In the app it uses `m` from `framer-motion`, set up once in `components/Motion.tsx`.
-The landing page uses Anime.js, which is loaded with that page and nowhere else.
+Movement shows what a tap just did, or the order to read a page in. Only `transform` and `opacity` move.
 
 | What | How |
-| --- | --- |
-| Marked answer | Colour runs across once from the letter side |
+|---|---|
+| A page arrives | `arrive`: up 12px in 200ms. Inside `stagger` each block starts 40ms after the last, up to 160ms |
+| The big number | `digit`: its digits come up one by one |
+| Tick, icon of the place you went to | `tick`: a small pop |
+| Marked answer | `wipe`: colour runs across once from the letter side |
 | Right answer in the reason | The highlighter draws over it once |
-| Reason, "How sure were you?" | Ease in, 180 ms |
-| Question number | Rolls to the next number |
+| Row or button that leads on | `lean`: its arrow moves 4px on hover or press |
 | Sheet | Up from the bottom on a phone. Pull it down to close |
-| Landing | Headline and sample question come in once, and the memory curve draws when it is reached |
 
 - Never make the learner wait. The next tap works while something is still moving.
-- Nothing loops except the light over loading blocks, and nothing moves on its own while a question is being read.
-- Move only position, size (scale), opacity and drawn lines, so cheap phones keep up.
-- With reduced motion set on the phone, nothing slides, rolls or draws.
+- **Nothing moves in a mock.** `still` on the question screen switches these off, and on loading blocks too.
+- Nothing loops except the light over loading blocks.
+- With reduced motion set on the device, nothing slides, rolls or draws.
+- Simple arrivals are CSS. `m` from `framer-motion` is for sheets and things that open or change (`components/Motion.tsx`).
+
+## Landing page
+
+Ravi's story, one moment a section, then sign in. Ravi is made up and the page says so. No invented numbers or claims.
+The page is drawn ahead of time and can be read in full without JavaScript.
+
+- **Scroll movement** is CSS `animation-timeline: view()`, so scrolling is never held. It sits inside `@supports` and the
+  reduced-motion rule, and without it everything is simply in place. A movement must finish before its section reaches the
+  middle of the screen. A parent that clips needs `overflow-clip`, because `overflow-hidden` stops the timeline.
+- **The drawer of cards** (`src/lib/drawer.ts`) is WebGL with no library, about 7 KB, in its own file.
+  It loads 900ms after the page, and only when `isCapable()` agrees: no reduced motion, no data saver, 4G or better,
+  4 GB of memory and 4 cores. Everyone else keeps the flat cards, which are also what a screen reader reads.
+  Its first picture matches the flat cards, so the swap cannot be seen. At rest or off screen it draws nothing.
 
 ## States
 

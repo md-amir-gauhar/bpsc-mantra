@@ -1,19 +1,20 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, Check, ChevronRight, Eraser, Flame, Shuffle, Target, type LucideIcon } from 'lucide-react';
-import { dailyPlan, daysBetween, EXAMS, formatDay, practiceLeft } from '@mantra/shared';
+import { ArrowRight, Check, ChevronRight, Eraser, Shuffle, Target } from 'lucide-react';
+import { dailyPlan, daysBetween, formatDay, practiceLeft } from '@mantra/shared';
 import { api } from '@/lib/api';
+import { EXAM_CARDS } from '@/lib/exam';
 import type { Dashboard, MagazineSummary, RevisionSummary } from '@/lib/types';
 import { useQuickTest } from '@/lib/useQuickTest';
 import { useLimits, useMe } from '@/lib/useMe';
-import { cn, langOf, plural, revisionMinutes } from '@/lib/utils';
+import { cn, dayName, langOf, plural, revisionMinutes } from '@/lib/utils';
 import { DrillRow } from '@/components/DrillRow';
 import { relativeDay } from '@/components/Heatmap';
 import { MonthActions } from '@/components/Month';
-import { FlapNumber, RollingNumber } from '@/components/Numbers';
+import { RollingNumber } from '@/components/Numbers';
 import { HomeSkeleton } from '@/components/Skeletons';
-import { Button, Card, EmptyState, linkClass, LoadError, Page, Progress, RowText, Section } from '@/components/ui';
+import { Button, buttonClass, EmptyState, linkClass, LoadError, Page, Progress, RowText, Section, Ticket } from '@/components/ui';
 
 const MAX_SET = 50;
 const MOCK_EVERY_DAYS = 7;
@@ -36,11 +37,12 @@ export function DashboardPage() {
     if (!data.user.targetExam && data.bank.attempted === 0) return <Navigate to="/welcome" replace />;
 
     const today = formatDay(new Date(), data.user.timezone);
-    const facts = <Facts user={data.user} today={today} />;
+    const exam = <ExamTicket user={data.user} today={today} />;
 
     if (data.bank.totalQuestions === 0) {
         return (
-            <Page tabs={facts}>
+            <Page className="space-y-6">
+                {exam}
                 <EmptyState
                     title="Your plan starts with the first questions"
                     description={
@@ -55,59 +57,66 @@ export function DashboardPage() {
     }
 
     return (
-        <Page tabs={facts}>
-            <div className="grid items-start gap-x-6 gap-y-7 lg:grid-cols-[1.35fr_1fr]">
+        <Page className="grid-page">
+            <div className="lg:col-span-5 lg:col-start-8">{exam}</div>
+            <div className="lg:col-span-7 lg:col-start-1 lg:row-span-2 lg:row-start-1">
                 <TodaysPlan data={data} revision={revision.data} today={today} />
-                <div className="space-y-7">
-                    <ShortSessions leeches={data.review.leeches} tried={data.bank.attempted > 0} />
-                    <CurrentAffairs months={data.magazines} />
-                </div>
+            </div>
+            <div className="stagger space-y-8 lg:col-span-5 lg:col-start-8">
+                <ShortSessions leeches={data.review.leeches} tried={data.bank.attempted > 0} />
+                <CurrentAffairs months={data.magazines} />
             </div>
         </Page>
     );
 }
 
-/* ----------------------------------------------- One slim row on the blue */
+/* ---------------------------------------------------------- The exam */
 
-const COUNTDOWN_SEEN = 'bpsc.countdown-seen';
-
-function Facts({ user, today }: { user: Dashboard['user']; today: string }) {
-    const daysLeft = user.examDate ? daysBetween(today, user.examDate) : null;
-    const exam = user.targetExam ? EXAMS[user.targetExam].short : 'your exam';
-    // The board turns over once a day, the first time Home is opened.
-    const [turned] = useState(() => localStorage.getItem(COUNTDOWN_SEEN) === today);
-    useEffect(() => localStorage.setItem(COUNTDOWN_SEEN, today), [today]);
-
+function ExamTicket({ user, today }: { user: Dashboard['user']; today: string }) {
+    const { targetExam, examDate, dailyGoal } = user;
+    if (!targetExam) {
+        return (
+            <Ticket tone="ink" title="Which exam is it?" note="Choose it, and this card counts the days for you.">
+                <Link to="/welcome" className={buttonClass({ variant: 'paper' }, 'mt-5 w-full')}>
+                    Choose your exam
+                </Link>
+            </Ticket>
+        );
+    }
+    const { code, name, paper } = EXAM_CARDS[targetExam];
+    const left = examDate ? daysBetween(today, examDate) : null;
+    const counting = left !== null && left > 0;
     return (
-        <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4">
-            {daysLeft !== null && daysLeft > 0 ? (
-                <Fact to="/profile">
-                    <FlapNumber value={daysLeft} from={turned ? daysLeft : daysLeft + 1} /> {daysLeft === 1 ? 'day' : 'days'} to {exam}
-                </Fact>
-            ) : (
-                <Fact to={user.targetExam ? '/profile' : '/welcome'} icon={CalendarDays}>
-                    {daysLeft === 0 ? `${exam} is today` : daysLeft !== null ? 'Set your next exam date' : user.targetExam ? 'Set your exam date' : 'Choose your exam'}
-                </Fact>
+        <Ticket
+            title={code}
+            note={name}
+            count={counting ? left : undefined}
+            unit={
+                counting && (
+                    <>
+                        {left === 1 ? 'day' : 'days'}
+                        <br />
+                        to go
+                    </>
+                )
+            }
+            facts={[
+                ...(counting ? [{ label: 'Exam day', value: dayName(examDate!) }] : []),
+                ...(paper
+                    ? [
+                          { label: 'Questions', value: paper.questions },
+                          { label: 'Time', value: paper.time },
+                      ]
+                    : [{ label: 'Your target', value: `${dailyGoal} a day` }]),
+            ]}
+        >
+            {left === 0 && <p className="mt-6 text-2xl font-bold">Your exam is today.</p>}
+            {(left === null || left < 0) && (
+                <Link to="/profile" className={buttonClass({ variant: 'paper' }, 'mt-5 w-full')}>
+                    {left === null ? 'Set your exam date' : 'Set your next exam date'}
+                </Link>
             )}
-            <Fact to="/progress" icon={Flame}>
-                {user.streak > 0 ? (
-                    <span>
-                        <b className="num">{user.streak}</b>-day streak
-                    </span>
-                ) : (
-                    'No streak yet'
-                )}
-            </Fact>
-        </div>
-    );
-}
-
-function Fact({ to, icon: Icon, children }: { to: string; icon?: LucideIcon; children: ReactNode }) {
-    return (
-        <Link to={to} className="flex min-h-12 items-center gap-2 outline-on-band">
-            {Icon && <Icon className="size-5" strokeWidth={1.75} />}
-            {children}
-        </Link>
+        </Ticket>
     );
 }
 
@@ -193,39 +202,41 @@ function TodaysPlan({ data, revision, today }: { data: Dashboard; revision?: Rev
         answered >= goal && `Daily target of ${goal} reached`,
         left === 0 && answered < goal && "Today's free practice done",
     ].filter((line) => typeof line === 'string');
-    const lines = done.length + steps.length;
 
     return (
-        <Card className="p-4 lg:p-6">
+        <section>
             <div className="flex items-baseline justify-between gap-3">
-                <h1 className="text-xl font-semibold">
-                    {now ? "Today's plan" : answered > 0 ? "Today's plan is done" : 'Nothing is due today'}
+                <h1 className="text-2xl font-bold">
+                    {now ? 'Today' : answered > 0 ? 'Done for today' : 'Nothing is due today'}
                 </h1>
                 {total > 0 && (
-                    <p className="flex shrink-0 gap-1 text-sm text-ink-muted">
-                        <RollingNumber value={answered} /> of {total}
+                    <p className="flex shrink-0 gap-1 text-ink-muted">
+                        <RollingNumber value={answered} /> of {total} answered
                     </p>
                 )}
             </div>
-            {total > 0 && <Progress value={answered / total} label="Questions answered today" className="mt-2" />}
 
-            {lines > 0 && (
-                <ol className="mt-3">
-                    {done.map((title, i) => (
-                        <PlanStep key={title} status="done" title={title} last={i === lines - 1} />
+            {total > 0 && <Progress value={answered / total} className="mt-3" />}
+
+            {done.length + steps.length > 0 && (
+                <ol className="stagger mt-3">
+                    {done.map((title) => (
+                        <PlanStep key={title} status="done" title={title} />
                     ))}
-                    {now && <PlanStep {...now} status="now" last={!later.length} />}
-                    {later.map((step, i) => (
-                        <PlanStep key={step.title} {...step} status="later" disabled={quickTest.isPending} last={i === later.length - 1} />
+                    {now && (
+                        <PlanStep {...now} status="now">
+                            <Button className="mt-4 w-full" loading={quickTest.isPending} onClick={now.run}>
+                                {now.action} <ArrowRight className="size-5" strokeWidth={2.25} />
+                            </Button>
+                        </PlanStep>
+                    )}
+                    {later.map((step) => (
+                        <PlanStep key={step.title} {...step} status="later" disabled={quickTest.isPending} />
                     ))}
                 </ol>
             )}
 
-            {now ? (
-                <Button className="mt-3 w-full" loading={quickTest.isPending} onClick={now.run}>
-                    {now.action}
-                </Button>
-            ) : (
+            {!now && (
                 <>
                     <p className="mt-2 text-ink-muted">
                         {left === 0
@@ -243,24 +254,49 @@ function TodaysPlan({ data, revision, today }: { data: Dashboard; revision?: Rev
                     </Button>
                 </>
             )}
-        </Card>
+        </section>
     );
 }
 
-/** One stop on the line that runs through the day. Only a later one can be tapped: the button does the first. */
+/** One line of the day. The one to do now stands out and has the page's only button, as its `children`. */
 export function PlanStep({
     status,
     title,
     detail,
     time,
-    last,
     disabled,
     run,
-}: Partial<Step> & { status: 'done' | 'now' | 'later'; title: string; last: boolean; disabled?: boolean }) {
+    children,
+}: Partial<Step> & { status: 'done' | 'now' | 'later'; title: string; disabled?: boolean; children?: ReactNode }) {
+    if (status === 'now') {
+        return (
+            <li className="arrive my-2 rounded-card bg-pick p-4 lg:p-6">
+                <div className="flex items-baseline justify-between gap-4">
+                    <p className="text-xl font-bold">{title}</p>
+                    {time && <span className="num shrink-0 font-semibold">{time}</span>}
+                </div>
+                {detail && (
+                    <p lang={langOf(detail)} className="mt-1 text-ink-muted [overflow-wrap:anywhere]">
+                        {detail}
+                    </p>
+                )}
+                {children}
+            </li>
+        );
+    }
+
     const content = (
         <>
-            <span className="min-w-0 flex-1 py-3">
-                <span className={cn('block', status === 'now' ? 'text-lg/snug font-semibold' : status === 'done' && 'text-ink-muted')}>
+            <span
+                className={cn(
+                    'grid size-7 shrink-0 place-items-center rounded-[9px] border-2',
+                    status === 'done' ? 'tick border-brand bg-brand text-on-brand' : 'border-edge',
+                )}
+            >
+                {status === 'done' && <Check className="size-4" strokeWidth={3.5} />}
+            </span>
+            <span className="min-w-0 flex-1">
+                <span className={cn('block text-lg/snug font-semibold', status === 'done' && 'text-ink-muted')}>
                     {status === 'done' && <span className="sr-only">Done: </span>}
                     {title}
                 </span>
@@ -270,30 +306,19 @@ export function PlanStep({
                     </span>
                 )}
             </span>
-            {time && <span className={cn('num shrink-0 text-sm text-ink-muted', status === 'now' && 'pt-4')}>{time}</span>}
+            {time && <span className="num shrink-0 font-semibold">{time}</span>}
         </>
     );
+    const line = 'lean flex w-full items-center gap-3.5 py-3.5 text-left';
     return (
-        <li className="relative flex gap-3">
-            {!last && <span className="absolute -bottom-4 left-[11px] top-10 w-0.5 bg-line" />}
-            <span
-                className={cn(
-                    'relative mt-3 grid size-6 shrink-0 place-items-center rounded-full border-2',
-                    status === 'done' && 'border-good bg-good text-surface',
-                    status === 'now' && 'border-brand',
-                    status === 'later' && 'border-edge',
-                )}
-            >
-                {status === 'done' && <Check className="size-4" strokeWidth={3} />}
-                {status === 'now' && <span className="size-2.5 rounded-full bg-brand" />}
-            </span>
+        <li className="arrive border-b last:border-0">
             {run && status === 'later' ? (
-                <button type="button" disabled={disabled} onClick={run} className="flex min-w-0 flex-1 items-center gap-2 text-left hover:text-brand">
+                <button type="button" disabled={disabled} onClick={run} className={cn(line, 'hover:text-brand')}>
                     {content}
                     <ChevronRight className="size-5 shrink-0 text-ink-muted" />
                 </button>
             ) : (
-                content
+                <div className={line}>{content}</div>
             )}
         </li>
     );
@@ -311,7 +336,7 @@ function ShortSessions({ leeches, tried }: { leeches: number; tried: boolean }) 
     const quickTest = useQuickTest();
     const limits = useLimits();
     return (
-        <Section rows onBand="lg" title="Short on time?">
+        <Section rows title="Short on time?">
             <DrillRow
                 icon={Eraser}
                 title="Fix your mistakes"

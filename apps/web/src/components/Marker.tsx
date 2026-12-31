@@ -1,6 +1,6 @@
 /**
- * A highlighter or pen stroke that draws itself.
- * Cut down from Marker Text by KokonutUI (MIT, https://kokonutui.com): highlight and underline only, in our colours.
+ * A highlighter that draws itself.
+ * Cut down from Marker Text by KokonutUI (MIT, https://kokonutui.com): the highlight only, in our colours.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
@@ -14,19 +14,19 @@ const noise = (seed: number, i: number) => {
     return x - Math.floor(x) - 0.5;
 };
 
-function shape(type: 'highlight' | 'underline', { x, y, w, h }: Line, seed: number): string {
+function shape({ x, y, w, h }: Line, seed: number): string {
     const steps = Math.max(4, Math.round(w / 40));
     const along = (i: number) => x - 3 + ((w + 6) * i) / steps;
     const at = (py: number, i: number, amp: number, dx: number) => `${(along(i) + dx).toFixed(1)} ${(py + noise(seed, i) * amp).toFixed(1)}`;
-    const thick = type === 'highlight' ? h * 0.82 : Math.max(3, h * 0.06);
-    const top = type === 'highlight' ? y + h * 0.1 : y + h * 0.755;
-    const steep = type === 'highlight' ? h * 0.09 : 0;
+    const thick = h * 0.82;
+    const top = y + h * 0.1;
+    const steep = h * 0.09;
     const upper = Array.from({ length: steps + 1 }, (_, i) => at(top, i, 1.6, steep));
-    const lower = Array.from({ length: steps + 1 }, (_, i) => at(top + thick * (type === 'underline' ? 1 - (0.45 * i) / steps : 1), steps - i, 1.6, -steep));
+    const lower = Array.from({ length: steps + 1 }, (_, i) => at(top + thick, steps - i, 1.6, -steep));
     return `M${upper.join('L')}L${lower.join('L')}Z`;
 }
 
-export function Marker({ type = 'highlight', delay = 0, children }: { type?: 'highlight' | 'underline'; delay?: number; children: ReactNode }) {
+function Marker({ children }: { children: ReactNode }) {
     const ref = useRef<HTMLElement>(null);
     const [lines, setLines] = useState<Line[]>([]);
     const [drawn, setDrawn] = useState(false);
@@ -54,9 +54,9 @@ export function Marker({ type = 'highlight', delay = 0, children }: { type?: 'hi
                 {lines.map((line, i) => (
                     <path
                         key={i}
-                        d={shape(type, line, i + 1)}
-                        className={type === 'highlight' ? 'fill-marker-ink' : 'fill-marker'}
-                        style={{ clipPath: `inset(-20px ${drawn ? '-20px' : '100%'} -20px -20px)`, transition: `clip-path 480ms ${EASE} ${delay + i * 420}ms` }}
+                        d={shape(line, i + 1)}
+                        className="fill-marker-ink motion-reduce:transition-none!"
+                        style={{ transformBox: 'fill-box', transformOrigin: 'left', transform: `scaleX(${drawn ? 1 : 0})`, transition: `transform 480ms ${EASE} ${250 + i * 420}ms` }}
                     />
                 ))}
             </svg>
@@ -73,7 +73,7 @@ export function Marked({ text, find }: { text: string; find: string }) {
     return (
         <>
             {text.slice(0, at)}
-            <Marker delay={250}>{find}</Marker>
+            <Marker>{find}</Marker>
             {text.slice(at + find.length)}
         </>
     );

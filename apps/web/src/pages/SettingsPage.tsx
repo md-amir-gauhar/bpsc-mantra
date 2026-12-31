@@ -35,8 +35,8 @@ export function SettingsPage() {
     const onSale = usePlansOnSale();
 
     return (
-        <Page title={user?.displayName || 'Profile'} note={user?.email ?? (me.isLoading && <span className="block h-6 py-1.5"><span className="block h-3 w-44 rounded-[4px] bg-on-band/30" /></span>)}>
-            <div className="grid items-start gap-x-6 gap-y-7 lg:grid-cols-2">
+        <Page title={user?.displayName || 'Profile'} note={user?.email ?? (me.isLoading && <span className="block h-6 py-1.5"><span className="block h-3 w-44 rounded-[4px] bg-bone" /></span>)}>
+            <div className="grid items-start gap-x-6 gap-y-8 lg:grid-cols-2 stagger">
                 {me.isLoading ? (
                     <PreparationSkeleton />
                 ) : !user ? (
@@ -45,11 +45,11 @@ export function SettingsPage() {
                 ) : (
                     <Preparation user={user} />
                 )}
-                <div className="space-y-7">
+                <div className="stagger space-y-8">
                     {me.isLoading && <AccountSkeleton />}
                     {user && (
                         <>
-                            <Section rows onBand="lg" title="Your plan">
+                            <Section rows title="Your plan">
                                 <Link to="/plans" className={rowClass}>
                                     <RowText title="Free and Pro" note={planStatus(user, onSale)} />
                                     <ChevronRight className="size-5 shrink-0 text-ink-muted" />
@@ -58,7 +58,7 @@ export function SettingsPage() {
                             <NotificationSettings user={user} />
                         </>
                     )}
-                    <Appearance onBand={!user && !me.isLoading} />
+                    <Appearance />
                     <Button variant="secondary" className="w-full" onClick={signOut}>
                         Sign out
                     </Button>
@@ -94,7 +94,7 @@ function Preparation({ user }: { user: Me }) {
 
     return (
         <Card className="p-4 lg:p-6">
-            <h2 className="mb-4 text-xl font-semibold">Your preparation</h2>
+            <h2 className="mb-4 text-xl font-bold">Your preparation</h2>
             <form
                 className="space-y-4"
                 onSubmit={(event) => {
@@ -174,10 +174,10 @@ function Preparation({ user }: { user: Me }) {
     );
 }
 
-function Appearance({ onBand }: { onBand: boolean }) {
+function Appearance() {
     const [choice, setChoice] = useState(themeChoice);
     return (
-        <Section onBand={onBand && 'lg'} title="Light or dark">
+        <Section title="Light or dark">
             <Tabs<ThemeChoice>
                 label="Light or dark"
                 value={choice}
