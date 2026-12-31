@@ -3,101 +3,122 @@
 /* The look is described in DESIGN.md. */
 
 @font-face {
-    font-family: 'Hind';
+    font-family: 'Mukta';
     font-weight: 400;
     font-display: swap;
-    src: url('/fonts/hind-devanagari-400.woff2') format('woff2');
-    unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A;
+    src: url('/fonts/mukta-devanagari-400.woff2') format('woff2');
+    unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B09;
 }
 
 @font-face {
-    font-family: 'Hind';
+    font-family: 'Mukta';
     font-weight: 400;
     font-display: swap;
-    src: url('/fonts/hind-latin-ext-400.woff2') format('woff2');
-    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    src: url('/fonts/mukta-latin-ext-400.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 @font-face {
-    font-family: 'Hind';
+    font-family: 'Mukta';
     font-weight: 400;
     font-display: swap;
-    src: url('/fonts/hind-latin-400.woff2') format('woff2');
+    src: url('/fonts/mukta-latin-400.woff2') format('woff2');
     unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @font-face {
-    font-family: 'Hind';
+    font-family: 'Mukta';
     font-weight: 600;
     font-display: swap;
-    src: url('/fonts/hind-devanagari-600.woff2') format('woff2');
-    unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A;
+    src: url('/fonts/mukta-devanagari-600.woff2') format('woff2');
+    unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B09;
 }
 
 @font-face {
-    font-family: 'Hind';
+    font-family: 'Mukta';
     font-weight: 600;
     font-display: swap;
-    src: url('/fonts/hind-latin-ext-600.woff2') format('woff2');
-    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    src: url('/fonts/mukta-latin-ext-600.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 @font-face {
-    font-family: 'Hind';
+    font-family: 'Mukta';
     font-weight: 600;
     font-display: swap;
-    src: url('/fonts/hind-latin-600.woff2') format('woff2');
+    src: url('/fonts/mukta-latin-600.woff2') format('woff2');
     unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @theme {
-    --font-sans: 'Hind', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Mukta', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
 
-    --color-canvas: #ffffff;
-    --color-surface: #ffffff;
-    --color-raised: #f3f5f8;
-    --color-line: #d3d8e0;
-    --color-edge: #7a8492;
-    --color-ink: #14181f;
-    --color-ink-muted: #525b69;
-    --color-brand: #1d3fa5;
-    --color-brand-strong: #15307f;
-    --color-on-brand: #ffffff;
-    --color-pick: #e8eefc;
-    --color-good: #12663f;
-    --color-good-soft: #e5f3eb;
-    --color-bad: #b3261e;
-    --color-bad-soft: #fceae8;
-    --color-warn: #8f4700;
-    --color-warn-soft: #fff0dc;
-
+    /* Five sizes and no others. `display` is the landing headline only. */
+    --text-*: initial;
+    --text-sm: 14px;
     --text-sm--line-height: 1.45;
+    --text-base: 16px;
+    --text-base--line-height: 1.5;
+    --text-lg: 18px;
+    --text-lg--line-height: 1.6;
+    --text-xl: 22px;
+    --text-xl--line-height: 1.3;
+    --text-2xl: 28px;
+    --text-2xl--line-height: 1.2;
+    --text-display: clamp(36px, 5.4vw, 60px);
+    --text-display--line-height: 1.08;
 
-    /* One corner everywhere. Bubbles use rounded-full. */
-    --radius-sm: 4px;
-    --radius-md: 4px;
-    --radius-lg: 4px;
-    --radius-xl: 4px;
+    --radius-*: initial;
+    --radius-control: 10px;
+    --radius-card: 12px;
+
+    --color-canvas: #f6f7f9;
+    --color-surface: #ffffff;
+    --color-raised: #eef0f4;
+    --color-line: #dfe3e9;
+    --color-edge: #858d9a;
+    --color-ink: #16181d;
+    --color-ink-muted: #5b6270;
+    --color-brand: #1f4fd8;
+    --color-on-brand: #ffffff;
+    --color-pick: #eaf0fe;
+    --color-good: #18794e;
+    --color-good-soft: #e8f5ee;
+    --color-bad: #c2362b;
+    --color-bad-soft: #fdeeec;
+    --color-review: #7a4fbf;
+    --color-review-soft: #f3edfc;
+    --color-scrim: #0b0d1199;
+    /* The blue behind the top of every page. */
+    --color-band: #1f4fd8;
+    --color-band-deep: #173da8;
+    --color-on-band: #ffffff;
+    /* The highlighter pen. Never for text, and never the only sign of something. */
+    --color-marker: #ffd84d;
+    --color-marker-ink: #ffe07a;
 }
 
 :root[data-theme='dark'] {
-    --color-canvas: #101317;
-    --color-surface: #101317;
-    --color-raised: #1a1f26;
-    --color-line: #323a45;
-    --color-edge: #78828f;
-    --color-ink: #e8ebf0;
-    --color-ink-muted: #a8b1be;
-    --color-brand: #a3bbff;
-    --color-brand-strong: #c2d2ff;
-    --color-on-brand: #0f1a3a;
-    --color-pick: #1d2947;
-    --color-good: #80d4a7;
-    --color-good-soft: #14301f;
-    --color-bad: #ffa198;
-    --color-bad-soft: #3d1b19;
-    --color-warn: #ffc07a;
-    --color-warn-soft: #38260f;
+    --color-canvas: #0f1216;
+    --color-surface: #181c22;
+    --color-raised: #232830;
+    --color-line: #2c323c;
+    --color-edge: #747e8c;
+    --color-ink: #e9ecf1;
+    --color-ink-muted: #a5adba;
+    --color-brand: #9db8ff;
+    --color-on-brand: #0c1a40;
+    --color-pick: #1d2a4b;
+    --color-good: #74d3a0;
+    --color-good-soft: #15301f;
+    --color-bad: #ff9e93;
+    --color-bad-soft: #3c1d1a;
+    --color-review: #c6a8f8;
+    --color-review-soft: #2c2242;
+    --color-scrim: #000000a6;
+    --color-band: #1b3585;
+    --color-band-deep: #12245c;
+    --color-marker-ink: #6b5a14;
 }
 
 @layer base {
@@ -149,10 +170,27 @@
 
 @utility select-arrow {
     background: var(--color-surface)
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%237a8492' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
-        no-repeat right 0.75rem center / 16px;
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23858d9a' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+        no-repeat right 0.875rem center / 16px;
 }
 
 @utility num {
     font-variant-numeric: tabular-nums;
+}
+
+/* Colour runs across an answer from the letter side, once, when it is marked. */
+@utility wipe {
+    animation: wipe 260ms cubic-bezier(0.45, 0.05, 0.25, 1);
+}
+
+@keyframes wipe {
+    from {
+        clip-path: inset(0 100% 0 0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wipe {
+        animation: none;
+    }
 }

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -22,8 +22,8 @@ import { AppOffers, OfflineNote } from '@/components/PwaBanners';
 const PLACES: { to: string; label: string; icon: LucideIcon }[] = [
     { to: '/', label: 'Home', icon: House },
     { to: '/practice', label: 'Practice', icon: PencilLine },
-    { to: '/review', label: 'Revise', icon: RotateCcw },
     { to: '/tests', label: 'Mocks', icon: ClipboardList },
+    { to: '/review', label: 'Revision', icon: RotateCcw },
     { to: '/progress', label: 'Progress', icon: ChartNoAxesColumn },
 ];
 
@@ -53,80 +53,89 @@ export function AppShell() {
     const dueNow = data?.review.dueNow ?? 0;
     const name = me?.displayName ?? user?.displayName ?? user?.email ?? '';
 
+    // Pages outside the five, such as Profile, light none of them.
+    const here = PLACES.findIndex(({ to }) => (to === '/' ? pathname === '/' : pathname.startsWith(to)));
+
     const sideLink = ({ isActive }: { isActive: boolean }) =>
         cn(
-            'flex min-h-11 items-center gap-3 rounded px-3 font-semibold',
-            isActive ? 'bg-pick text-brand' : 'text-ink-muted hover:bg-raised hover:text-ink',
+            'flex min-h-12 items-center gap-3 rounded-control px-3',
+            isActive ? 'font-semibold text-brand' : 'text-ink-muted hover:text-ink',
         );
 
     return (
         <div className="flex min-h-dvh">
             <a
                 href="#main"
-                className="sr-only z-50 rounded bg-surface px-4 py-3 font-semibold text-brand focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
+                className="sr-only z-50 rounded-control bg-surface px-4 py-3 font-semibold text-brand focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
             >
                 Skip to the page
             </a>
 
-            <aside className="sticky top-0 hidden h-dvh w-[220px] shrink-0 flex-col border-r border-line px-3 py-5 lg:flex">
-                <Logo className="px-3 pb-5" />
-                <nav aria-label="Main" className="flex flex-col gap-1">
+            <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-surface p-3 lg:flex">
+                <Logo className="mb-4 px-3" />
+                <nav aria-label="Main" className="relative isolate space-y-1">
+                    {here >= 0 && (
+                        <span
+                            aria-hidden="true"
+                            className={cn(highlight, 'inset-x-0 top-0 h-12 rounded-control bg-pick')}
+                            style={{ transform: `translateY(${here * 52}px)` }}
+                        />
+                    )}
                     {PLACES.map(({ to, label, icon: Icon }) => (
                         <NavLink key={to} to={to} end={to === '/'} className={sideLink}>
-                            <Icon className="h-5 w-5" />
+                            <Icon className="size-5" strokeWidth={1.75} />
                             {label}
-                            {to === '/review' && <DueCount count={dueNow} className="ml-auto" />}
+                            {to === '/review' && dueNow > 0 && (
+                                <span className="num ml-auto text-sm font-semibold text-review">{dueNow} due</span>
+                            )}
                         </NavLink>
                     ))}
                 </nav>
-                <nav aria-label="Account" className="mt-auto flex flex-col gap-1">
+                <nav aria-label="Account" className="mt-auto space-y-1">
                     {me?.isAdmin && (
                         <NavLink to="/admin" className={sideLink}>
-                            <ShieldCheck className="h-5 w-5" /> Admin
+                            <ShieldCheck className="size-5" strokeWidth={1.75} /> Admin
                         </NavLink>
                     )}
                     <NavLink to="/profile" className={sideLink}>
-                        <Avatar name={name} className="-ml-1 h-7 w-7 text-sm" />
-                        <span className="truncate">Profile</span>
+                        <Avatar name={name} className="-ml-1 size-7 border-edge text-ink" /> Profile
                     </NavLink>
-                    <button type="button" className={sideLink({ isActive: false })} onClick={signOut}>
-                        <LogOut className="h-5 w-5" /> Sign out
+                    <button type="button" className={cn(sideLink({ isActive: false }), 'w-full')} onClick={signOut}>
+                        <LogOut className="size-5" strokeWidth={1.75} /> Sign out
                     </button>
                 </nav>
             </aside>
 
             <div className="flex min-w-0 flex-1 flex-col">
-                <header className="flex h-[52px] items-center justify-between border-b border-line pl-4 pr-2 lg:hidden">
-                    <Link to="/" aria-label="BPSC Mantra, Home" className="flex min-h-11 items-center">
-                        <Logo />
+                <OfflineNote />
+                <header className="flex h-14 items-center justify-between bg-band pl-4 pr-1 text-on-band lg:hidden">
+                    <Link to="/" aria-label="BPSC Mantra, Home" className="outline-on-band">
+                        <Logo onBand />
                     </Link>
                     <div className="flex items-center">
                         {me?.isAdmin && (
                             <NavLink
                                 to="/admin"
                                 className={({ isActive }) =>
-                                    cn('flex min-h-11 items-center px-2 font-semibold', isActive ? 'text-ink' : 'text-brand')
+                                    cn('flex min-h-12 items-center px-3 font-semibold outline-on-band', isActive && 'underline underline-offset-4')
                                 }
                             >
                                 Admin
                             </NavLink>
                         )}
-                        <NavLink to="/profile" aria-label="Profile" className="grid h-11 w-11 place-items-center">
-                            {({ isActive }) => (
-                                <Avatar name={name} className={cn('h-9 w-9', isActive && 'outline-2 outline-offset-2 outline-brand')} />
-                            )}
+                        <NavLink to="/profile" aria-label="Profile" className="grid size-12 place-items-center outline-on-band">
+                            {({ isActive }) => <Avatar name={name} className={cn('size-8 border-on-band', isActive && 'bg-on-band text-band')} />}
                         </NavLink>
                     </div>
                 </header>
-                <OfflineNote />
-                {devMode && (
-                    <p className="border-b border-line px-4 py-1 text-center text-sm text-ink-muted">
-                        Dev sign-in is active. Add your VITE_FIREBASE keys to use Google.
-                    </p>
-                )}
 
-                <main id="main" className="mx-auto w-full max-w-[1176px] flex-1 px-4 pb-28 pt-5 lg:px-12 lg:py-9">
+                <main id="main" className="flex-1 pb-[calc(80px+env(safe-area-inset-bottom))] lg:pb-0">
                     <Outlet />
+                    {devMode && (
+                        <p className="px-4 pb-4 text-center text-sm text-ink-muted">
+                            Dev sign-in is active. Add your VITE_FIREBASE keys to use Google.
+                        </p>
+                    )}
                 </main>
             </div>
 
@@ -134,8 +143,17 @@ export function AppShell() {
 
             <nav
                 aria-label="Main"
-                className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+                className="fixed inset-x-0 bottom-0 isolate z-30 grid grid-cols-5 border-t bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
             >
+                {here >= 0 && (
+                    <span
+                        aria-hidden="true"
+                        className={cn(highlight, 'left-0 top-1.5 grid w-1/5 place-items-center')}
+                        style={{ transform: `translateX(${here * 100}%)` }}
+                    >
+                        <span className="h-8 w-14 rounded-full bg-pick" />
+                    </span>
+                )}
                 {PLACES.map(({ to, label, icon: Icon }) => (
                     <NavLink
                         key={to}
@@ -143,14 +161,21 @@ export function AppShell() {
                         end={to === '/'}
                         className={({ isActive }) =>
                             cn(
-                                'relative flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-sm font-semibold',
-                                isActive ? 'text-brand' : 'text-ink-muted',
+                                'flex min-h-16 flex-col items-center justify-center text-sm',
+                                isActive ? 'font-semibold text-brand' : 'text-ink-muted',
                             )
                         }
                     >
-                        <Icon className="h-[22px] w-[22px]" />
+                        <span className="relative">
+                            <Icon className="size-6" strokeWidth={1.75} />
+                            {to === '/review' && dueNow > 0 && (
+                                <span className="num absolute -top-1.5 left-4 rounded-full bg-review px-1.5 text-sm/5 font-semibold text-surface">
+                                    {dueNow > 99 ? '99+' : dueNow}
+                                    <span className="sr-only"> due</span>
+                                </span>
+                            )}
+                        </span>
                         {label}
-                        {to === '/review' && <DueCount count={dueNow} className="absolute left-1/2 top-0.5 ml-2" />}
                     </NavLink>
                 ))}
             </nav>
@@ -158,13 +183,39 @@ export function AppShell() {
     );
 }
 
-export function Logo({ className }: { className?: string }) {
+/** One mark that travels to the place you open. After Animated Background by Motion Primitives (MIT, https://motion-primitives.com). */
+const highlight = 'absolute -z-10 motion-safe:transition-transform motion-safe:duration-250 motion-safe:ease-out';
+
+/** Sign-in and first set-up: the same blue, one narrow card and nothing else to press. */
+export function PlainPage({ title, note, home, children }: { title: string; note?: string; home?: boolean; children: ReactNode }) {
+    const width = 'mx-auto w-full max-w-[560px] px-4';
     return (
-        <span className={cn('flex items-center gap-2.5 text-[17px] font-semibold', className)}>
+        <div className="min-h-dvh">
+            <header className="bg-band pb-16 text-on-band">
+                <div className={width}>
+                    {home ? (
+                        <Link to="/" aria-label="BPSC Mantra, start page" className="inline-block outline-on-band">
+                            <Logo onBand className="h-14" />
+                        </Link>
+                    ) : (
+                        <Logo onBand className="h-14" />
+                    )}
+                    <h1 className="mt-2 text-2xl font-semibold lg:mt-6">{title}</h1>
+                    {note && <p className="mt-0.5">{note}</p>}
+                </div>
+            </header>
+            <main className={cn(width, 'relative -mt-12 pb-10')}>{children}</main>
+        </div>
+    );
+}
+
+export function Logo({ className, onBand }: { className?: string; onBand?: boolean }) {
+    return (
+        <span className={cn('flex min-h-12 items-center gap-2.5 text-base font-semibold', className)}>
             <span
                 lang="hi"
                 aria-hidden="true"
-                className="grid h-8 w-8 place-items-center rounded-full border-2 border-brand bg-brand pt-0.5 text-base text-on-brand"
+                className={cn('grid size-8 place-items-center rounded-control text-lg/none', onBand ? 'bg-on-band text-band' : 'bg-brand text-on-brand')}
             >
                 म
             </span>
@@ -177,19 +228,9 @@ function Avatar({ name, className }: { name: string; className?: string }) {
     return (
         <span
             aria-hidden="true"
-            className={cn('grid shrink-0 place-items-center rounded-full bg-raised font-semibold text-ink', className)}
+            className={cn('grid shrink-0 place-items-center rounded-full border text-sm font-semibold', className)}
         >
             {initials(name)}
-        </span>
-    );
-}
-
-function DueCount({ count, className }: { count: number; className?: string }) {
-    if (count === 0) return null;
-    return (
-        <span className={cn('num rounded-full bg-brand px-1.5 text-sm font-semibold leading-5 text-on-brand', className)}>
-            {count > 99 ? '99+' : count}
-            <span className="sr-only"> due</span>
         </span>
     );
 }

@@ -33,8 +33,8 @@ export default defineConfig({
                 short_name: 'BPSC Mantra',
                 description:
                     'Daily MCQ practice and spaced revision for BPSC and other Bihar government exams.',
-                theme_color: '#ffffff',
-                background_color: '#ffffff',
+                theme_color: '#1f4fd8',
+                background_color: '#f6f7f9',
                 display: 'standalone',
                 orientation: 'portrait',
                 scope: '/',

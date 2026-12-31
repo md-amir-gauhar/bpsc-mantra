@@ -39,11 +39,11 @@ function Toasts() {
                     background: 'var(--color-surface)',
                     color: 'var(--color-ink)',
                     borderColor: 'var(--color-edge)',
-                    borderRadius: 4,
+                    borderRadius: 12,
                     fontFamily: 'var(--font-sans)',
                     fontSize: 16,
                 },
-                actionButtonStyle: { background: 'var(--color-brand)', color: 'var(--color-on-brand)', minHeight: 44 },
+                actionButtonStyle: { background: 'var(--color-brand)', color: 'var(--color-on-brand)', minHeight: 48, borderRadius: 10 },
             }}
         />
     );

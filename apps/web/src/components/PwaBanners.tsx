@@ -12,7 +12,7 @@ export function OfflineNote() {
             role="status"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="flex items-center gap-2 bg-warn-soft px-4 py-2 text-[15px] text-warn lg:px-12"
+            className="flex items-center gap-2 bg-ink px-4 py-2 text-canvas lg:px-8"
         >
             <WifiOff className="h-[18px] w-[18px] shrink-0" />
             You are offline. Answers you gave are kept on this phone.
@@ -27,7 +27,7 @@ export function AppOffers() {
     const { needsRefresh, refresh, installable, install } = usePwa();
     const [dismissed, setDismissed] = useState(() => sessionStorage.getItem(DISMISSED) === '1');
     const look =
-        'fixed inset-x-3 bottom-[calc(72px+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-md items-center gap-2 rounded border border-edge bg-surface py-1.5 pl-4 pr-1.5 lg:bottom-4 lg:left-auto lg:right-4 lg:mx-0';
+        'fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-md items-center gap-2 rounded-card border border-edge bg-surface py-1.5 pl-4 pr-1.5 lg:bottom-4 lg:left-auto lg:right-4 lg:mx-0';
 
     const arrive = { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 } };
 
