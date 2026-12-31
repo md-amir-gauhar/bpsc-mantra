@@ -22,11 +22,11 @@ export function ReadPage() {
 
     return (
         <main className="flex h-dvh flex-col bg-raised">
-            <header className="flex h-14 shrink-0 items-center gap-1 border-b border-line bg-surface pl-1 pr-4">
+            <header className="flex h-14 shrink-0 items-center gap-1 border-b bg-surface pl-1 pr-4">
                 <Link
                     to="/practice/current-affairs"
                     aria-label="Back to current affairs"
-                    className="grid h-11 w-11 shrink-0 place-items-center rounded hover:bg-raised"
+                    className="grid size-12 shrink-0 place-items-center rounded-control hover:bg-raised"
                 >
                     <ArrowLeft className="h-5 w-5" />
                 </Link>

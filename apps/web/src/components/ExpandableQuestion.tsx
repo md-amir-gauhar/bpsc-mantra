@@ -18,12 +18,12 @@ export function ExpandableQuestion({
 }) {
     const [open, setOpen] = useState(false);
     return (
-        <li className="border-b border-line">
+        <li>
             <button
                 type="button"
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
-                className="flex w-full items-start gap-3 py-3 text-left hover:bg-raised"
+                className="flex min-h-16 w-full items-start gap-3 px-4 py-3 text-left hover:bg-raised"
             >
                 {mark}
                 <span className="min-w-0 flex-1">
@@ -38,9 +38,9 @@ export function ExpandableQuestion({
                     </span>
                     <span className="mt-0.5 block text-sm text-ink-muted">{note}</span>
                 </span>
-                <ChevronDown className={cn('mt-1 h-5 w-5 shrink-0 text-brand transition-transform', open && 'rotate-180')} />
+                <ChevronDown className={cn('mt-0.5 size-5 shrink-0 text-ink-muted transition-transform', open && 'rotate-180')} />
             </button>
-            {open && <Reveal className={cn('max-w-[720px] px-4 pb-4', mark ? 'sm:pl-[42px]' : 'sm:pl-0')}>{children}</Reveal>}
+            {open && <Reveal className={'max-w-[752px] px-4 pb-4'}>{children}</Reveal>}
         </li>
     );
 }

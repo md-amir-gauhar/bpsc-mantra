@@ -11,8 +11,10 @@ import { pct, plural } from '@/lib/utils';
 import { BookmarkButton } from '@/components/BookmarkButton';
 import { ExpandableQuestion } from '@/components/ExpandableQuestion';
 import { FilterPanel } from '@/components/FilterPanel';
+import { PracticeTabs } from '@/components/PracticeTabs';
+import { ProOnly } from '@/components/Pro';
 import { Explanation, Options, QuestionNote } from '@/components/Question';
-import { Button, EmptyState, Input, LoadError, Modal, PageTitle, Skeleton } from '@/components/ui';
+import { Button, Card, EmptyState, Input, LoadError, Modal, Page, Skeleton } from '@/components/ui';
 
 type QuestionRow = Awaited<ReturnType<typeof api.questions.search>>['questions'][number];
 
@@ -21,6 +23,16 @@ const START: Partial<SmartFilter> = { limit: 50, order: 'newest', status: 'all' 
 const TYPING_MS = 400;
 
 export function LibraryPage() {
+    return (
+        <Page title="Practice" tabs={<PracticeTabs />}>
+            <ProOnly feature="bank">
+                <Questions />
+            </ProOnly>
+        </Page>
+    );
+}
+
+function Questions() {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const quickTest = useQuickTest();
@@ -61,37 +73,52 @@ export function LibraryPage() {
     const setSize = Math.min(data?.total ?? 0, 50);
 
     return (
-        <div className="space-y-5">
-            <PageTitle note="Find questions, then practise what you found.">Questions</PageTitle>
-
-            <div className="grid items-start gap-x-14 gap-y-5 lg:grid-cols-[1fr_300px]">
+        <>
+            <div className="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[1fr_320px]">
                 <div className="min-w-0">
-                    <div className="flex gap-2">
-                        <Input
-                            type="search"
-                            aria-label="Search the questions"
-                            placeholder="Search, in Hindi or English"
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                        />
-                        <Button variant="secondary" className="shrink-0 px-3.5 lg:hidden" onClick={() => setFiltersOpen(true)}>
-                            <SlidersHorizontal className="h-5 w-5" /> Filter
-                            {chosen > 0 && <span className="num rounded-full bg-brand px-2 text-sm text-on-brand">{chosen}</span>}
-                        </Button>
-                    </div>
+                    <Card className="p-4">
+                        <div className="flex gap-2">
+                            <Input
+                                type="search"
+                                aria-label="Search the questions"
+                                placeholder="Search, in Hindi or English"
+                                value={search}
+                                onChange={(event) => setSearch(event.target.value)}
+                            />
+                            <Button
+                                variant="secondary"
+                                className="shrink-0 lg:hidden"
+                                aria-label={chosen > 0 ? `Filter, ${chosen} chosen` : undefined}
+                                onClick={() => setFiltersOpen(true)}
+                            >
+                                <SlidersHorizontal className="size-5" /> <span className="max-sm:sr-only">Filter</span>
+                                {chosen > 0 && <span className="num rounded-full bg-brand px-2 text-sm text-on-brand">{chosen}</span>}
+                            </Button>
+                        </div>
+                        {data && data.questions.length > 0 && (
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                                <p role="status" className="num text-ink-muted">
+                                    {isFetching ? 'Searching…' : `${plural(data.total, 'question')} found`}
+                                </p>
+                                <Button
+                                    className="max-sm:w-full"
+                                    loading={quickTest.isPending}
+                                    onClick={() => quickTest.mutate({ title: 'Custom set', filter: { ...filter, limit: setSize } })}
+                                >
+                                    {data.total > setSize ? `Practise ${setSize} of these` : `Practise ${setSize === 1 ? 'it' : `these ${setSize}`}`}
+                                </Button>
+                            </div>
+                        )}
+                    </Card>
 
                     {isLoading ? (
-                        <div className="mt-5 space-y-3">
-                            {Array.from({ length: 5 }).map((_, i) => (
-                                <Skeleton key={i} className="h-16" />
-                            ))}
-                        </div>
+                        <Skeleton className="mt-4 h-96" />
                     ) : !data ? (
-                        <div className="mt-5">
+                        <div className="mt-4">
                             <LoadError title="Could not search the questions" error={error} onRetry={() => void refetch()} />
                         </div>
                     ) : data.questions.length === 0 ? (
-                        <div className="mt-5">
+                        <div className="mt-4">
                             <EmptyState
                                 title="No questions match"
                                 description={search ? 'Check the spelling, or use fewer filters.' : 'Use fewer filters.'}
@@ -111,27 +138,15 @@ export function LibraryPage() {
                         </div>
                     ) : (
                         <>
-                            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line py-3">
-                                <p role="status" className="num text-ink-muted">
-                                    {isFetching ? 'Searching…' : `${plural(data.total, 'question')} found`}
-                                </p>
-                                <Button
-                                    size="sm"
-                                    loading={quickTest.isPending}
-                                    onClick={() => quickTest.mutate({ title: 'Custom set', filter: { ...filter, limit: setSize } })}
-                                >
-                                    {data.total > setSize ? `Practise ${setSize} of these` : `Practise ${setSize === 1 ? 'it' : `these ${setSize}`}`}
-                                </Button>
-                            </div>
-                            <ul>
+                            <ul className="mt-4 divide-y overflow-hidden rounded-card border bg-surface">
                                 {data.questions.map((question) => (
                                     <ExpandableQuestion key={question.id} stem={question.stem} note={questionNote(question)}>
                                         <Options options={question.options} selected={null} correctKey={question.correctKey} />
-                                        <Explanation>{question.explanation}</Explanation>
+                                        <Explanation question={question} />
                                         {question.sourceRef && (
                                             <p className="mt-2 text-sm text-ink-muted">Source: {question.sourceRef}</p>
                                         )}
-                                        <div className="mt-2 flex flex-wrap items-center gap-x-2">
+                                        <div className="mt-2 flex flex-wrap items-center gap-x-2 [&>button:first-child]:-ml-3">
                                             <BookmarkButton question={question} />
                                             <QuestionNote questionId={question.id} />
                                             {(!question.shared || isAdmin) && (
@@ -152,7 +167,10 @@ export function LibraryPage() {
                     )}
                 </div>
 
-                <aside aria-label="Filters" className="sticky top-6 hidden max-h-[calc(100dvh-3rem)] overflow-y-auto pb-2 pl-1 lg:block">
+                <aside
+                    aria-label="Filters"
+                    className="sticky top-6 hidden max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-card border bg-surface p-4 lg:block"
+                >
                     <FilterPanel value={filter} onChange={setFilter} showLimit={false} showSearch={false} />
                 </aside>
             </div>
@@ -187,7 +205,7 @@ export function LibraryPage() {
                     </Button>
                 </div>
             </Modal>
-        </div>
+        </>
     );
 }
 

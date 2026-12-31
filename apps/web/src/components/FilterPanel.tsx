@@ -127,14 +127,14 @@ export function FilterPanel({
                         step={5}
                         value={value.limit ?? 25}
                         onChange={(event) => onChange({ ...value, limit: Number(event.target.value) })}
-                        className="h-11 w-full accent-brand"
+                        className="h-12 w-full accent-brand"
                     />
                 </div>
             )}
 
             {data?.groups.length ? (
                 <div>
-                    <div className="flex min-h-11 items-center justify-between">
+                    <div className="flex min-h-12 items-center justify-between">
                         <p className="font-semibold">Subjects and topics</p>
                         {selected.size > 0 && (
                             <Button variant="ghost" size="sm" onClick={() => onChange({ ...value, labelIds: [] })}>
@@ -148,7 +148,7 @@ export function FilterPanel({
                             <LabelGroup key={group.id} group={group} selected={selected} onToggle={toggleLabel} />
                         ))}
                     {selected.size > 1 && (
-                        <label className="flex min-h-11 items-center gap-3 border-t border-line">
+                        <label className="flex min-h-12 items-center gap-3 border-t border-line">
                             <input
                                 type="checkbox"
                                 className="h-5 w-5 accent-brand"
@@ -186,11 +186,11 @@ function LabelGroup({
                     {group.name}
                     {count > 0 && <b className="num text-brand"> {count} chosen</b>}
                 </span>
-                <ChevronDown className="h-5 w-5 text-brand transition-transform group-open:rotate-180" />
+                <ChevronDown className="size-5 text-ink-muted transition-transform group-open:rotate-180" />
             </summary>
             <div className="max-h-72 overflow-y-auto pb-2">
                 {group.labels.map((label) => (
-                    <label key={label.id} className="flex min-h-11 cursor-pointer items-center gap-3 px-1 hover:bg-raised">
+                    <label key={label.id} className="flex min-h-12 cursor-pointer items-center gap-3 px-1 hover:bg-raised">
                         <input
                             type="checkbox"
                             className="h-5 w-5 shrink-0 accent-brand"
