@@ -5,12 +5,13 @@ import { toast } from 'sonner';
 import { CONFIDENCES } from '@mantra/shared';
 import { api, ApiError } from '@/lib/api';
 import type { Confidence, RevisionQuestion } from '@/lib/types';
-import { plural } from '@/lib/utils';
+import { bringIntoSight, langOf, plural } from '@/lib/utils';
 import { BookmarkButton } from '@/components/BookmarkButton';
 import { Reveal } from '@/components/Motion';
 import { ProNote } from '@/components/Pro';
-import { Explanation, Options, QuestionNote, QuestionScreen, Stem } from '@/components/Question';
-import { Button, EmptyState, LoadError, PageTitle, Progress, Skeleton } from '@/components/ui';
+import { RollingNumber } from '@/components/Numbers';
+import { ComesBack, Options, QuestionNote, QuestionScreen, Result, Stem } from '@/components/Question';
+import { Button, Card, EmptyState, inlineLinkClass, LoadError, Progress, Skeleton } from '@/components/ui';
 
 const RATING_LABEL: Record<Confidence, string> = { guessed: 'Guessed', unsure: 'Unsure', sure: 'Sure' };
 
@@ -72,11 +73,10 @@ export function RevisionSessionPage() {
     }
 
     return (
-        <main className="mx-auto w-full max-w-[720px] px-4 py-6 lg:py-12">
+        <main className="mx-auto w-full max-w-[752px] px-4 py-6 lg:py-12">
             {isLoading ? (
                 <div className="space-y-3">
-                    <Skeleton className="h-6 w-40" />
-                    <Skeleton className="h-24" />
+                    <Skeleton className="h-32" />
                     <Skeleton className="h-60" />
                 </div>
             ) : error instanceof ApiError && error.status === 402 ? (
@@ -93,7 +93,7 @@ export function RevisionSessionPage() {
                 <EmptyState
                     title="Nothing is due"
                     description="You are up to date here."
-                    action={<Button onClick={close}>Back to Revise</Button>}
+                    action={<Button onClick={close}>Back to Revision</Button>}
                 />
             ) : (
                 <Finished
@@ -113,7 +113,7 @@ export function RevisionSessionPage() {
 function BackButton({ onClick }: { onClick: () => void }) {
     return (
         <Button variant="ghost" className="mt-3" onClick={onClick}>
-            Back to Revise
+            Back to Revision
         </Button>
     );
 }
@@ -138,6 +138,12 @@ function Question({
     const saving = useRef(false);
 
     const isRight = selected === question.correctKey;
+
+    // On a small phone the result opens below the fold.
+    const result = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (selected) bringIntoSight(result.current);
+    }, [selected]);
 
     const { mutate, isPending, isError, data } = useMutation({
         mutationFn: ({ key, confidence }: { key: string; confidence?: Confidence }) =>
@@ -214,12 +220,9 @@ function Question({
             progress={(position - 1) / total}
             progressFrom={Math.max(0, position - 2) / total}
             header={
-                <>
-                    <p className="min-w-0 flex-1 truncate font-semibold">Revise</p>
-                    <p className="num pr-1 text-ink-muted">
-                        {position} of {total}
-                    </p>
-                </>
+                <p className="num flex shrink-0 px-3 font-semibold md:pr-0" aria-label={`Question ${position} of ${total}`}>
+                    <RollingNumber value={position} />/{total}
+                </p>
             }
             footer={
                 <div className="flex min-h-[92px] items-center px-4 py-2.5">
@@ -228,17 +231,17 @@ function Question({
                     ) : isRight ? (
                         <Reveal className="w-full">
                             <fieldset disabled={isPending}>
-                                <legend className="mb-1.5 font-semibold">Right. How sure were you?</legend>
+                                <legend className="mb-1.5 font-semibold">How sure were you?</legend>
                                 <div className="grid grid-cols-3 gap-2">
                                     {CONFIDENCES.map((confidence) => (
                                         <button
                                             key={confidence}
                                             type="button"
                                             onClick={() => rate(confidence)}
-                                            className="min-h-14 rounded border border-edge px-1 leading-tight hover:bg-raised disabled:opacity-45"
+                                            className="min-h-14 rounded-control border border-edge bg-surface px-1 leading-tight hover:border-brand hover:bg-pick disabled:opacity-45"
                                         >
                                             <span className="block font-semibold">{RATING_LABEL[confidence]}</span>
-                                            <span className="num block text-sm text-ink-muted">
+                                            <span className="num block text-sm text-review">
                                                 {returnsIn(question.nextDays[confidence])}
                                             </span>
                                         </button>
@@ -247,32 +250,26 @@ function Question({
                             </fieldset>
                         </Reveal>
                     ) : (
-                        <Reveal className="flex w-full items-center justify-between gap-3">
-                            <p className="text-[15px] leading-snug">
-                                {isError ? (
-                                    <>
-                                        <b className="text-warn">Not saved yet.</b> Check your internet.
-                                    </>
-                                ) : (
-                                    <>
-                                        <b className="text-bad">Wrong.</b> This returns tomorrow.
-                                    </>
-                                )}
-                            </p>
-                            <Button onClick={next} loading={isPending} className="shrink-0">
-                                {isError ? 'Save again' : 'Next'}
+                        <Reveal className="w-full">
+                            {isError && (
+                                <p role="alert" className="mb-2 text-sm text-bad">
+                                    <b>Not saved yet.</b> Check your internet.
+                                </p>
+                            )}
+                            <Button onClick={next} loading={isPending} className="w-full">
+                                {isError ? 'Save again' : 'Next question'}
                             </Button>
                         </Reveal>
                     )}
                 </div>
             }
         >
-            <div className="mb-3 flex min-h-11 items-center justify-between gap-2">
-                <p className="min-w-0 text-sm text-ink-muted">
+            <div className="flex min-h-12 items-center justify-between gap-2">
+                <p lang={langOf(question.topic ?? question.subject ?? '')} className="min-w-0 text-sm text-ink-muted">
                     {[...new Set([question.subject, question.topic])].filter(Boolean).join(', ')}
                 </p>
-                <div className="-mr-2">
-                    <BookmarkButton question={question} />
+                <div className="-mr-3">
+                    <BookmarkButton iconOnly question={question} />
                 </div>
             </div>
             <Stem>{question.stem}</Stem>
@@ -285,16 +282,16 @@ function Question({
             <p className="sr-only" role="status">
                 {selected && (isRight ? 'Right.' : `Wrong. The answer is ${question.correctKey}.`)}
             </p>
-            {selected && (
-                <Reveal>
-                    <Explanation>{question.explanation}</Explanation>
-                    <p className="mt-4 text-sm text-ink-muted">Why you are seeing this: {question.reason}</p>
-                    <div className="-ml-3 mt-2 [&>div]:ml-3 [&>p]:mb-1 [&>p]:ml-3">
+            <div ref={result} className="scroll-mb-32">
+                {selected && (
+                    <Result question={question} selected={selected}>
+                        {!isRight && <ComesBack>Comes back tomorrow</ComesBack>}
+                        <p className="pt-2 text-sm text-ink-muted">Why you are seeing this: {question.reason}</p>
                         <QuestionNote questionId={question.id} note={question.note} />
-                    </div>
-                </Reveal>
-            )}
-            <p className="mt-6 hidden text-sm text-ink-muted lg:block">
+                    </Result>
+                )}
+            </div>
+            <p className="mt-4 hidden text-sm text-ink-muted lg:block">
                 Keys: 1 to {question.options.length} to answer, then 1 to 3 to say how sure you were.
             </p>
         </QuestionScreen>
@@ -331,17 +328,25 @@ function Finished({
     const left = freeDone ? 0 : due;
 
     return (
-        <>
-            <PageTitle>Revision done</PageTitle>
-            <p className="mt-2 text-[17px]">
-                You got {tally.correct} of {total} right.
-                {tally.tomorrow > 0 && ` ${tally.tomorrow} ${tally.tomorrow === 1 ? 'comes' : 'come'} back tomorrow.`}
+        <Card className="p-5 lg:p-6">
+            <h1 className="text-2xl font-semibold">Revision done</h1>
+            <p className="mt-3 text-lg/snug">
+                You got{' '}
+                <b className="num">
+                    {tally.correct} of {total}
+                </b>{' '}
+                right.
             </p>
-            <Progress from={0} value={total ? tally.correct / total : 0} className="mt-4" />
+            <Progress from={0} value={total ? tally.correct / total : 0} className="mt-2" />
+            {tally.tomorrow > 0 && (
+                <ComesBack>
+                    {tally.tomorrow} {tally.tomorrow === 1 ? 'comes' : 'come'} back tomorrow
+                </ComesBack>
+            )}
             {freeDone && (
-                <p className="mt-5 text-ink-muted">
+                <p className="mt-4 text-ink-muted">
                     That is today's free revision. {FREE_DONE}{' '}
-                    <Link to="/plans" className="font-semibold text-brand underline-offset-4 hover:text-brand-strong hover:underline">
+                    <Link to="/plans" className={inlineLinkClass}>
                         See what Pro includes
                     </Link>
                 </p>
@@ -356,9 +361,9 @@ function Finished({
                     Home
                 </Button>
                 <Button variant="ghost" onClick={() => navigate('/review')}>
-                    Back to Revise
+                    Back to Revision
                 </Button>
             </div>
-        </>
+        </Card>
     );
 }
