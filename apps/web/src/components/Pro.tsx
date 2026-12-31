@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { PlanLimits } from '@mantra/shared';
 import { useNavigate } from 'react-router-dom';
 import { useMe } from '@/lib/useMe';
-import { Button, LoadError, Section, Skeleton } from '@/components/ui';
+import { Button, Card, LoadError, Skeleton } from '@/components/ui';
 
 const FEATURES = {
     mocks: {
@@ -32,12 +32,13 @@ export function ProOnly({ feature, children }: { feature: Feature; children: Rea
 export function ProNote({ title, body }: { title: string; body: string }) {
     const navigate = useNavigate();
     return (
-        <Section title={title} className="border-b pb-5">
-            <p className="max-w-[60ch] text-ink-muted">{body}</p>
+        <Card className="p-5 lg:p-6">
+            <h2 className="text-xl font-semibold">{title}</h2>
+            <p className="mt-1 max-w-[60ch] text-ink-muted">{body}</p>
             <Button variant="secondary" className="mt-4 w-full sm:w-auto" onClick={() => navigate('/plans')}>
                 See what Pro includes
             </Button>
-        </Section>
+        </Card>
     );
 }
 

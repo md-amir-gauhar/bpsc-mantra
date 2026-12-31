@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { disablePush, enablePush, getExistingSubscription, pushPermission } from '@/lib/push';
 import type { Me } from '@/lib/types';
-import { Button, Label, RowText, Section, Select, Skeleton, Switch } from '@/components/ui';
+import { Button, Label, RowText, Section, Select, Switch } from '@/components/ui';
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => ({
     value: hour,
@@ -72,7 +72,7 @@ export function NotificationSettings({ user }: { user: Me }) {
                     from there.
                 </p>
             ) : capability.isLoading ? (
-                <Skeleton className="h-15" />
+                <p className="text-ink-muted">Checking this device…</p>
             ) : capability.isError ? (
                 <p className="text-ink-muted">Could not check reminders on this device. Check your internet.</p>
             ) : !serverReady ? (
@@ -81,7 +81,7 @@ export function NotificationSettings({ user }: { user: Me }) {
                     {user.isAdmin && ' Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY to its settings.'}
                 </p>
             ) : (
-                <div className="flex min-h-15 items-center justify-between gap-4 border-t border-line py-2">
+                <div className="flex min-h-16 items-center justify-between gap-4 pb-2">
                     <RowText
                         title="On this device"
                         note={
@@ -92,7 +92,7 @@ export function NotificationSettings({ user }: { user: Me }) {
                                   : 'Reminders are off.'
                         }
                     />
-                    <div className="flex shrink-0">
+                    <div className="flex shrink-0 flex-col sm:flex-row">
                         {subscribed && (
                             <Button variant="ghost" size="sm" loading={sendTest.isPending} onClick={() => sendTest.mutate()}>
                                 Send a test
@@ -111,7 +111,7 @@ export function NotificationSettings({ user }: { user: Me }) {
                 </div>
             )}
 
-            <div className="mt-2 border-t border-line py-1">
+            <div className="mt-2 border-t py-1">
                 <Switch
                     checked={user.remindersEnabled}
                     onChange={(next) => savePrefs.mutate({ remindersEnabled: next })}
@@ -137,7 +137,7 @@ export function NotificationSettings({ user }: { user: Me }) {
                     </div>
                 )}
             </div>
-            <div className="border-t border-line py-1">
+            <div className="-mb-2 border-t pt-1">
                 <Switch
                     checked={user.streakNudgeEnabled}
                     onChange={(next) => savePrefs.mutate({ streakNudgeEnabled: next })}

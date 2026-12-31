@@ -15,10 +15,11 @@ import { FreeTargetNote } from '@/components/Pro';
 import { planStatus } from '@/pages/PlansPage';
 import {
     Button,
+    Card,
     Input,
     Label,
     LoadError,
-    PageTitle,
+    Page,
     rowClass,
     RowText,
     Section,
@@ -34,33 +35,35 @@ export function SettingsPage() {
     const onSale = usePlansOnSale();
 
     return (
-        <div className="max-w-[640px] space-y-6">
-            <PageTitle note={user?.email}>Profile</PageTitle>
-
-            {me.isLoading ? (
-                <Skeleton className="h-96" />
-            ) : !user ? (
-                // Never the form without the saved answers: saving it would replace them with its starting values.
-                <LoadError title="Could not load your profile" error={me.error} onRetry={() => void me.refetch()} />
-            ) : (
-                <>
+        <Page title={user?.displayName || 'Profile'} note={user?.email}>
+            <div className="grid items-start gap-x-6 gap-y-7 lg:grid-cols-2">
+                {me.isLoading ? (
+                    <Skeleton className="h-96" />
+                ) : !user ? (
+                    // Never the form without the saved answers: saving it would replace them with its starting values.
+                    <LoadError title="Could not load your profile" error={me.error} onRetry={() => void me.refetch()} />
+                ) : (
                     <Preparation user={user} />
-                    <NotificationSettings user={user} />
-                    <Section title="Your plan">
-                        <Link to="/plans" className={rowClass}>
-                            <RowText title="Free and Pro" note={planStatus(user, onSale)} />
-                            <ChevronRight className="h-5 w-5 shrink-0 text-brand" />
-                        </Link>
-                    </Section>
-                </>
-            )}
-            <Appearance />
-            <Section>
-                <Button variant="secondary" className="w-full sm:w-auto" onClick={signOut}>
-                    Sign out
-                </Button>
-            </Section>
-        </div>
+                )}
+                <div className="space-y-7">
+                    {user && (
+                        <>
+                            <Section rows onBand="lg" title="Your plan">
+                                <Link to="/plans" className={rowClass}>
+                                    <RowText title="Free and Pro" note={planStatus(user, onSale)} />
+                                    <ChevronRight className="size-5 shrink-0 text-ink-muted" />
+                                </Link>
+                            </Section>
+                            <NotificationSettings user={user} />
+                        </>
+                    )}
+                    <Appearance onBand={!user} />
+                    <Button variant="secondary" className="w-full" onClick={signOut}>
+                        Sign out
+                    </Button>
+                </div>
+            </div>
+        </Page>
     );
 }
 
@@ -89,7 +92,8 @@ function Preparation({ user }: { user: Me }) {
     });
 
     return (
-        <Section title="Your preparation">
+        <Card className="p-4 lg:p-6">
+            <h2 className="mb-4 text-xl font-semibold">Your preparation</h2>
             <form
                 className="space-y-4"
                 onSubmit={(event) => {
@@ -161,18 +165,18 @@ function Preparation({ user }: { user: Me }) {
                         onChange={(event) => setDisplayName(event.target.value)}
                     />
                 </div>
-                <Button type="submit" className="w-full sm:w-auto" loading={save.isPending}>
+                <Button type="submit" className="w-full" loading={save.isPending}>
                     Save changes
                 </Button>
             </form>
-        </Section>
+        </Card>
     );
 }
 
-function Appearance() {
+function Appearance({ onBand }: { onBand: boolean }) {
     const [choice, setChoice] = useState(themeChoice);
     return (
-        <Section title="Light or dark">
+        <Section onBand={onBand && 'lg'} title="Light or dark">
             <Tabs<ThemeChoice>
                 label="Light or dark"
                 value={choice}
@@ -181,7 +185,7 @@ function Appearance() {
                     setChoice(next);
                 }}
                 options={[
-                    { value: 'device', label: 'Same as device' },
+                    { value: 'device', label: 'Device' },
                     { value: 'light', label: 'Light' },
                     { value: 'dark', label: 'Dark' },
                 ]}
