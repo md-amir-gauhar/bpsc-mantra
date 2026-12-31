@@ -193,7 +193,7 @@ const FRONT = {
 function Opening() {
     return (
         <div className="overflow-x-clip">
-            <div className={cn(WIDTH, 'grid-page items-center pb-16 pt-6 lg:min-h-[calc(100svh-4rem)] lg:pb-20 lg:pt-10')}>
+            <div className={cn(WIDTH, 'grid-page items-center pb-16 pt-6 lg:min-h-[calc(100svh-4rem)] lg:pb-8 lg:pt-4')}>
                 <div className="stagger lg:col-span-7">
                     <h1 className="text-display font-bold tracking-[-0.035em]">Pick your exam. Know what to do today.</h1>
                     <p className="arrive mt-6 max-w-[34ch] text-stem text-ink-muted lg:text-xl/snug">

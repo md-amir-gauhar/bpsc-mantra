@@ -468,7 +468,7 @@
             transform-origin: bottom;
             animation: grow-up linear both;
             animation-timeline: --scores;
-            animation-range: cover calc(14% + var(--i) * 3%) cover calc(26% + var(--i) * 3%);
+            animation-range: cover calc(12% + var(--i) * 2%) cover calc(22% + var(--i) * 2%);
         }
 
         .slips {

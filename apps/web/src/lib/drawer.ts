@@ -1,6 +1,6 @@
 /**
  * The landing page's opening picture: a long drawer of exam cards, drawn with WebGL. It downloads after the page is
- * readable, and only where `canOpenDrawer` says the phone can carry it. Everyone else keeps the flat cards, which are
+ * readable, and only where `isCapable` says the phone can carry it. Everyone else keeps the flat cards, which are
  * also what a screen reader reads.
  *
  * It opens as the page scrolls and leans towards the pointer. Left alone it comes to rest, and then draws nothing.

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { m } from 'framer-motion';
-import { Check, NotebookPen, RotateCcw, X } from 'lucide-react';
+import { Check, NotebookPen, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import type { QuestionOption } from '@/lib/types';
@@ -253,15 +253,6 @@ export function Explanation({
     return (
         <p lang={langOf(explanation)} className="relative isolate mt-1 max-w-[65ch] whitespace-pre-line text-base/relaxed [overflow-wrap:anywhere]">
             <Marked text={explanation} find={options.find((option) => option.key === correctKey)?.text ?? ''} />
-        </p>
-    );
-}
-
-/** When a question returns, always in the colour of revision. */
-export function ComesBack({ children }: { children: ReactNode }) {
-    return (
-        <p className="flex min-h-12 items-center gap-2 text-sm text-review">
-            <RotateCcw className="size-4 shrink-0" /> {children}
         </p>
     );
 }
