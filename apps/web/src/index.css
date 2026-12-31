@@ -3,6 +3,14 @@
 /* The look is described in DESIGN.md. */
 
 @font-face {
+    font-family: 'Anek Latin';
+    font-weight: 100 800;
+    font-display: swap;
+    src: url('/fonts/anek-latin.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
     font-family: 'Mukta';
     font-weight: 400;
     font-display: swap;
@@ -16,14 +24,6 @@
     font-display: swap;
     src: url('/fonts/mukta-latin-ext-400.woff2') format('woff2');
     unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-    font-family: 'Mukta';
-    font-weight: 400;
-    font-display: swap;
-    src: url('/fonts/mukta-latin-400.woff2') format('woff2');
-    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @font-face {
@@ -42,98 +42,138 @@
     unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-@font-face {
-    font-family: 'Mukta';
-    font-weight: 600;
-    font-display: swap;
-    src: url('/fonts/mukta-latin-600.woff2') format('woff2');
-    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
 @theme {
-    --font-sans: 'Mukta', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Anek Latin', 'Mukta', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
 
-    /* Five sizes and no others. `display` is the landing headline only. */
+    /* These sizes and no others. `display` is the landing headline, `count` the one big number on a card. */
     --text-*: initial;
-    --text-sm: 14px;
-    --text-sm--line-height: 1.45;
+    --text-sm: 15px;
+    --text-sm--line-height: 1.4;
     --text-base: 16px;
     --text-base--line-height: 1.5;
     --text-lg: 18px;
-    --text-lg--line-height: 1.6;
-    --text-xl: 22px;
-    --text-xl--line-height: 1.3;
-    --text-2xl: 28px;
-    --text-2xl--line-height: 1.2;
-    --text-display: clamp(36px, 5.4vw, 60px);
-    --text-display--line-height: 1.08;
+    --text-lg--line-height: 1.5;
+    --text-stem: 20px;
+    --text-stem--line-height: 1.5;
+    --text-xl: 24px;
+    --text-xl--line-height: 1.25;
+    --text-2xl: 32px;
+    --text-2xl--line-height: 1.15;
+    --text-count: 96px;
+    --text-count--line-height: 0.8;
+    --text-display: clamp(44px, 6.6vw, 92px);
+    --text-display--line-height: 0.98;
+    --text-story: clamp(38px, 4.8vw, 66px);
+    --text-story--line-height: 1.02;
 
     --radius-*: initial;
-    --radius-control: 10px;
-    --radius-card: 12px;
+    --radius-control: 14px;
+    --radius-card: 20px;
 
-    --color-canvas: #f4f6fb;
+    --color-canvas: #ffffff;
     --color-surface: #ffffff;
-    --color-raised: #ebeff7;
-    /* The main button and the logo. White words go on both ends. */
-    --color-fill: #1b49d8;
-    --color-fill-hi: #2e66f5;
+    --color-raised: #f2f3f6;
     /* Blocks that stand in for words while a page loads. */
-    --color-bone: #e2e8f3;
-    --color-line: #dbe1ed;
-    --color-edge: #7a859b;
-    --color-ink: #0d1220;
-    --color-ink-muted: #4f596e;
-    --color-brand: #1b49d8;
-    /* The lit end of the blue, for progress and pictures. */
-    --color-brand-hi: #2e66f5;
+    --color-bone: #e6e8ee;
+    --color-line: #e3e4ea;
+    --color-edge: #858894;
+    --color-ink: #111217;
+    --color-ink-muted: #5a5d69;
+    /* The main button. Black on every exam, so it never competes with the card. */
+    --color-action: #111217;
+    --color-on-action: #ffffff;
+    /* The learner's exam, where it is read as text or marks a place. `data-exam` below changes it. */
+    --color-brand: #2340d9;
     --color-on-brand: #ffffff;
-    --color-pick: #e6edff;
-    --color-good: #0c7547;
-    --color-good-soft: #e2f6ec;
-    --color-bad: #c4271c;
-    --color-bad-soft: #ffebe9;
-    --color-review: #6d3bd1;
-    --color-review-soft: #f1eaff;
+    --color-pick: #e9ecfb;
+    --color-good: #0b6b4f;
+    --color-good-soft: #e3f4ec;
+    --color-bad: #b22a16;
+    --color-bad-soft: #fdebe8;
+    --color-review: #6a2a8e;
+    --color-review-soft: #f3eaf8;
+    /* Whole cards and panels in one colour, the same in both themes. White text goes on them. */
+    --color-good-solid: #0b6b4f;
+    --color-bad-solid: #b22a16;
+    --color-review-solid: #6a2a8e;
+    --color-ink-solid: #111217;
+    /* A button on one of those. */
+    --color-paper: #ffffff;
+    --color-on-paper: #111217;
     --color-scrim: #0b0d1199;
-    /* The blue behind the top of every page, from its deep corner to its lit one. Paint it with `band`. */
-    --color-band: #1a46cf;
-    --color-band-deep: #10297f;
-    --color-band-glow: #2b66f6;
-    /* Pressed into the blue: the open tab, the countdown digits. */
-    --color-band-well: #0b1d5e;
-    --color-on-band: #ffffff;
     /* The highlighter pen. Never for text, and never the only sign of something. */
-    --color-marker: #ffd84d;
+    --color-marker: #f4b223;
     --color-marker-ink: #ffe07a;
+    /* The landing page's story, the same in both themes: Ravi's room before dawn, and after it. */
+    --color-night: #10132b;
+    --color-night-raised: #1d2142;
+    --color-night-muted: #b1b6d3;
+    --color-dawn: #ffe9c7;
+}
+
+/* Inline, so a card can carry another exam's colour than the page it is on. */
+@theme inline {
+    --color-exam: var(--exam);
+    --color-on-exam: var(--on-exam);
+}
+
+/* One block for each exam. `--exam` is its card, `--exam-text` the same colour dark enough to read on white. */
+:root,
+[data-exam] {
+    --exam: #2340d9;
+    --on-exam: #ffffff;
+    --exam-text: var(--exam);
+    --color-brand: var(--exam-text);
+    --color-pick: color-mix(in srgb, var(--exam) 10%, #ffffff);
+}
+
+[data-exam='bpsc_tre'] {
+    --exam: #0b5e78;
+    --on-exam: #ffffff;
+}
+
+[data-exam='bssc'] {
+    --exam: #f4b223;
+    --on-exam: #111217;
+    --exam-text: #865400;
+}
+
+[data-exam='bihar_police'] {
+    --exam: #5c4a1c;
+    --on-exam: #ffffff;
+}
+
+[data-exam='other'] {
+    --exam: #3a3f4d;
+    --on-exam: #ffffff;
+}
+
+:root[data-theme='dark'],
+:root[data-theme='dark'] [data-exam] {
+    --exam-text: color-mix(in srgb, var(--exam) 45%, #ffffff);
+    --color-pick: color-mix(in srgb, var(--exam) 28%, #16181e);
 }
 
 :root[data-theme='dark'] {
-    --color-canvas: #0a0d14;
-    --color-surface: #141923;
-    --color-raised: #1f2633;
-    --color-fill: #2857e0;
-    --color-fill-hi: #3a6af2;
-    --color-bone: #283142;
-    --color-line: #283142;
-    --color-edge: #6f7c93;
-    --color-ink: #edf1fa;
-    --color-ink-muted: #a3aec2;
-    --color-brand: #93b1ff;
-    --color-brand-hi: #b5caff;
-    --color-on-brand: #071438;
-    --color-pick: #18274f;
-    --color-good: #62dc9d;
-    --color-good-soft: #15301f;
-    --color-bad: #ff978b;
-    --color-bad-soft: #3c1d1a;
-    --color-review: #c3a2ff;
-    --color-review-soft: #2c2242;
+    --color-canvas: #0e0f13;
+    --color-surface: #16181e;
+    --color-raised: #22252d;
+    --color-bone: #2b2e38;
+    --color-line: #2b2e38;
+    --color-edge: #747885;
+    --color-ink: #f4f4f7;
+    --color-ink-muted: #a7aab6;
+    --color-action: #f4f4f7;
+    --color-on-action: #111217;
+    --color-on-brand: #111217;
+    --color-good: #62d3a4;
+    --color-good-soft: #14302a;
+    --color-bad: #ff9a8a;
+    --color-bad-soft: #3b1c18;
+    --color-review: #cfa3ee;
+    --color-review-soft: #2d1f38;
+    --color-ink-solid: #22252d;
     --color-scrim: #000000a6;
-    --color-band: #17307f;
-    --color-band-deep: #0b1843;
-    --color-band-glow: #2449b3;
-    --color-band-well: #071130;
     --color-marker-ink: #6b5a14;
 }
 
@@ -164,6 +204,11 @@
         font-weight: 600;
     }
 
+    /* Hindi letters need more room above and below than English ones, and never tight spacing. */
+    :lang(hi) {
+        letter-spacing: 0;
+    }
+
     button:not(:disabled) {
         cursor: pointer;
     }
@@ -186,24 +231,8 @@
 
 @utility select-arrow {
     background: var(--color-surface)
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%237a859b' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23858894' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
         no-repeat right 0.875rem center / 16px;
-}
-
-/* One light from the top right, so the blue has depth and white text keeps its contrast everywhere. */
-@utility band {
-    background-color: var(--color-band);
-    background-image:
-        radial-gradient(85% 130% at 100% 0%, var(--color-band-glow), transparent 72%),
-        linear-gradient(200deg, var(--color-band), var(--color-band-deep));
-}
-
-/* The main button and the logo: the same light, with an edge that catches it. */
-@utility sheen {
-    color: var(--color-on-band);
-    background-color: var(--color-fill);
-    background-image: linear-gradient(180deg, var(--color-fill-hi), var(--color-fill));
-    box-shadow: inset 0 1px 0 #ffffff40;
 }
 
 /* A band of light over a loading card. It has the colour of the card, so it shows only on the blocks. */
@@ -231,6 +260,31 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* The tear line across a card, with a bite out of each side. The bites are the colour of the page behind. */
+@utility tear {
+    position: relative;
+    border-top: 2px dashed color-mix(in srgb, currentColor 40%, transparent);
+
+    &::before,
+    &::after {
+        content: '';
+        position: absolute;
+        top: -12px;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background-color: var(--color-canvas);
+    }
+
+    &::before {
+        left: -31px;
+    }
+
+    &::after {
+        right: -31px;
+    }
+}
+
 /* Colour runs across an answer from the letter side, once, when it is marked. */
 @utility wipe {
     animation: wipe 260ms cubic-bezier(0.45, 0.05, 0.25, 1);
@@ -239,6 +293,117 @@
 @keyframes wipe {
     from {
         clip-path: inset(0 100% 0 0);
+    }
+}
+
+/*
+ * The landing page. Everything is in place without these, so a browser that lacks them, or a reader who asked for less
+ * movement, loses nothing. Where a part moves with scrolling, `view()` follows the page and never holds it.
+ */
+@media (prefers-reduced-motion: no-preference) {
+    :root:not([data-ready]) .deal {
+        animation: deal 600ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 80ms) backwards;
+    }
+
+    @supports (animation-timeline: view()) {
+        .rise {
+            animation: rise linear both;
+            animation-timeline: view();
+            animation-range: entry 5% cover calc(26% + var(--i, 0) * 3%);
+        }
+
+        .room {
+            view-timeline: --room;
+        }
+
+        .book {
+            animation: book linear both;
+            animation-timeline: --room;
+            animation-range: cover calc(22% + var(--i) * 3%) cover calc(28% + var(--i) * 3%);
+        }
+
+        .sky {
+            view-timeline: --sky;
+        }
+
+        .sky-fade {
+            animation: sky-fade linear both;
+            animation-timeline: --sky;
+            animation-range: entry calc(50% + var(--i) * 40%) cover calc(38% + var(--i) * 12%);
+        }
+
+        .sky-sun {
+            animation: sky-sun linear both;
+            animation-timeline: --sky;
+            animation-range: entry 60% cover 75%;
+        }
+
+        .slips {
+            view-timeline: --slips;
+        }
+
+        .slip-out {
+            animation: slip-out linear both;
+            animation-timeline: --slips;
+            animation-range: cover 28% cover 42%;
+        }
+
+        .slip-in {
+            animation: slip-in linear both;
+            animation-timeline: --slips;
+            animation-range: cover 40% cover 54%;
+        }
+    }
+}
+
+@keyframes deal {
+    from {
+        opacity: 0;
+        transform: translateY(60px);
+    }
+}
+
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(40px);
+    }
+}
+
+@keyframes book {
+    from {
+        opacity: 0;
+        transform: translateY(-60px);
+    }
+}
+
+@keyframes sky-fade {
+    from {
+        opacity: 1;
+    }
+}
+
+@keyframes sky-sun {
+    from {
+        transform: translateY(150px);
+    }
+}
+
+@keyframes slip-out {
+    from {
+        opacity: 1;
+        transform: none;
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(-110%);
+    }
+}
+
+@keyframes slip-in {
+    from {
+        transform: translateX(110%);
     }
 }
 

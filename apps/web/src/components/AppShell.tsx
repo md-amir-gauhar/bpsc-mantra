@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
     ChartNoAxesColumn,
     ClipboardList,
+    Flame,
     House,
     LogOut,
     PencilLine,
@@ -52,39 +53,30 @@ export function AppShell() {
         staleTime: 60_000,
     });
     const dueNow = data?.review.dueNow ?? 0;
+    const streak = data?.user.streak ?? 0;
     const name = me?.displayName ?? user?.displayName ?? user?.email ?? '';
-
-    // Pages outside the five, such as Profile, light none of them.
-    const here = PLACES.findIndex(({ to }) => (to === '/' ? pathname === '/' : pathname.startsWith(to)));
 
     const sideLink = ({ isActive }: { isActive: boolean }) =>
         cn(
             'flex min-h-12 items-center gap-3 rounded-control px-3',
-            isActive ? 'font-semibold text-brand' : 'text-ink-muted hover:text-ink',
+            isActive ? 'bg-raised font-bold' : 'text-ink-muted hover:text-ink',
         );
 
     return (
         <div className="flex min-h-dvh">
             <a
                 href="#main"
-                className="sr-only z-50 rounded-control bg-surface px-4 py-3 font-semibold text-brand focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
+                className="sr-only z-50 rounded-control bg-surface px-4 py-3 font-semibold focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
             >
                 Skip to the page
             </a>
 
-            <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-surface p-3 lg:flex">
-                <Logo className="mb-4 px-3" />
-                <nav aria-label="Main" className="relative isolate space-y-1">
-                    {here >= 0 && (
-                        <span
-                            aria-hidden="true"
-                            className={cn(highlight, 'inset-x-0 top-0 h-12 rounded-control bg-pick')}
-                            style={{ transform: `translateY(${here * 52}px)` }}
-                        />
-                    )}
+            <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r p-3 lg:flex">
+                <Logo className="mb-5 mt-2 px-3" />
+                <nav aria-label="Main" className="space-y-1">
                     {PLACES.map(({ to, label, icon: Icon }) => (
                         <NavLink key={to} to={to} end={to === '/'} className={sideLink}>
-                            <Icon className="size-5" strokeWidth={1.75} />
+                            <Icon className="size-5" />
                             {label}
                             {to === '/review' && dueNow > 0 && (
                                 <span className="num ml-auto text-sm font-semibold text-review">{dueNow} due</span>
@@ -93,39 +85,49 @@ export function AppShell() {
                     ))}
                 </nav>
                 <nav aria-label="Account" className="mt-auto space-y-1">
+                    {streak > 0 && (
+                        <Link to="/progress" className={sideLink({ isActive: false })}>
+                            <Flame className="size-5" /> <Streak days={streak} />
+                        </Link>
+                    )}
                     {me?.isAdmin && (
                         <NavLink to="/admin" className={sideLink}>
-                            <ShieldCheck className="size-5" strokeWidth={1.75} /> Admin
+                            <ShieldCheck className="size-5" /> Admin
                         </NavLink>
                     )}
                     <NavLink to="/profile" className={sideLink}>
-                        <Avatar name={name} className="-ml-1 size-7 border-edge text-ink" /> Profile
+                        <Avatar name={name} className="-ml-1 size-7 rounded-[9px]" /> Profile
                     </NavLink>
                     <button type="button" className={cn(sideLink({ isActive: false }), 'w-full')} onClick={signOut}>
-                        <LogOut className="size-5" strokeWidth={1.75} /> Sign out
+                        <LogOut className="size-5" /> Sign out
                     </button>
                 </nav>
             </aside>
 
             <div className="flex min-w-0 flex-1 flex-col">
                 <OfflineNote />
-                <header className="relative z-10 flex h-14 items-center justify-between pl-4 pr-1 text-on-band lg:hidden">
-                    <Link to="/" aria-label="BPSC Mantra, Home" className="outline-on-band">
-                        <Logo onBand />
+                <header className="flex h-14 items-center justify-between pl-4 pr-1 lg:hidden">
+                    <Link to="/" aria-label="Mantra, Home">
+                        <Logo />
                     </Link>
                     <div className="flex items-center">
                         {me?.isAdmin && (
                             <NavLink
                                 to="/admin"
                                 className={({ isActive }) =>
-                                    cn('flex min-h-12 items-center px-3 font-semibold outline-on-band', isActive && 'underline underline-offset-4')
+                                    cn('flex min-h-12 items-center px-3 font-semibold', isActive && 'underline underline-offset-4')
                                 }
                             >
                                 Admin
                             </NavLink>
                         )}
-                        <NavLink to="/profile" aria-label="Profile" className="grid size-12 place-items-center outline-on-band">
-                            {({ isActive }) => <Avatar name={name} className={cn('size-8 border-on-band', isActive && 'bg-on-band text-band')} />}
+                        {streak > 0 && !me?.isAdmin && (
+                            <Link to="/progress" className="flex min-h-12 items-center gap-1.5 px-2 font-bold">
+                                <Flame aria-hidden="true" className="size-5 text-brand" strokeWidth={2.25} /> <Streak days={streak} short />
+                            </Link>
+                        )}
+                        <NavLink to="/profile" aria-label="Profile" className="grid size-12 place-items-center">
+                            {({ isActive }) => <Avatar name={name} className={cn('size-9', isActive && 'bg-action text-on-action')} />}
                         </NavLink>
                     </div>
                 </header>
@@ -146,17 +148,8 @@ export function AppShell() {
 
             <nav
                 aria-label="Main"
-                className="fixed inset-x-0 bottom-0 isolate z-30 grid grid-cols-5 border-t bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+                className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-canvas pb-[env(safe-area-inset-bottom)] lg:hidden"
             >
-                {here >= 0 && (
-                    <span
-                        aria-hidden="true"
-                        className={cn(highlight, 'left-0 top-1.5 grid w-1/5 place-items-center')}
-                        style={{ transform: `translateX(${here * 100}%)` }}
-                    >
-                        <span className="h-8 w-14 rounded-full bg-pick" />
-                    </span>
-                )}
                 {PLACES.map(({ to, label, icon: Icon }) => (
                     <NavLink
                         key={to}
@@ -164,15 +157,15 @@ export function AppShell() {
                         end={to === '/'}
                         className={({ isActive }) =>
                             cn(
-                                'flex min-h-16 flex-col items-center justify-center text-sm',
-                                isActive ? 'font-semibold text-brand' : 'text-ink-muted',
+                                'group flex min-h-16 flex-col items-center justify-center gap-0.5 text-sm/tight',
+                                isActive ? 'font-bold' : 'text-ink-muted',
                             )
                         }
                     >
                         <span className="relative">
-                            <Icon className="size-6" strokeWidth={1.75} />
+                            <Icon className="size-6 group-aria-[current]:stroke-[2.5]" strokeWidth={1.75} />
                             {to === '/review' && dueNow > 0 && (
-                                <span className="num absolute -top-1.5 left-4 rounded-full bg-review px-1.5 text-sm/5 font-semibold text-surface">
+                                <span className="num absolute -top-1.5 left-4 rounded-full bg-review-solid px-1.5 text-sm/5 font-semibold text-paper">
                                     {dueNow > 99 ? '99+' : dueNow}
                                     <span className="sr-only"> due</span>
                                 </span>
@@ -186,28 +179,31 @@ export function AppShell() {
     );
 }
 
-/** One mark that travels to the place you open. After Animated Background by Motion Primitives (MIT, https://motion-primitives.com). */
-const highlight = 'absolute -z-10 motion-safe:transition-transform motion-safe:duration-250 motion-safe:ease-out';
-
-/** Sign-in and first set-up: the same blue, one narrow card and nothing else to press. */
-export function PlainPage({ title, note, home, children }: { title: string; note?: string; home?: boolean; children: ReactNode }) {
-    const width = 'mx-auto w-full max-w-[560px] px-4';
+function Streak({ days, short }: { days: number; short?: boolean }) {
     return (
-        <div className="min-h-dvh">
-            <header className="band pb-16 text-on-band">
-                <div className={width}>
-                    {home ? (
-                        <Link to="/" aria-label="BPSC Mantra, start page" className="inline-block outline-on-band">
-                            <Logo onBand className="h-14" />
-                        </Link>
-                    ) : (
-                        <Logo onBand className="h-14" />
-                    )}
-                    <h1 className="mt-2 text-2xl font-semibold lg:mt-6">{title}</h1>
-                    {note && <p className="mt-0.5">{note}</p>}
-                </div>
+        <span className="num">
+            {days}
+            <span className={cn(short && 'sr-only')}>-day streak</span>
+        </span>
+    );
+}
+
+/** Sign-in and first set-up: one narrow column and nothing else to press. */
+export function PlainPage({ title, note, home, children }: { title: string; note?: string; home?: boolean; children: ReactNode }) {
+    return (
+        <div className="mx-auto min-h-dvh w-full max-w-[560px] px-4 pb-10">
+            <header>
+                {home ? (
+                    <Link to="/" aria-label="Mantra, start page" className="inline-block">
+                        <Logo className="h-14" />
+                    </Link>
+                ) : (
+                    <Logo className="h-14" />
+                )}
+                <h1 className="mt-4 text-2xl font-bold lg:mt-12">{title}</h1>
+                {note && <p className="mt-1 text-ink-muted">{note}</p>}
             </header>
-            <main className={cn(width, 'relative -mt-12 pb-10')}>{children}</main>
+            <main className="mt-6">{children}</main>
         </div>
     );
 }
@@ -275,37 +271,32 @@ export class Crash extends Component<{ inside?: boolean; at?: string; children: 
     }
 }
 
-/** While it is not known who is signed in: the top of every page, which stays put when the page arrives. */
+/** While it is not known who is signed in: the name, which stays put when the page arrives. */
 export function Splash() {
     return (
-        <div role="status" aria-label="Loading" className="band h-44 px-4 text-on-band">
-            <Logo onBand className="h-14" />
+        <div role="status" aria-label="Loading" className="px-4">
+            <Logo className="h-14" />
         </div>
     );
 }
 
-export function Logo({ className, onBand }: { className?: string; onBand?: boolean }) {
+/** Two cards from the pack. The same picture is in public/favicon.svg. */
+export function Logo({ className }: { className?: string }) {
     return (
-        <span className={cn('flex min-h-12 items-center gap-2.5 text-base font-semibold', className)}>
-            <span
-                lang="hi"
-                aria-hidden="true"
-                className={cn('grid size-8 place-items-center rounded-control text-lg/none', onBand ? 'bg-on-band text-band' : 'sheen')}
-            >
-                म
-            </span>
-            BPSC Mantra
+        <span className={cn('flex min-h-12 items-center gap-2 text-xl/none font-bold', className)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6">
+                <rect x="1" y="6" width="17" height="17" rx="5" fill="#2340d9" />
+                <rect x="6" y="1" width="17" height="17" rx="5" fill="#f4b223" />
+            </svg>
+            Mantra
         </span>
     );
 }
 
 function Avatar({ name, className }: { name: string; className?: string }) {
     return (
-        <span
-            aria-hidden="true"
-            className={cn('grid shrink-0 place-items-center rounded-full border text-sm font-semibold', className)}
-        >
-            {initials(name)}
+        <span aria-hidden="true" className={cn('grid shrink-0 place-items-center rounded-[12px] bg-raised text-base/none font-bold', className)}>
+            {initials(name).slice(0, 1)}
         </span>
     );
 }

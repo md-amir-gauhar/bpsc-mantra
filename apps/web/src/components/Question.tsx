@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { m } from 'framer-motion';
-import { CircleCheck, CircleX, NotebookPen, RotateCcw, X, type LucideIcon } from 'lucide-react';
+import { Check, NotebookPen, RotateCcw, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import type { QuestionOption } from '@/lib/types';
 import { cn, langOf } from '@/lib/utils';
 import { Marked } from '@/components/Marker';
 import { Reveal } from '@/components/Motion';
-import { Button, Card, Progress, Textarea } from '@/components/ui';
+import { Button, Progress, Textarea } from '@/components/ui';
+
+const SHORT_SET = 25;
 
 /** The one question screen. Practice, revision and mocks fill in the header, the footer and what follows the options. */
 export function QuestionScreen({
@@ -18,8 +20,10 @@ export function QuestionScreen({
     position,
     progress,
     progressFrom,
+    parts,
     exam,
     header,
+    verdict,
     footer,
     aside,
     children,
@@ -33,10 +37,14 @@ export function QuestionScreen({
     progress: number;
     /** Where the bar was on the last question, when this screen is new for each one. */
     progressFrom?: number;
-    /** A mock needs its top row for the clock, so the bar goes under it. */
+    /** How many questions the set has. A short one gets a piece of the bar for each. */
+    parts?: number;
+    /** A mock needs its top row for the clock, so the bar goes under it. Nothing in it moves by itself. */
     exam?: boolean;
     header: ReactNode;
-    /** Stays at the bottom of the screen, always the same height for one kind of session. */
+    /** Colours the bottom of the screen and says it in words. `note` is what happens to this question next. */
+    verdict?: { right: boolean; text: string; note?: ReactNode };
+    /** Stays at the bottom of the screen. Its buttons are `paper` and `shade` while there is a verdict. */
     footer?: ReactNode;
     /** Beside the question on a wide screen. */
     aside?: ReactNode;
@@ -47,11 +55,19 @@ export function QuestionScreen({
     useEffect(() => {
         before.current = position;
     }, [position]);
-    const bar = <Progress value={progress} from={progressFrom} label="Questions done in this set" className={exam ? 'h-1 rounded-none' : undefined} />;
+    const bar = (
+        <Progress
+            value={progress}
+            from={progressFrom}
+            parts={!exam && parts && parts <= SHORT_SET ? parts : undefined}
+            label="Questions done in this set"
+            className={exam ? 'h-1 rounded-none' : undefined}
+        />
+    );
 
     return (
         <div className="flex min-h-dvh flex-col">
-            <header className="sticky top-0 z-30 border-b bg-surface">
+            <header className={cn('sticky top-0 z-30 bg-canvas', exam && 'border-b')}>
                 <div className={cn('mx-auto flex h-14 items-center gap-2 px-1', !exam && 'max-w-[752px] md:px-4')}>
                     <Button
                         variant="ghost"
@@ -71,20 +87,41 @@ export function QuestionScreen({
                 <div className="flex min-w-0 flex-1 flex-col">
                     <main className="mx-auto w-full max-w-[752px] flex-1 overflow-x-clip px-4 pb-6 pt-2 lg:pt-6">
                         {/* After Transition Panel by Motion Primitives (MIT, https://motion-primitives.com). */}
-                        <m.div key={questionId} initial={{ opacity: 0, x: from }} animate={{ opacity: 1, x: 0 }}>
+                        <m.div key={questionId} initial={exam ? false : { opacity: 0, x: from }} animate={{ opacity: 1, x: 0 }}>
                             {children}
                         </m.div>
                     </main>
                     {footer && (
-                        <div className="sticky bottom-0 z-20 border-t bg-surface pb-[env(safe-area-inset-bottom)]">
-                            <div className="mx-auto max-w-[752px]">{footer}</div>
+                        <div
+                            className={cn(
+                                'sticky bottom-0 z-20 pb-[env(safe-area-inset-bottom)]',
+                                !verdict && 'border-t bg-canvas',
+                                verdict && 'rounded-t-card text-paper',
+                                verdict && (verdict.right ? 'bg-good-solid' : 'bg-bad-solid'),
+                            )}
+                        >
+                            <div className="mx-auto max-w-[752px]">
+                                <div role="status">
+                                    {verdict && (
+                                        <m.div
+                                            initial={{ opacity: 0, y: 8 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            className="flex items-center justify-between gap-4 px-4 pt-4"
+                                        >
+                                            <p className="text-xl font-bold">{verdict.text}</p>
+                                            {verdict.note && <p className="text-right text-sm font-semibold">{verdict.note}</p>}
+                                        </m.div>
+                                    )}
+                                </div>
+                                {footer}
+                            </div>
                         </div>
                     )}
                 </div>
                 {aside && (
                     <aside
                         aria-label="Questions"
-                        className="sticky top-[61px] hidden h-[calc(100dvh-61px)] w-[360px] shrink-0 overflow-y-auto border-l bg-surface p-5 lg:block xl:w-[420px]"
+                        className="sticky top-[61px] hidden h-[calc(100dvh-61px)] w-[360px] shrink-0 overflow-y-auto border-l p-5 lg:block xl:w-[420px]"
                     >
                         {aside}
                     </aside>
@@ -97,7 +134,7 @@ export function QuestionScreen({
 /** Numbered statements are set lighter than the question they belong to, so a long one stays readable. */
 export function Stem({ children, as: Tag = 'h1' }: { children: string; as?: 'h1' | 'h2' | 'div' }) {
     return (
-        <Tag lang={langOf(children)} className="text-lg font-semibold [overflow-wrap:anywhere]">
+        <Tag lang={langOf(children)} className="text-stem font-semibold [overflow-wrap:anywhere]">
             {children.split('\n').map((line, i) => {
                 const [, number, rest] = /^(\d+\.)\s+(.*)$/.exec(line) ?? [];
                 return number ? (
@@ -132,7 +169,7 @@ export function Options({
     disabled?: boolean;
 }) {
     return (
-        <ul aria-label="Options" className="mt-5 space-y-2">
+        <ul aria-label="Options" className="mt-5 space-y-2.5">
             {options.map((option) => {
                 const picked = option.key === selected;
                 const right = option.key === correctKey;
@@ -145,34 +182,42 @@ export function Options({
                             disabled={disabled || Boolean(correctKey) || !onSelect}
                             onClick={() => onSelect?.(option.key)}
                             className={cn(
-                                'relative isolate flex min-h-14 w-full items-center gap-3 overflow-hidden rounded-control border bg-surface px-4 py-2.5 text-left',
-                                mark === 'plain' && 'border-edge enabled:hover:border-brand enabled:hover:bg-pick',
-                                mark === 'picked' && 'border-brand bg-pick ring-1 ring-brand',
-                                mark === 'right' && 'border-good ring-1 ring-good',
-                                mark === 'wrong' && 'border-bad ring-1 ring-bad',
+                                'relative isolate flex min-h-15 w-full items-center gap-3.5 overflow-hidden rounded-control border bg-surface py-2.5 pl-3 pr-4 text-left text-lg/snug',
+                                mark === 'plain' && 'border-edge enabled:hover:border-ink enabled:hover:bg-raised',
+                                mark === 'picked' && 'border-ink bg-raised font-semibold ring-1 ring-ink',
+                                mark === 'right' && 'border-good font-semibold ring-1 ring-good',
+                                mark === 'wrong' && 'border-bad font-semibold ring-1 ring-bad',
                                 mark === 'rest' && 'text-ink-muted',
                             )}
                         >
                             {(mark === 'right' || mark === 'wrong') && (
                                 <span className={cn('wipe absolute inset-0 -z-10', mark === 'right' ? 'bg-good-soft' : 'bg-bad-soft')} />
                             )}
-                            <span className={cn('w-4 shrink-0 font-semibold', mark === 'plain' && 'text-ink-muted', mark === 'picked' && 'text-brand')}>
-                                {option.key}
+                            <span
+                                className={cn(
+                                    'grid size-8 shrink-0 place-items-center rounded-[10px] text-base/none font-bold',
+                                    (mark === 'plain' || mark === 'rest') && 'bg-raised text-ink-muted',
+                                    mark === 'picked' && 'bg-action text-on-action',
+                                    mark === 'right' && 'bg-good-solid text-paper',
+                                    mark === 'wrong' && 'bg-bad-solid text-paper',
+                                )}
+                            >
+                                {mark === 'right' || mark === 'wrong' ? (
+                                    <>
+                                        <span className="sr-only">{option.key}</span>
+                                        {mark === 'right' ? <Check className="size-5" strokeWidth={3} /> : <X className="size-5" strokeWidth={3} />}
+                                    </>
+                                ) : (
+                                    option.key
+                                )}
                             </span>
                             <span lang={langOf(option.text)} className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                                 {option.text}
                             </span>
-                            {mark === 'picked' && <CircleCheck aria-hidden="true" className="size-5 shrink-0 text-brand" />}
                             {mark === 'right' && (
-                                <Verdict icon={CircleCheck} className="text-good">
-                                    {picked ? 'Your answer' : 'Right answer'}
-                                </Verdict>
+                                <span className="shrink-0 text-sm font-semibold text-good">{picked ? 'Your answer' : 'Right answer'}</span>
                             )}
-                            {mark === 'wrong' && (
-                                <Verdict icon={CircleX} className="text-bad">
-                                    Your answer
-                                </Verdict>
-                            )}
+                            {mark === 'wrong' && <span className="shrink-0 text-sm font-semibold text-bad">Your answer</span>}
                         </button>
                     </li>
                 );
@@ -181,37 +226,19 @@ export function Options({
     );
 }
 
-function Verdict({ icon: Icon, className, children }: { icon: LucideIcon; className: string; children: string }) {
-    return (
-        <span className={cn('flex shrink-0 items-center gap-1.5 text-sm font-semibold', className)}>
-            {children} <Icon className="size-5" />
-        </span>
-    );
-}
-
-/** What happened and why, straight after an answer. `children` say what comes next. */
-export function Result({
+/** Why, straight after an answer. What happened is said by `verdict`. `children` say what comes next. */
+export function Reason({
     question,
-    selected,
-    className,
     children,
 }: {
     question: { correctKey?: string; options: QuestionOption[]; explanation?: string | null };
-    selected: string;
-    className?: string;
     children?: ReactNode;
 }) {
-    const right = selected === question.correctKey;
     return (
-        <Reveal>
-            <Card className={cn('mt-4 p-4', className)}>
-                <h2 className={cn('flex items-center gap-2 text-lg/snug font-semibold', right ? 'text-good' : 'text-bad')}>
-                    {right ? <CircleCheck className="size-6 shrink-0" /> : <CircleX className="size-6 shrink-0" />}
-                    {right ? 'Correct' : `Wrong. The answer is ${question.correctKey}`}
-                </h2>
-                <Explanation question={question} />
-                {children && <div className="mt-3 border-t pt-1 [&>button]:-ml-3">{children}</div>}
-            </Card>
+        <Reveal className="mt-6">
+            {question.explanation && <h2 className="text-lg font-bold">Why</h2>}
+            <Explanation question={question} />
+            {children && <div className="mt-3 [&>button]:-ml-3">{children}</div>}
         </Reveal>
     );
 }
@@ -224,7 +251,7 @@ export function Explanation({
 }) {
     if (!explanation) return null;
     return (
-        <p lang={langOf(explanation)} className="relative isolate mt-2 whitespace-pre-line text-base/relaxed [overflow-wrap:anywhere]">
+        <p lang={langOf(explanation)} className="relative isolate mt-1 max-w-[65ch] whitespace-pre-line text-base/relaxed [overflow-wrap:anywhere]">
             <Marked text={explanation} find={options.find((option) => option.key === correctKey)?.text ?? ''} />
         </p>
     );

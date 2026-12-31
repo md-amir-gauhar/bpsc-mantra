@@ -1,4 +1,4 @@
-import { BandTabs } from '@/components/ui';
+import { PageTabs } from '@/components/ui';
 
 const TABS = [
     { to: '/practice', label: 'Practise' },
@@ -6,4 +6,4 @@ const TABS = [
     { to: '/practice/current-affairs', label: 'Current affairs' },
 ];
 
-export const PracticeTabs = () => <BandTabs label="Practice" tabs={TABS} />;
+export const PracticeTabs = () => <PageTabs label="Practice" tabs={TABS} />;

@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { createServer, defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -11,8 +11,45 @@ for (const folder of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) {
     cpSync(from, fileURLToPath(new URL(`./public/pdfjs/${folder}`, import.meta.url)), { recursive: true });
 }
 
+const alias = { '@': fileURLToPath(new URL('./src', import.meta.url)) };
+
+/** Stands in for vite-plugin-pwa while the start page is written. */
+const noServiceWorker: Plugin = {
+    name: 'no-service-worker',
+    resolveId: (id) => (id === 'virtual:pwa-register' ? '\0no-service-worker' : null),
+    load: (id) => (id === '\0no-service-worker' ? 'export const registerSW = () => {};' : null),
+};
+
+/** Writes the start page into index.html, so it can be read before any script arrives. */
+const startPage: Plugin = {
+    name: 'start-page',
+    apply: 'build',
+    async transformIndexHtml(html) {
+        const server = await createServer({
+            configFile: false,
+            root: fileURLToPath(new URL('.', import.meta.url)),
+            mode: 'production',
+            appType: 'custom',
+            logLevel: 'error',
+            plugins: [react(), noServiceWorker],
+            resolve: { alias },
+            server: { middlewareMode: true, hmr: false, watch: null, ws: false },
+            optimizeDeps: { noDiscovery: true },
+            // Its Node build is CommonJS, which cannot be read here by name.
+            ssr: { noExternal: [/react-router/], resolve: { conditions: ['import', 'module', 'default'] } },
+        });
+        try {
+            const { startPage } = await server.ssrLoadModule('/src/prerender.tsx');
+            return html.replace('<div id="root"></div>', () => `<div id="root">${startPage()}</div>`);
+        } finally {
+            await server.close();
+        }
+    },
+};
+
 export default defineConfig({
     plugins: [
+        startPage,
         react(),
         tailwindcss(),
         VitePWA({
@@ -29,12 +66,12 @@ export default defineConfig({
                 globIgnores: ['pdfjs/**', '**/ReadPage-*'],
             },
             manifest: {
-                name: 'BPSC Mantra',
-                short_name: 'BPSC Mantra',
+                name: 'Mantra',
+                short_name: 'Mantra',
                 description:
-                    'Daily MCQ practice and spaced revision for BPSC and other Bihar government exams.',
-                theme_color: '#1a46cf',
-                background_color: '#f4f6fb',
+                    'A plan for each day of your exam preparation: practice, timed mocks, and revision that brings back what you got wrong.',
+                theme_color: '#ffffff',
+                background_color: '#ffffff',
                 display: 'standalone',
                 orientation: 'portrait',
                 scope: '/',
@@ -57,9 +94,7 @@ export default defineConfig({
         }),
     ],
     resolve: {
-        alias: {
-            '@': fileURLToPath(new URL('./src', import.meta.url)),
-        },
+        alias,
     },
     server: {
         port: 5173,

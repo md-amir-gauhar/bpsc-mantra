@@ -73,7 +73,7 @@ function Practice() {
                 <div className="space-y-7">
                     <Card className="divide-y overflow-hidden">
                         <div className="p-4 lg:p-5">
-                            <h2 className="text-xl font-semibold">Quick start</h2>
+                            <h2 className="text-xl font-bold">Quick start</h2>
                             <p aria-hidden="true" className="mb-1.5 mt-3 text-sm text-ink-muted">
                                 Questions in a set
                             </p>
@@ -141,7 +141,7 @@ function Practice() {
 
                 <div className="space-y-7">
                     {(data.subjects.length > 0 || looseTopics.length > 0) && (
-                        <Section rows onBand="lg" title="By subject and topic">
+                        <Section rows title="By subject and topic">
                             {data.subjects.map((subject) => {
                                 const topics = data.topics.filter((topic) => topic.subjectId === subject.id);
                                 if (!topics.length) return topicRow(subject);
@@ -154,7 +154,7 @@ function Practice() {
                                             />
                                             <ChevronDown className="size-5 shrink-0 text-ink-muted transition-transform group-open:rotate-180" />
                                         </summary>
-                                        <div className="divide-y border-t bg-canvas pl-4">
+                                        <div className="divide-y border-t pl-4">
                                             <DrillRow
                                                 title={`All of ${subject.name}`}
                                                 detail="From every topic"
@@ -180,7 +180,7 @@ function Practice() {
             {isAdmin && (data.topics.length === 0 || data.papers.length === 0) && (
                 <p className="mt-7 max-w-[70ch] text-sm text-ink-muted">
                     Only admins see this. Topic practice needs Subject and Topic columns in your CSV. Previous-year practice
-                    needs a column called Previous Year, such as "70th BPSC". Uploading a question again adds its labels and
+                    needs a column called Previous Year, such as "2024 paper". Uploading a question again adds its labels and
                     fills in a missing explanation, source or difficulty.
                 </p>
             )}

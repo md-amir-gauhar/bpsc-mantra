@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Check } from 'lucide-react';
 import { toast } from 'sonner';
-import { DEFAULT_MEDIAN_MS, EXAM_IDS, EXAMS, formatDay, type ExamId } from '@mantra/shared';
+import { DEFAULT_MEDIAN_MS, EXAM_IDS, formatDay, type ExamId } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { Me } from '@/lib/types';
+import { EXAM_CARDS } from '@/lib/exam';
 import { useMe } from '@/lib/useMe';
 import { plural } from '@/lib/utils';
 import { PlainPage } from '@/components/AppShell';
@@ -51,24 +53,42 @@ function SetupForm({ user }: { user: Me }) {
 
     return (
         <form
-            className="space-y-7 rounded-card border bg-surface p-4 lg:p-6"
+            className="space-y-9"
             onSubmit={(event) => {
                 event.preventDefault();
                 save.mutate();
             }}
         >
             <section>
-                <h2 className="mb-2 text-lg/snug font-semibold">Which exam are you preparing for?</h2>
-                <Choices<ExamId>
-                    label="Which exam are you preparing for?"
-                    value={exam}
-                    onChange={setExam}
-                    options={EXAM_IDS.map((id) => ({ value: id, title: EXAMS[id].name }))}
-                />
+                <h2 className="mb-3 text-xl font-bold">Which exam are you preparing for?</h2>
+                <fieldset className="grid grid-cols-2 gap-2.5">
+                    <legend className="sr-only">Which exam are you preparing for?</legend>
+                    {EXAM_IDS.map((id) => (
+                        <label
+                            key={id}
+                            data-exam={id}
+                            className="relative flex min-h-28 cursor-pointer flex-col justify-between gap-3 rounded-card bg-exam p-4 text-on-exam outline-offset-3 outline-ink has-[:checked]:outline-3 has-[:focus-visible]:outline-2 last:col-span-2 last:min-h-24"
+                        >
+                            <span className="flex items-start justify-between gap-2 text-xl/tight font-bold">
+                                {id === 'other' ? 'Another exam' : EXAM_CARDS[id].code}
+                                <input
+                                    type="radio"
+                                    required
+                                    name="exam"
+                                    checked={exam === id}
+                                    onChange={() => setExam(id)}
+                                    className="peer sr-only"
+                                />
+                                <Check aria-hidden="true" className="hidden size-6 shrink-0 peer-checked:block" strokeWidth={3} />
+                            </span>
+                            <span className="text-sm">{id === 'other' ? 'Or not sure yet' : EXAM_CARDS[id].name}</span>
+                        </label>
+                    ))}
+                </fieldset>
             </section>
 
             <section>
-                <Label htmlFor="exam-date" className="mb-0 text-lg/snug">
+                <Label htmlFor="exam-date" className="mb-0 text-xl font-bold">
                     When is it?
                 </Label>
                 <p id="exam-date-help" className="mb-2 text-ink-muted">
@@ -85,7 +105,7 @@ function SetupForm({ user }: { user: Me }) {
             </section>
 
             <section>
-                <h2 className="text-lg/snug font-semibold">How many questions a day?</h2>
+                <h2 className="text-xl font-bold">How many questions a day?</h2>
                 <p className="mb-2 text-ink-muted">Revision that is due comes first, then new questions up to this number.</p>
                 <Choices<`${number}`>
                     label="How many questions a day?"

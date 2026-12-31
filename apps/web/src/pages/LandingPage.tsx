@@ -1,308 +1,449 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { animate, createScope, createTimeline, onScroll, stagger } from 'animejs';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Clock, LayoutGrid } from 'lucide-react';
 import { CCE_PATTERN, FREE_LIMITS, planLength, rupees } from '@mantra/shared';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/AppShell';
 import { GoogleButton } from '@/components/GoogleButton';
-import { Marker } from '@/components/Marker';
 import { PlanCards } from '@/components/PlanCards';
-import { ComesBack as ReturnDate, Options, Result, Stem } from '@/components/Question';
-import { Card, Ledger, Progress } from '@/components/ui';
+import { Options, Reason, Stem } from '@/components/Question';
+import { Room, Sunrise } from '@/components/Room';
+import { buttonClass, Ticket } from '@/components/ui';
 import { PlanStep } from '@/pages/DashboardPage';
 
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 /**
- * What a visitor sees before signing in. One headline, one real question, one way in.
- * Layout ideas from Watermelon UI (MIT, https://ui.watermelon.sh): the large left-set headline, and the uneven grid
- * with one wide card. The movement is Anime.js (MIT, https://animejs.com). Without it, everything is simply in place.
+ * What a visitor sees before signing in: what the app is, then the story of one learner.
+ * The build writes this page into index.html (prerender.tsx), so nothing here may need a script to be read.
+ * What moves is in index.css.
  */
 export function LandingPage() {
     const plans = useQuery({ queryKey: ['plans'], queryFn: api.plans, staleTime: Infinity });
     const earlyAccess = plans.data?.earlyAccess;
     const price = plans.data?.plans.map(({ pricePaise, months }) => `${rupees(pricePaise)} for ${planLength(months)}`).join(', ');
-    const root = useRef<HTMLDivElement>(null);
-    useLayoutEffect(() => {
-        if (still()) return;
-        const scope = createScope({ root }).add(() => {
-            createTimeline({ defaults: { ease: 'outExpo', duration: 700 } })
-                .add('[data-word]', { translateY: ['105%', '0%'], delay: stagger(55) })
-                .add('[data-lede]', { opacity: [0, 1], translateY: [12, 0], delay: stagger(70) }, 260)
-                .add('[data-try]', { opacity: [0, 1], translateY: [40, 0] }, 320)
-                .add('[data-try] li', { opacity: [0, 1], translateX: [-12, 0], duration: 420, delay: stagger(60) }, 520);
-        });
-        return () => scope.revert();
-    }, []);
+    const onSale = plans.data && Boolean(price);
 
     return (
-        <div ref={root}>
-            <div className="relative z-10 text-on-band">
-                <header className="mx-auto flex h-16 max-w-[1120px] items-center justify-between px-4 lg:px-8">
-                    <Logo onBand />
-                    <Link to="/login" className="-mr-3 flex min-h-12 items-center px-3 font-semibold outline-on-band">
+        <>
+            <header className="sticky top-0 z-30 bg-canvas">
+                <div className={cn(WIDTH, 'flex h-16 items-center justify-between')}>
+                    <Logo />
+                    <Link to="/login" className={buttonClass({ size: 'sm' }, 'px-5')}>
                         Sign in
                     </Link>
-                </header>
-            </div>
+                </div>
+            </header>
 
             <main>
-                <div className="band -mt-16 pb-24 pt-16 text-on-band lg:pb-40">
-                    <div className="mx-auto max-w-[1120px] px-4 pt-6 lg:px-8 lg:pt-16">
-                        <div className="lg:max-w-[540px]">
-                            <h1 className="relative isolate text-display font-semibold">
-                                <Words>Practise today.</Words> <br />
-                                <Marker type="underline" delay={900}><Words>Remember it</Words></Marker> <Words>on exam day.</Words>
-                            </h1>
-                            <p data-lede className="mt-5 max-w-[34ch] text-lg">
-                                Answer a question and it comes back after a day, a week, a month, until it stays with you.
-                            </p>
-                            <div data-lede className="mt-6">
-                                <GoogleButton onBand className={GOOGLE} />
+                <Opening />
+                <div className="relative z-10 bg-night text-paper">
+                    <Moment
+                        title="5:10 a.m. A rented room, far from home."
+                        text="The books are stacked higher than the pillow."
+                        art={
+                            <div className="room">
+                                <Room label="A small room at night. A clock shows ten past five. Nine books stand beside the bed, higher than the pillow." />
                             </div>
-                            <p data-lede className="mt-3 text-sm">Free to start. For BPSC CCE, TRE, BSSC and Bihar Police.</p>
-                        </div>
+                        }
+                    >
+                        <p className="mt-6 text-sm text-night-muted">This is Ravi. He is made up, but his year may look familiar.</p>
+                    </Moment>
+                    <Moment
+                        title={<span lang="hi-Latn">“Ho jayega, beta.”</span>}
+                        text="“It will happen, son.” His mother says it on every call."
+                        art={<Calls />}
+                    />
+                    <Moment title="Friends get jobs. Friends get married. Ravi gets another year." art={<Post />} />
+                    <Moment title="He reads for eight hours. In the mock, it is gone." art={<Notes />} />
+                    <Moment title="Two marks short, he thinks. Then he does the other sums." art={<Sums />} />
+                </div>
+                <Sunrise />
+
+                <Moment
+                    title="One small change: a plan for today."
+                    text="Not the whole syllabus. What to revise, what is new, and when to stop."
+                    art={
+                        <Phone label="The Home screen, with a sample learner">
+                            <div data-exam="bpsc_tre">
+                                <Ticket title="BPSC TRE" note="Teacher Recruitment Exam" count={96} unit={DAYS} />
+                                <p className="mt-5 text-2xl font-bold">Today</p>
+                                <ol className="divide-y">
+                                    <PlanStep status="done" title="18 questions revised" />
+                                    <PlanStep status="now" title="Practise 12 new questions" detail="Not tried before" />
+                                    <PlanStep status="later" title="Take this week's mock" detail="2 hours" />
+                                </ol>
+                            </div>
+                        </Phone>
+                    }
+                />
+                <Moment
+                    title="Wrong questions come back."
+                    text="Tomorrow if he missed it. After a week, then a month, once he is sure."
+                    art={<Try />}
+                >
+                    <Slips />
+                </Moment>
+                <Moment
+                    title="Sunday, a full mock."
+                    text={`${CCE_PATTERN.questions} questions, ${CCE_PATTERN.durationMinutes / 60} hours, and a third of a mark off for every wrong answer or blank, as in the BPSC CCE prelims.`}
+                    art={<Mock />}
+                />
+                <Moment title="Some days the score drops. He returns anyway." art={<Scores />} />
+
+                <div className="relative z-10 bg-dawn text-on-paper">
+                    <Moment
+                        title="5:10 again. Today Ravi knows where to begin."
+                        art={<Room dawn label="The same room at sunrise. A short plan is on the wall, and its first line is ticked." />}
+                    />
+                </div>
+                <div className="bg-exam text-on-exam">
+                    <div className={cn(WIDTH, 'py-20 lg:py-32')}>
+                        <h2 className="max-w-[14ch] text-display font-bold tracking-[-0.03em]">Your story isn't over.</h2>
+                        <p className="mt-5 text-xl font-semibold">Start with today's questions.</p>
+                        <GoogleButton onCard className={cn(GOOGLE, 'mt-8')} />
                     </div>
                 </div>
 
-                <div className="mx-auto max-w-[1120px] px-4 lg:px-8">
-                    <div data-try className="relative -mt-16 lg:-mt-[31rem] lg:ml-auto lg:w-[460px]"><Try /></div>
-                </div>
-
-                <ComesBack />
-
-                <section className="mx-auto max-w-[1120px] px-4 py-14 lg:px-8 lg:py-24">
-                    <h2 className="text-2xl font-semibold">Open it and start. The day is planned.</h2>
-                    <p className="mt-2 text-sm text-ink-muted">Shown with a sample learner.</p>
-                    <div className="mt-6 grid gap-3 lg:grid-cols-6 lg:gap-4">
-                        <Card className="p-5 lg:col-span-2 lg:p-6">
-                            <h3 className="text-xl font-semibold">Today's plan</h3>
-                            <p className="mt-1 text-ink-muted">Revision that is due, then new questions, then a mock when it is time.</p>
-                            <ol className="mt-4">
-                                <PlanStep status="done" title="38 questions revised" last={false} />
-                                <PlanStep status="now" title="Practise 12 new questions" detail="Not tried before" last={false} />
-                                <PlanStep status="later" title="Take this week's mock" detail="2 hours" last />
-                            </ol>
-                        </Card>
-                        <Card className="p-5 lg:col-span-4 lg:p-6">
-                            <h3 className="text-xl font-semibold">A mock that counts like the real one</h3>
-                            <p className="mt-1 text-ink-muted">
-                                {CCE_PATTERN.questions} questions in {CCE_PATTERN.durationMinutes / 60} hours, with a third of a mark off for a
-                                wrong answer or a blank, as in the BPSC CCE prelims.
-                            </p>
-                            <Palette />
-                        </Card>
-                        <Card className="p-5 lg:col-span-3 lg:p-6">
-                            <h3 className="text-xl font-semibold">Weakest first</h3>
-                            <p className="mt-1 text-ink-muted">Progress puts the topics that cost you marks at the top.</p>
-                            <Weak />
-                        </Card>
-                        <Card className="p-5 lg:col-span-3 lg:p-6">
-                            <h3 className="text-xl font-semibold">Current affairs by month</h3>
-                            <p className="mt-1 text-ink-muted">Read the month, then practise its questions. What you get wrong joins your revision.</p>
-                            <Ledger
-                                className="mt-2"
-                                rows={[
-                                    { label: 'November 2026', value: '40 questions' },
-                                    { label: 'October 2026', value: '36 questions' },
-                                    { label: 'September 2026', value: '42 questions' },
-                                ]}
-                            />
-                        </Card>
-                    </div>
-                </section>
-
-                <section className="mx-auto max-w-[1120px] px-4 pb-14 lg:px-8 lg:pb-24">
-                    <h2 className="text-2xl font-semibold">Free and Pro</h2>
+                <section className={cn(WIDTH, 'py-16 lg:py-24')}>
+                    <h2 className="text-2xl font-bold">Free and Pro</h2>
                     <p className="mt-2 max-w-[56ch] text-ink-muted">
                         {earlyAccess
                             ? 'The app is in early access, so everything in Pro is open to everyone for now, free of charge.'
-                            : `Start on Free. Pro removes the daily limits and adds mocks and deeper analysis.${price ? '' : ' It is not on sale yet.'}`}
+                            : `Start on Free. Pro removes the daily limits and adds mocks and deeper analysis.${onSale === false ? ' It is not on sale yet.' : ''}`}
                     </p>
                     <div className="mt-6">
                         <PlanCards price={price} />
                     </div>
                 </section>
 
-                <section className="mx-auto max-w-[1120px] px-4 pb-14 lg:px-8 lg:pb-24">
-                    <h2 className="text-2xl font-semibold">Before you start</h2>
+                <section className={cn(WIDTH, 'pb-16 lg:pb-24')}>
+                    <h2 className="text-2xl font-bold">Before you start</h2>
                     <div className="mt-3 max-w-[760px] divide-y border-y">
-                        {questions(earlyAccess, Boolean(price)).map(({ q, a }) => (
+                        {questions(earlyAccess, onSale).map(({ q, a }) => (
                             <details key={q} className="group">
-                                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 font-semibold [&::-webkit-details-marker]:hidden">
+                                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-lg/snug font-semibold [&::-webkit-details-marker]:hidden">
                                     {q}
                                     <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-ink-muted transition-transform group-open:rotate-180" />
                                 </summary>
-                                <p className="pb-4 text-ink-muted">{a}</p>
+                                <p className="max-w-[65ch] pb-4 text-ink-muted">{a}</p>
                             </details>
                         ))}
                     </div>
                 </section>
             </main>
 
-            <footer className="band text-on-band">
-                <div className="mx-auto max-w-[1120px] px-4 py-14 lg:px-8 lg:py-20">
-                    <h2 className="text-2xl font-semibold">Your first 20 questions are ready.</h2>
-                    <div className="mt-5">
-                        <GoogleButton onBand className={GOOGLE} />
-                    </div>
-                    <p className="mt-12 text-sm">An independent preparation app, not connected with the Bihar Public Service Commission.</p>
+            <footer className="border-t">
+                <div className={cn(WIDTH, 'py-8 text-sm text-ink-muted')}>
+                    <Logo className="text-ink" />
+                    <p className="mt-2 max-w-[60ch]">
+                        An independent preparation app, not connected with any government, commission or exam board.
+                    </p>
                 </div>
             </footer>
+        </>
+    );
+}
+
+const WIDTH = 'mx-auto w-full max-w-[1200px] px-4 lg:px-10';
+const GOOGLE = 'min-h-15 w-full gap-3 px-7 sm:w-auto';
+const DAYS = (
+    <>
+        days
+        <br />
+        to go
+    </>
+);
+
+const order = (i: number) => ({ '--i': i }) as CSSProperties;
+
+/** From the back to the front. `soon` are not in the app yet. */
+const DECK: { code: string; name: string; colour?: string; exam?: string; soon?: boolean }[] = [
+    { code: 'UPSC CSE', name: 'Civil Services', colour: 'bg-bad-solid text-paper', soon: true },
+    { code: 'IBPS PO', name: 'Probationary Officer', colour: 'bg-good-solid text-paper', soon: true },
+    { code: 'SSC CGL', name: 'Combined Graduate Level', colour: 'bg-review-solid text-paper', soon: true },
+    { code: 'BSSC', name: 'Graduate or Inter Level', exam: 'bssc' },
+    { code: 'BPSC CCE', name: 'Combined Competitive Exam', exam: 'bpsc_cce' },
+];
+
+function Opening() {
+    return (
+        <div className={cn(WIDTH, 'grid items-center gap-x-16 gap-y-10 pb-16 pt-5 lg:grid-cols-[1.25fr_1fr] lg:pb-24 lg:pt-10')}>
+            <div>
+                <h1 className="text-display font-bold tracking-[-0.03em]">Pick your exam. Know what to do today.</h1>
+                <p className="mt-5 max-w-[32ch] text-lg text-ink-muted lg:text-stem">
+                    Daily practice, timed mocks, and revision that brings back what you got wrong.
+                </p>
+                <GoogleButton className={cn(GOOGLE, 'mt-6')} />
+                <p className="mt-3 text-sm text-ink-muted">Free to start. Your first questions are a minute away.</p>
+            </div>
+            <div>
+                <ul className="lg:mx-auto lg:max-w-[440px]">
+                    {DECK.map(({ code, name, colour, exam, soon }, i) => (
+                        <li
+                            key={code}
+                            data-exam={exam}
+                            style={order(i)}
+                            className={cn('deal -mb-6 flex items-start justify-between gap-3 rounded-t-card px-5 pb-10 pt-4', colour ?? 'bg-exam text-on-exam')}
+                        >
+                            <span>
+                                <b className="block text-xl font-bold">{code}</b>
+                                <span className="block opacity-90">{name}</span>
+                            </span>
+                            {soon && <span className="mt-0.5 rounded-[10px] border-[1.5px] px-2.5 py-0.5 text-sm font-semibold" style={{ borderColor: 'currentColor' }}>Soon</span>}
+                        </li>
+                    ))}
+                    <li data-exam="bpsc_tre" className="deal" style={order(DECK.length)}>
+                        <Ticket
+                            title="BPSC TRE"
+                            note="Teacher Recruitment Exam"
+                            count={108}
+                            unit={DAYS}
+                            facts={[
+                                { label: 'Today', value: '20 questions' },
+                                { label: 'Time', value: 'About 10 min' },
+                            ]}
+                        />
+                    </li>
+                </ul>
+                <p className="mt-3 text-center text-sm text-ink-muted">The numbers are an example. You set your own date and target.</p>
+            </div>
         </div>
     );
 }
 
-/** Each word rises from behind its own line. */
-function Words({ children }: { children: string }) {
-    return children.split(' ').map((word, i) => (
-        <span key={i}>
-            {i > 0 && ' '}
-            <span className="inline-block overflow-hidden pb-[0.08em] align-bottom"><span data-word className="inline-block">{word}</span></span>
-        </span>
-    ));
-}
-
-const GOOGLE = 'min-h-14 w-full gap-3 px-6 text-lg outline-on-band sm:w-auto';
-
-const SAMPLE = {
-    stem: 'In which year did Gandhi begin the satyagraha in Champaran, Bihar?',
-    options: [
-        { key: 'A', text: '1915' },
-        { key: 'B', text: '1917' },
-        { key: 'C', text: '1919' },
-        { key: 'D', text: '1920' },
-    ],
-    correctKey: 'B',
-    explanation:
-        'He came to Champaran in April 1917 to take up the case of farmers who were made to grow indigo. It was his first satyagraha in India.',
-};
-
-/** The app's own question screen, working. */
-function Try() {
-    const [pick, setPick] = useState<string | null>(null);
+/** One thing that happens to Ravi. Large words first, then one picture. */
+function Moment({ title, text, art, children }: { title: ReactNode; text?: string; art: ReactNode; children?: ReactNode }) {
     return (
-        <Card aria-label="Try a question" className="p-4 lg:p-6">
-            <p className="mb-2 text-sm text-ink-muted">{pick ? 'History of Bihar' : 'Try one. Tap an answer.'}</p>
-            <Stem as="h2">{SAMPLE.stem}</Stem>
-            <Options options={SAMPLE.options} selected={pick} correctKey={pick ? SAMPLE.correctKey : undefined} onSelect={setPick} />
-            <div aria-live="polite">
-                {pick && (
-                    <Result question={SAMPLE} selected={pick} className="rounded-none border-0 border-t p-0 pt-4">
-                        <ReturnDate>{pick === SAMPLE.correctKey ? 'In the app it would come back in a few days.' : 'In the app it would come back tomorrow.'}</ReturnDate>
-                    </Result>
+        <section className={cn(WIDTH, 'grid items-center gap-x-20 gap-y-9 py-16 lg:min-h-[78vh] lg:grid-cols-2 lg:py-24 lg:even:[&>*:first-child]:order-2')}>
+            <div className="min-w-0">
+                <h2 className="rise max-w-[15ch] text-story font-bold tracking-[-0.025em]">{title}</h2>
+                {text && (
+                    <p className="rise mt-5 max-w-[38ch] text-lg lg:text-stem" style={order(2)}>
+                        {text}
+                    </p>
                 )}
+                {children}
             </div>
-        </Card>
-    );
-}
-
-/** Where each return falls, and how low recall is drawn before it. Drawn by eye, so it has no scale. */
-const VISITS = [
-    { x: 16.7, low: 74, when: '1 day' },
-    { x: 33.4, low: 64, when: '3 days' },
-    { x: 50, low: 54, when: '7 days' },
-    { x: 66.7, low: 44, when: '14 days' },
-    { x: 83.4, low: 36, when: '30 days' },
-];
-const TOP = 14;
-const fall = (from: number, to: number, low: number) => `C${from + (to - from) * 0.25} ${TOP + (low - TOP) * 0.65} ${from + (to - from) * 0.6} ${low - 3} ${to} ${low}`;
-const REVISED = `M0 ${TOP}` + VISITS.map(({ x, low }, i) => `${fall((VISITS[i - 1]?.x ?? 0) * 10, x * 10, low)}V${TOP}`).join('') + fall(834, 1000, 28);
-
-/** The line draws itself as you scroll, and each return lights up as the line reaches it. */
-function ComesBack() {
-    const ref = useRef<HTMLElement>(null);
-    useEffect(() => {
-        if (still()) return;
-        const scope = createScope({ root: ref }).add(() => {
-            const scroll = { target: ref.current!, enter: 'bottom-=15% top', leave: 'bottom bottom', sync: 0.4 };
-            animate('[data-line]', { clipPath: ['inset(-20% 100% -20% 0%)', 'inset(-20% 0% -20% 0%)'], ease: 'linear', autoplay: onScroll(scroll) });
-            const dots = createTimeline({ defaults: { ease: 'outBack', duration: 80 }, autoplay: onScroll(scroll) });
-            VISITS.forEach(({ x }, i) => dots.add(`[data-visit="${i}"]`, { scale: [0, 1] }, x * 10));
-            dots.add({ duration: 1 }, 999);
-        });
-        return () => scope.revert();
-    }, []);
-    return (
-        <section ref={ref} className="mx-auto max-w-[1120px] px-4 pt-14 lg:px-8 lg:pt-32">
-            <h2 className="text-2xl font-semibold">Seen once, it fades. So it comes back.</h2>
-            <p className="mt-2 max-w-[56ch] text-ink-muted">Each right answer earns a longer gap. A wrong one returns the next day. You only ever revise what is due.</p>
-            <figure className="mt-8">
-                <div role="img" aria-label="After you first learn something, recall falls quickly. After each return, at 1, 3, 7, 14 and 30 days, it falls more slowly. Without revision it keeps falling." className="relative h-44 lg:h-60">
-                    <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
-                        <path d={`M0 ${TOP}C60 70 260 88 1000 94`} fill="none" className="stroke-edge" strokeWidth="2" strokeDasharray="5 6" vectorEffect="non-scaling-stroke" />
-                    </svg>
-                    <svg data-line viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
-                        <path d={REVISED} fill="none" className="stroke-brand" strokeWidth="3" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-                    </svg>
-                    {VISITS.map(({ x }, i) => (
-                        <span key={x} className="absolute -ml-2 -mt-2" style={{ left: `${x}%`, top: `${TOP}%` }}>
-                            <span data-visit={i} className="block size-4 rounded-full border-[3px] border-canvas bg-brand" />
-                        </span>
-                    ))}
-                    <span className="absolute bottom-6 right-0 text-sm text-ink-muted">Without revision</span>
-                    <span className="absolute right-0 top-[44%] text-sm lg:top-[34%] font-semibold text-brand">With revision</span>
-                </div>
-                <div aria-hidden="true" className="relative mt-2 h-6 border-t text-sm">
-                    {VISITS.map(({ x, when }) => (
-                        <span key={when} className="num absolute top-2 -translate-x-1/2 whitespace-nowrap" style={{ left: `${x}%` }}>
-                            {when.split(' ')[0]}<span className="max-sm:hidden"> {when.split(' ')[1]}</span>
-                        </span>
-                    ))}
-                    <span className="absolute right-0 top-2 text-ink-muted sm:hidden">days</span>
-                </div>
-                <figcaption className="mt-6 text-sm text-ink-muted">An illustration, not a measurement. Your own gaps follow your answers.</figcaption>
-            </figure>
+            <div className="rise min-w-0" style={order(1)}>
+                {art}
+            </div>
         </section>
     );
 }
 
-/** The mock's own question list, part way through. */
-function Palette() {
-    const blank = [4, 9, 10, 17, 22, 28, 33];
+/** The same call, the same words. */
+function Calls() {
     return (
-        <div className="mt-4">
-            <div aria-hidden="true" className="num grid grid-cols-8 gap-1.5 text-sm font-semibold sm:grid-cols-12">
-                {Array.from({ length: 36 }, (_, i) => (
-                    <span key={i} className={cn('grid h-9 place-items-center rounded-control border', i > 23 && 'max-sm:hidden', blank.includes(i) ? 'border-dashed border-edge' : 'border-brand bg-brand text-on-brand')}>{i + 1}</span>
-                ))}
-            </div>
-            <p className="mt-3 text-sm text-ink-muted">Filled is answered, dashed is blank. You see how many are blank before you submit.</p>
+        <ul aria-label="Calls from his mother" className="mx-auto max-w-[420px] space-y-2">
+            {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Tonight'].map((day, i) => (
+                <li key={day} className="rise" style={order(i * 2)}>
+                    <div className={cn('flex items-center gap-4 rounded-card px-4 py-3.5', i === 4 ? 'bg-marker text-on-paper' : 'bg-night-raised')}>
+                        <span aria-hidden="true" className={cn('grid size-11 shrink-0 place-items-center rounded-control font-bold', i === 4 ? 'bg-paper' : 'bg-night')}>
+                            M
+                        </span>
+                        <span className="flex-1 text-lg/snug font-semibold">Maa</span>
+                        <span className={i === 4 ? 'font-semibold' : 'text-night-muted'}>{day}</span>
+                    </div>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+/** What the post brought each of them. */
+function Post() {
+    const letters = [
+        { what: 'Joining letter', who: 'Aman', colour: 'bg-good-solid', turn: '-rotate-3' },
+        { what: 'Wedding card', who: 'Neha', colour: 'bg-bad-solid', turn: 'rotate-2 lg:ml-16' },
+        { what: 'Admit card', who: 'Ravi, again', colour: 'bg-paper text-on-paper', turn: '-rotate-1 lg:ml-6' },
+    ];
+    return (
+        <ul className="mx-auto max-w-[460px]">
+            {letters.map(({ what, who, colour, turn }, i) => (
+                <li key={what} className="rise -mt-4 first:mt-0" style={order(i * 3)}>
+                    <div className={cn('max-w-[380px] rounded-card px-5 pb-8 pt-4', colour, turn)}>
+                        <p className="text-2xl font-bold">{what}</p>
+                        <p className="mt-1 text-lg">{who}</p>
+                    </div>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+/** Eight hours of notes, as clear as they are by the time of the mock. */
+const NOTES = [
+    'Article 14. Equality before the law.',
+    'Article 19. Freedom of speech.',
+    'Article 21. Life and personal liberty.',
+    'Article 32. The right to go to court.',
+    'Article 44. A uniform civil code.',
+    'Article 51A. Fundamental duties.',
+    'Article 72. Pardon by the President.',
+    'Article 110. Money bills.',
+];
+
+function Notes() {
+    return (
+        <div role="img" aria-label="Eight lines of notes. The first is clear, and each one after it is fainter." className="mx-auto max-w-[460px] rounded-card bg-paper px-5 py-3 text-on-paper">
+            {NOTES.map((note, i) => (
+                <p key={note} className="border-b py-2.5 text-lg/snug font-semibold last:border-0" style={{ borderColor: '#e3e4ea' }}>
+                    <span style={{ opacity: Math.max(0.05, 1 - i * 0.15) }}>{note}</span>
+                </p>
+            ))}
         </div>
     );
 }
 
-function Weak() {
+function Sums() {
+    const rows = [
+        ['Age limit', 'one year closer'],
+        ['Attempts', 'one fewer'],
+        ['Savings', 'thinner'],
+    ];
     return (
-        <dl className="mt-4 space-y-3">
-            {(
-                [
-                    ['Polity', 46],
-                    ['Geography', 61],
-                    ['Modern history', 78],
-                ] as const
-            ).map(([topic, value]) => (
-                <div key={topic}>
-                    <div className="flex justify-between">
-                        <dt>{topic}</dt>
-                        <dd className="num font-semibold">{value}%</dd>
+        <div className="mx-auto max-w-[460px]">
+            <p aria-hidden="true" className="num text-[clamp(150px,22vw,260px)]/[0.8] font-bold tracking-[-0.05em] text-marker">
+                −2
+            </p>
+            <dl className="mt-10 border-t border-night-muted/40">
+                {rows.map(([name, value], i) => (
+                    <div key={name} className="rise flex justify-between gap-4 border-b border-night-muted/40 py-4 text-lg" style={order(i * 2)}>
+                        <dt className="text-night-muted">{name}</dt>
+                        <dd className="font-semibold">{value}</dd>
                     </div>
-                    <Progress value={value / 100} className="mt-1" />
-                </div>
-            ))}
-        </dl>
+                ))}
+            </dl>
+        </div>
     );
 }
 
-function questions(earlyAccess: boolean | undefined, onSale: boolean): { q: string; a: string }[] {
+/** A piece of the real app, at the size of a phone. */
+function Phone({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <figure className="mx-auto max-w-[380px]">
+            <div className="overflow-clip rounded-[36px] border-[8px] border-ink-solid bg-canvas p-4">{children}</div>
+            <figcaption className="mt-3 text-center text-sm text-ink-muted">{label}.</figcaption>
+        </figure>
+    );
+}
+
+/** Missed on Monday, back on Tuesday. */
+function Slips() {
+    return (
+        <div aria-hidden="true" className="slips mt-8 grid max-w-[440px] grid-cols-2 gap-3 overflow-clip">
+            <div className="relative rounded-card border-2 border-dashed border-bad px-4 py-3 text-bad">
+                <p className="text-sm">Monday</p>
+                <p className="text-xl font-bold">Wrong</p>
+                <div className="slip-out absolute -inset-0.5 rounded-card bg-bad-solid px-4 py-3.5 text-paper opacity-0">
+                    <p className="text-sm">Monday</p>
+                    <p className="text-xl font-bold">Wrong</p>
+                </div>
+            </div>
+            <div className="slip-in rounded-card bg-review-solid px-4 py-3.5 text-paper">
+                <p className="text-sm">Tuesday</p>
+                <p className="text-xl font-bold">It is back</p>
+            </div>
+        </div>
+    );
+}
+
+const SAMPLE = {
+    stem: 'What does Article 14 of the Constitution of India give to every person?',
+    options: [
+        { key: 'A', text: 'Freedom of speech' },
+        { key: 'B', text: 'Equality before the law' },
+        { key: 'C', text: 'The right to vote' },
+        { key: 'D', text: 'Free legal aid' },
+    ],
+    correctKey: 'B',
+    explanation: 'Article 14 covers every person in India, not only citizens. Freedom of speech is in Article 19, and it is for citizens.',
+};
+
+/** The app's own question, working. */
+function Try() {
+    const [pick, setPick] = useState<string | null>(null);
+    const right = pick === SAMPLE.correctKey;
+    return (
+        <section aria-label="Try a question" className="mx-auto max-w-[480px] overflow-clip rounded-card border">
+            <div className="p-4 lg:p-6">
+                <p className="mb-2 text-sm text-ink-muted">Your turn. Tap an answer.</p>
+                <Stem as="h2">{SAMPLE.stem}</Stem>
+                <Options options={SAMPLE.options} selected={pick} correctKey={pick ? SAMPLE.correctKey : undefined} onSelect={setPick} />
+                {pick && <Reason question={SAMPLE} />}
+            </div>
+            <div role="status">
+                {pick && (
+                    <div className={cn('p-4 text-paper lg:px-6', right ? 'bg-good-solid' : 'bg-bad-solid')}>
+                        <p className="text-xl font-bold">{right ? 'Right' : `Wrong. It is ${SAMPLE.correctKey}`}</p>
+                        <p className="mt-0.5">{right ? 'In the app it would come back in a few days.' : 'In the app it would come back tomorrow.'}</p>
+                        <GoogleButton onCard className="mt-4 w-full gap-3" />
+                    </div>
+                )}
+            </div>
+        </section>
+    );
+}
+
+const BLANK = new Set([4, 9, 17, 22, 28, 33, 34, 35, 36, 37, 38, 39, 40, 41]);
+
+/** The mock's own top row and question list, part way through. */
+function Mock() {
+    return (
+        <Phone label="A mock in progress, with a sample learner">
+            <div aria-hidden="true">
+                <div className="flex items-center justify-between font-semibold">
+                    <span className="num flex items-center gap-1.5 rounded-[10px] bg-raised px-2.5 py-1.5 text-lg/snug font-bold">
+                        <Clock className="size-5" /> 1:12:40
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                        <LayoutGrid className="size-5 text-ink-muted" /> 28 done
+                    </span>
+                </div>
+                <div className="num mt-4 grid grid-cols-6 gap-2 font-semibold">
+                    {Array.from({ length: 42 }, (_, i) => (
+                        <span
+                            key={i}
+                            className={cn(
+                                'grid h-11 place-items-center rounded-[12px] border',
+                                i === 33 && 'outline-2 outline-offset-2 outline-ink',
+                                BLANK.has(i) ? 'border-dashed border-edge' : 'border-brand bg-brand text-on-brand',
+                            )}
+                        >
+                            {i + 1}
+                        </span>
+                    ))}
+                </div>
+            </div>
+        </Phone>
+    );
+}
+
+/** Heights drawn by eye, so no figure is given. */
+function Scores() {
+    return (
+        <figure>
+            <div role="img" aria-label="Scores of nine mocks. Some are lower than the one before, and the last is the highest." className="flex h-64 items-end gap-2 border-b-2 border-ink lg:h-80 lg:gap-3">
+                {[38, 46, 41, 55, 60, 47, 66, 58, 78].map((height, i, all) => (
+                    <span
+                        key={i}
+                        className={cn('flex-1 rounded-t-[10px]', height < (all[i - 1] ?? 0) ? 'bg-bad-solid' : i === all.length - 1 ? 'bg-brand' : 'bg-line')}
+                        style={{ height: `${height}%` }}
+                    />
+                ))}
+            </div>
+            <figcaption className="mt-3 text-sm text-ink-muted">An illustration, not real scores.</figcaption>
+        </figure>
+    );
+}
+
+function questions(earlyAccess: boolean | undefined, onSale: boolean | undefined): { q: string; a: string }[] {
     const free = `${FREE_LIMITS.practicePerDay} practice and ${FREE_LIMITS.revisionPerDay} revision questions a day, practice by subject, topic and paper, and basic progress tracking`;
     return [
         {
             q: 'Who is it for?',
-            a: 'Anyone preparing for BPSC CCE, BPSC TRE, BSSC, Bihar Police or another Bihar government exam. The full mock follows the BPSC CCE prelims. Other exams do not have their own mock pattern yet.',
+            a: 'Anyone preparing for a competitive exam. You can choose BPSC CCE, BPSC TRE, BSSC or Bihar Police today, and more exams are on the way. The full mock follows the BPSC CCE prelims. Other exams do not have their own mock pattern yet.',
         },
         {
             q: 'How does revision work?',
@@ -328,8 +469,8 @@ function questions(earlyAccess: boolean | undefined, onSale: boolean): { q: stri
         },
         {
             q: 'Can I cancel?',
-            a: onSale
-                ? 'There is nothing to cancel. You pay once for a fixed time, and it does not renew by itself. When it ends you are back on Free and keep your progress.'
+            a: onSale !== false
+                ? 'There is nothing to cancel. Pro is paid once for a fixed time, and it does not renew by itself. When it ends you are back on Free and keep your progress.'
                 : 'There is nothing to cancel. Pro is not on sale yet, and the app does not ask for card details.',
         },
     ];

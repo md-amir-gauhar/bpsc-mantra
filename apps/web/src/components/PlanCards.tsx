@@ -20,7 +20,7 @@ const ROWS: { name: string; free: string | null; pro: string }[] = [
         pro: 'Also search, filter and build your own sets',
     },
     { name: 'Daily plan', free: 'Within the free limits', pro: 'Sized to your own target, with a weekly mock' },
-    { name: 'Mocks', free: null, pro: 'Full-length, subject and previous-year papers with BPSC marking' },
+    { name: 'Mocks', free: null, pro: 'Full-length, subject and previous-year papers with real marking' },
 ];
 
 /** What each plan includes. `price` appears only when one has been decided. */

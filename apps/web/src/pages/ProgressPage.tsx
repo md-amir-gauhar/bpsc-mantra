@@ -25,7 +25,7 @@ import { AccuracyChart, BacklogChart } from '@/components/ProgressCharts';
 import { ProOnly } from '@/components/Pro';
 import { TopicProgress } from '@/components/TopicProgress';
 import { PanelSkeleton, ProgressSkeleton } from '@/components/Skeletons';
-import { Button, Card, EmptyState, Ledger, LoadError, Page, Progress, rowClass, RowText, Section } from '@/components/ui';
+import { Button, Card, EmptyState, Ledger, LoadError, Page, Progress, rowClass, RowText, Section, Ticket, WithTicket } from '@/components/ui';
 
 /** Four whole weeks, so every weekday counts the same number of times. */
 const PERIOD = 28;
@@ -68,26 +68,28 @@ function Everything() {
     }
 
     return (
-        <div className="space-y-6">
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+        <div className="space-y-7">
+            <WithTicket ticket={<LastWeeks data={data} today={today} />}>
                 <Accuracy data={data} today={today} />
-                <Consistency data={data} today={today} />
-            </div>
+            </WithTicket>
 
             {limits && <SubjectAccuracy mastery={data.labelMastery} />}
             <ProOnly feature="analysis">
                 <Topics />
             </ProOnly>
 
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-                <Loaded title="Could not load your revision" query={summary}>
-                    {(revision) => (
-                        <Loaded title="Could not load what is coming up" query={forecast}>
-                            {(ahead) => <Backlog summary={revision} forecast={ahead.forecast} today={today} />}
-                        </Loaded>
-                    )}
-                </Loaded>
-                {!limits && <Recall />}
+            <div className="grid grid-cols-1 items-start gap-x-6 gap-y-7 lg:grid-cols-2">
+                <Consistency data={data} today={today} />
+                <div className="min-w-0 space-y-7">
+                    <Loaded title="Could not load your revision" query={summary}>
+                        {(revision) => (
+                            <Loaded title="Could not load what is coming up" query={forecast}>
+                                {(ahead) => <Backlog summary={revision} forecast={ahead.forecast} today={today} />}
+                            </Loaded>
+                        )}
+                    </Loaded>
+                    {!limits && <Recall />}
+                </div>
             </div>
             <RecentSessions attempts={data.recentAttempts} />
         </div>
@@ -127,30 +129,51 @@ function Topics() {
     );
 }
 
-function Accuracy({ data, today }: { data: Dashboard; today: string }) {
-    const { dailyGoal } = data.user;
+/** The key number: how often the learner has been right lately. */
+function LastWeeks({ data, today }: { data: Dashboard; today: string }) {
+    const { dailyGoal, streak } = data.user;
     const recent = activityTotals(data.heatmap, shiftDay(today, 1 - PERIOD), PERIOD, dailyGoal);
     const before = activityTotals(data.heatmap, shiftDay(today, 1 - 2 * PERIOD), PERIOD, dailyGoal);
     const change = compareAccuracy(recent, before);
-    const weeks = accuracyByWeek(data.heatmap, today, CHART_WEEKS);
-
     const then = pct(before.correct / before.answers);
-    const comparison =
-        change === 'same'
-            ? `, about the same as the 4 weeks before (${then})`
-            : change
-                ? `, ${change} from ${then} in the 4 weeks before`
-                : '';
+    const enough = recent.answers >= MIN_ACCURACY_ANSWERS;
 
     return (
-        <Panel
-            title="Accuracy"
-            lead={
-                recent.answers >= MIN_ACCURACY_ANSWERS
-                    ? `${pct(recent.correct / recent.answers)} right in the last 4 weeks${comparison}.`
-                    : `Answer ${plural(MIN_ACCURACY_ANSWERS - recent.answers, 'more question')} to see your accuracy for the last 4 weeks.`
+        <Ticket
+            title="Last 4 weeks"
+            note={
+                enough
+                    ? change === 'same'
+                        ? `About the same as the 4 weeks before (${then})`
+                        : change && `${change === 'up' ? 'Up' : 'Down'} from ${then} in the 4 weeks before`
+                    : `Answer ${plural(MIN_ACCURACY_ANSWERS - recent.answers, 'more question')} to see your accuracy.`
             }
-        >
+            count={enough ? pct(recent.correct / recent.answers) : recent.answers}
+            unit={
+                enough ? (
+                    <>
+                        answers
+                        <br />
+                        right
+                    </>
+                ) : (
+                    'answers'
+                )
+            }
+            facts={[
+                { label: 'Answers', value: recent.answers },
+                { label: 'Days practised', value: recent.activeDays },
+                { label: 'Streak', value: plural(streak, 'day') },
+            ]}
+        />
+    );
+}
+
+function Accuracy({ data, today }: { data: Dashboard; today: string }) {
+    const weeks = accuracyByWeek(data.heatmap, today, CHART_WEEKS);
+
+    return (
+        <Panel title="Accuracy by week">
             {weeks.filter((week) => week.accuracy !== null).length > 1 ? (
                 <>
                     <AccuracyChart weeks={weeks} />
@@ -368,7 +391,7 @@ function Loaded<T>({
 function Panel({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
     return (
         <Card className="min-w-0 p-4 lg:p-6">
-            <h2 className="text-lg/snug font-semibold">{title}</h2>
+            <h2 className="text-xl font-bold">{title}</h2>
             {lead && <p className="mt-0.5 text-ink-muted">{lead}</p>}
             <div className="mt-4">{children}</div>
         </Card>

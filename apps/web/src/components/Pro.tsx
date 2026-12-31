@@ -9,7 +9,7 @@ const FEATURES = {
     mocks: {
         Loading: MocksSkeleton,
         title: 'Mock tests are part of Pro',
-        body: 'Full-length, subject and previous-year papers against the clock, with BPSC marking and a report on where you lost marks.',
+        body: 'Full-length, subject and previous-year papers against the clock, with real marking and a report on where you lost marks.',
     },
     bank: {
         Loading: SearchSkeleton,
@@ -37,10 +37,10 @@ export function ProOnly({ feature, children }: { feature: Feature; children: Rea
 export function ProNote({ title, body }: { title: string; body: string }) {
     const navigate = useNavigate();
     return (
-        <Card className="p-5 lg:p-6">
-            <h2 className="text-xl font-semibold">{title}</h2>
+        <Card className="border-0 bg-raised p-5 lg:p-6">
+            <h2 className="text-xl font-bold">{title}</h2>
             <p className="mt-1 max-w-[60ch] text-ink-muted">{body}</p>
-            <Button variant="secondary" className="mt-4 w-full sm:w-auto" onClick={() => navigate('/plans')}>
+            <Button className="mt-4 w-full sm:w-auto" onClick={() => navigate('/plans')}>
                 See what Pro includes
             </Button>
         </Card>

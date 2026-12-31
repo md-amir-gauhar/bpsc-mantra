@@ -45,7 +45,7 @@ export function AppOffers() {
     return (
         <m.div {...arrive} className={look}>
             <p className="flex-1 leading-snug">
-                <b className="block">Install BPSC Mantra</b>
+                <b className="block">Install Mantra</b>
                 <span className="text-sm text-ink-muted">Opens full screen, like an app.</span>
             </p>
             <Button size="sm" onClick={install}>

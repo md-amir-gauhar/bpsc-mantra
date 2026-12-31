@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronLeft, CircleCheck, Clock, Flag, LayoutGrid, Smartphone, TriangleAlert } from 'lucide-react';
+import { Check, ChevronLeft, Clock, Flag, LayoutGrid, Smartphone, TriangleAlert } from 'lucide-react';
 import { NOT_ATTEMPTED } from '@mantra/shared';
 import { useAuth } from '@/auth/AuthProvider';
 import { api, ApiError } from '@/lib/api';
@@ -21,9 +21,8 @@ import type { SavedAnswer } from '@/lib/types';
 import { bringIntoSight, cn, formatClock, formatMarks, langOf, plural } from '@/lib/utils';
 import { PlainPage } from '@/components/AppShell';
 import { BookmarkButton } from '@/components/BookmarkButton';
-import { Pop } from '@/components/Motion';
 import { RollingNumber } from '@/components/Numbers';
-import { ComesBack, Options, QuestionNote, QuestionScreen, Result, Stem } from '@/components/Question';
+import { Options, QuestionNote, QuestionScreen, Reason, Stem } from '@/components/Question';
 import { countAnswers, Counts, QuestionList } from '@/components/QuestionList';
 import { QuestionSkeleton } from '@/components/Skeletons';
 import { Button, LoadError, Modal } from '@/components/ui';
@@ -292,14 +291,15 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
             onPick={onPick}
         />
     );
+    const right = answer.selectedKey === current.correctKey;
     const previous = (
-        <Button variant="secondary" size="icon" className="shrink-0" disabled={index === 0} onClick={() => goTo(index - 1)} aria-label="Previous question">
+        <Button variant={shown ? 'shade' : 'secondary'} size="icon" className="h-14 shrink-0" disabled={index === 0} onClick={() => goTo(index - 1)} aria-label="Previous question">
             <ChevronLeft className="size-6" />
         </Button>
     );
     const next = (
         <Button
-            variant={timed || shown || last ? 'primary' : 'secondary'}
+            variant={shown ? 'paper' : timed || last ? 'primary' : 'secondary'}
             className={timed ? 'min-w-[84px] shrink-0' : 'flex-1'}
             onClick={() => (last ? setDialog('finish') : goTo(index + 1))}
         >
@@ -315,6 +315,16 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
                 questionId={current.id}
                 position={index}
                 progress={(answered + skipped) / questions.length}
+                parts={questions.length}
+                verdict={
+                    shown
+                        ? {
+                              right,
+                              text: right ? 'Right' : `Wrong. It is ${current.correctKey}`,
+                              note: right ? undefined : 'Comes back tomorrow',
+                          }
+                        : undefined
+                }
                 exam={timed}
                 header={
                     timed ? (
@@ -362,18 +372,22 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
                                         aria-pressed={answer.selectedKey === NOT_ATTEMPTED}
                                         onClick={() => select(NOT_ATTEMPTED)}
                                         className={cn(
-                                            'flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-control border px-2 text-left leading-tight sm:px-3',
-                                            answer.selectedKey === NOT_ATTEMPTED ? 'border-brand bg-pick ring-1 ring-brand' : 'border-edge hover:bg-raised',
+                                            'flex min-h-14 min-w-0 flex-1 items-center gap-2 rounded-control border px-2 text-left leading-tight sm:px-3',
+                                            answer.selectedKey === NOT_ATTEMPTED ? 'border-ink bg-raised ring-1 ring-ink' : 'border-edge hover:bg-raised',
                                         )}
                                     >
-                                        <span className="w-4 shrink-0 text-center font-semibold">{skipLetter}</span>
+                                        <span
+                                            className={cn(
+                                                'grid size-8 shrink-0 place-items-center rounded-[10px] text-base/none font-bold',
+                                                answer.selectedKey === NOT_ATTEMPTED ? 'bg-action text-on-action' : 'bg-raised text-ink-muted',
+                                            )}
+                                        >
+                                            {skipLetter}
+                                        </span>
                                         <span>
                                             <span className="block font-semibold">Not attempted</span>
                                             <span className="block text-sm">0 marks</span>
                                         </span>
-                                        {answer.selectedKey === NOT_ATTEMPTED && (
-                                            <CircleCheck aria-hidden="true" className="ml-auto size-5 shrink-0 text-brand" />
-                                        )}
                                     </button>
                                 ) : (
                                     <span className="flex-1" />
@@ -406,9 +420,7 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
                                 aria-pressed={answer.markedForReview}
                                 onClick={toggleMark}
                             >
-                                <Pop on={answer.markedForReview}>
-                                    <Flag className={cn('size-5', answer.markedForReview && 'fill-current')} />
-                                </Pop>
+                                <Flag className={cn('size-5', answer.markedForReview && 'fill-current')} />
                                 {answer.markedForReview ? 'Marked' : 'Mark'}
                             </Button>
                         )}
@@ -422,12 +434,11 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
                     correctKey={shown ? current.correctKey : undefined}
                     onSelect={select}
                 />
-                <div aria-live="polite" ref={result} className="scroll-mb-24">
+                <div ref={result} className="scroll-mb-44">
                     {shown && (
-                        <Result question={current} selected={answer.selectedKey!}>
-                            {answer.selectedKey !== current.correctKey && <ComesBack>Comes back tomorrow in Revision</ComesBack>}
+                        <Reason question={current}>
                             <QuestionNote key={current.id} questionId={current.id} />
-                        </Result>
+                        </Reason>
                     )}
                 </div>
                 <p className="mt-4 hidden text-sm text-ink-muted lg:block">
@@ -511,7 +522,7 @@ function finishText(timed: boolean, blank: number, blankMarks: number): string {
 
 function NotSubmitted({ error, waiting }: { error: Error | null; waiting?: boolean }) {
     return (
-        <p role="alert" className="mt-4 rounded-control bg-bad-soft px-3 py-2.5 text-bad">
+        <p role="alert" className="mt-4 rounded-control bg-bad-soft px-4 py-3 text-bad">
             <b>Not submitted yet.</b>{' '}
             {error instanceof ApiError && error.status < 500
                 ? error.message
@@ -539,8 +550,8 @@ function Countdown({ deadline, onTimeUp }: { deadline: number; onTimeUp: () => v
             role="timer"
             aria-label="Time left"
             className={cn(
-                'num flex shrink-0 items-center gap-1.5 rounded-control px-2 py-1.5 text-lg/snug font-semibold',
-                left < 300_000 && 'bg-bad-soft text-bad',
+                'num flex shrink-0 items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-lg/snug font-bold',
+                left < 300_000 ? 'bg-bad-solid text-paper' : 'bg-raised',
             )}
         >
             <Clock className="h-[18px] w-[18px]" />

@@ -5,10 +5,10 @@ import { useAuth } from '@/auth/AuthProvider';
 import { buttonClass, Button } from '@/components/ui';
 
 /** Signs in where it stands. Without Firebase, in local work, it leads to the page that asks for an email. */
-export function GoogleButton({ onBand, className }: { onBand?: boolean; className?: string }) {
+export function GoogleButton({ onCard, className }: { onCard?: boolean; className?: string }) {
     const { signIn, devMode } = useAuth();
     const [busy, setBusy] = useState(false);
-    const variant = onBand ? 'band' : 'primary';
+    const variant = onCard ? 'paper' : 'primary';
 
     if (devMode) {
         return (
@@ -35,13 +35,16 @@ export function GoogleButton({ onBand, className }: { onBand?: boolean; classNam
     );
 }
 
+/** Google's own colours, on white as its rules ask. */
 function GoogleMark() {
     return (
-        <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true">
-            <path
-                fill="currentColor"
-                d="M21.35 11.1H12v3.2h5.35c-.23 1.5-1.7 4.4-5.35 4.4a6.2 6.2 0 1 1 0-12.4c1.77 0 2.96.76 3.64 1.4l2.48-2.4A9.4 9.4 0 0 0 12 2.6a9.4 9.4 0 1 0 0 18.8c5.43 0 9.02-3.8 9.02-9.17 0-.62-.07-1.09-.17-1.13Z"
-            />
-        </svg>
+        <span className="rounded-[7px] bg-paper p-1">
+            <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true">
+                <path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7C21.8 18.9 23 15.9 23 12.3z" />
+                <path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0 0 12 23.5z" />
+                <path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4z" />
+                <path fill="#EA4335" d="M12 5.1c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3C6.5 7.1 9 5.1 12 5.1z" />
+            </svg>
+        </span>
     );
 }

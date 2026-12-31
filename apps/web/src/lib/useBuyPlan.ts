@@ -104,7 +104,7 @@ export function useBuyPlan(user: Me) {
                 order_id: orderId,
                 amount: payment.amountPaise,
                 currency: 'INR',
-                name: 'BPSC Mantra',
+                name: 'Mantra',
                 description: payment.planName,
                 prefill: { name: user.displayName ?? '', email: user.email },
                 theme: { color: '#1a46cf' },
