@@ -86,6 +86,7 @@ hold only what was bought, except that a full-length General Studies test may in
 
 Learners pay with Razorpay. Without these settings the rest of the app still
 works, and buying says that payments are not set up. Nothing is sold while `PLAN_LIMITS` is off, because everything is free then.
+The prices still show on the start page and the Plans page, with no buy button.
 
 **Test payments on this computer.** No real money moves.
 

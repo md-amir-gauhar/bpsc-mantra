@@ -58,9 +58,8 @@ const isListed = isNotNull(paidPlans.product);
 const isOnSale = and(isListed, eq(paidPlans.onSale, true));
 const listed = (rows: PlanRow[]) => rows.map((row) => ({ ...row, product: row.product! })).sort(byPlan);
 
-/** What anyone can see before signing in. Nothing is sold while everything is free. */
+/** What anyone can see before signing in. While everything is free the prices show, and nothing can be bought. */
 export async function plansOnSale() {
-    if (!env.PLAN_LIMITS) return [];
     return listed(await db.select().from(paidPlans).where(isOnSale)).map((plan) => ({
         id: plan.id,
         name: plan.name,

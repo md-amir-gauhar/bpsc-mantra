@@ -130,7 +130,7 @@ await call(visitor, 'POST', '/payments', 404, { planId: '00000000-0000-4000-8000
 assert.equal((await app.request('/api/payments', { method: 'POST' })).status, 401);
 
 env.PLAN_LIMITS = false;
-assert.deepEqual(await shop(), { earlyAccess: true, plans: [] });
+assert.deepEqual([(await shop()).earlyAccess, (await shop()).plans.length], [true, 9], 'prices show, and nothing can be bought');
 await buy(visitor, quarter, 409);
 env.PLAN_LIMITS = true;
 

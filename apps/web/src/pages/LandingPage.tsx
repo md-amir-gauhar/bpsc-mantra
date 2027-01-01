@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Clock, LayoutGrid } from 'lucide-react';
-import { CCE_PATTERN, FREE_LIMITS, planLength, rupees } from '@mantra/shared';
+import { CCE_PATTERN, FREE_LIMITS } from '@mantra/shared';
 import { api } from '@/lib/api';
+import { usePlansOnSale } from '@/lib/useBuyPlan';
 import { cn } from '@/lib/utils';
 import { GoogleButton } from '@/components/GoogleButton';
-import { PlanCards } from '@/components/PlanCards';
+import { PlansToSee } from '@/components/BuyPlans';
 import { Options, Reason, Stem } from '@/components/Question';
 import { Room, Sunrise } from '@/components/Room';
 import { Answers, SITE_WIDTH, SiteFooter, SiteHeader } from '@/components/Site';
@@ -21,9 +22,7 @@ import { PlanStep } from '@/pages/DashboardPage';
 export function LandingPage() {
     const plans = useQuery({ queryKey: ['plans'], queryFn: api.plans, staleTime: Infinity });
     const earlyAccess = plans.data?.earlyAccess;
-    const [cheapest] = [...(plans.data?.plans ?? [])].sort((a, b) => a.pricePaise - b.pricePaise);
-    const price = cheapest && `from ${rupees(cheapest.pricePaise)} for ${planLength(cheapest.months)}`;
-    const onSale = plans.data && Boolean(price);
+    const onSale = usePlansOnSale();
 
     return (
         <>
@@ -103,23 +102,15 @@ export function LandingPage() {
                     </div>
                 </div>
 
-                <section className={cn(SITE_WIDTH, 'grid-page py-16 lg:py-28')}>
-                    <div className="lg:col-span-4">
-                        <h2 className="text-2xl font-bold">Free and paid</h2>
-                        <p className="mt-3 max-w-[56ch] text-ink-muted">
-                            {earlyAccess
-                                ? 'The app is in early access, so everything is open to everyone for now, free of charge.'
-                                : `Start on Free. A paid plan removes the daily limits and adds mocks and deeper analysis.${onSale === false ? ' Plans are not on sale yet.' : ''}`}
-                        </p>
-                        {onSale && (
-                            <Link to="/plans" className={cn(linkClass, 'gap-1.5')}>
-                                See plans and prices <ArrowRight className="size-5" />
-                            </Link>
-                        )}
-                    </div>
-                    <div className="lg:col-span-8">
-                        <PlanCards price={price} />
-                    </div>
+                <section id="plans" className={cn(SITE_WIDTH, 'scroll-mt-16 py-16 lg:py-28')}>
+                    <h2 className="rise text-story font-bold tracking-[-0.03em]">Pay only for what you study.</h2>
+                    <p className="mb-6 mt-4 max-w-[56ch] text-lg text-ink-muted lg:mb-8">
+                        {earlyAccess
+                            ? 'Everything is open to everyone for now, free of charge. This is what each plan opens, and what it will cost.'
+                            : 'This is what each plan opens, and what it costs. You pay once.'}
+                    </p>
+                    <PlansToSee />
+                    <FreeOfCharge earlyAccess={earlyAccess} />
                 </section>
 
                 <section className={cn(SITE_WIDTH, 'grid-page gap-y-4 pb-16 lg:pb-28')}>
@@ -132,6 +123,42 @@ export function LandingPage() {
 
             <SiteFooter />
         </>
+    );
+}
+
+const FREE = [
+    { count: FREE_LIMITS.practicePerDay, what: 'practice questions', often: 'every day' },
+    { count: FREE_LIMITS.revisionPerDay, what: 'revision questions', often: 'every day' },
+    { count: 1, what: 'section of a monthly magazine', often: 'once' },
+    { count: 2, what: 'General Studies tests', often: 'once: a subject and a full one' },
+];
+
+/** What nobody has to pay for, and where to start. */
+function FreeOfCharge({ earlyAccess }: { earlyAccess: boolean | undefined }) {
+    return (
+        <div className="grid-page mt-14 items-center lg:mt-20">
+            <div className="lg:col-span-5">
+                <h3 className="text-2xl font-bold">Start without paying</h3>
+                <p className="mt-2 max-w-[44ch] text-ink-muted">
+                    {earlyAccess ? 'Nothing costs anything today. When plans go on sale, this much stays free.' : 'This much is free, for as long as you like.'}
+                </p>
+                <GoogleButton className={cn(GOOGLE, 'mt-5')} />
+                <p className="mt-3">
+                    <Link to="/plans" className={cn(linkClass, 'gap-1.5')}>
+                        Compare free and paid <ArrowRight className="size-5" />
+                    </Link>
+                </p>
+            </div>
+            <ul className="grid grid-cols-2 gap-x-6 lg:col-span-7">
+                {FREE.map(({ count, what, often }) => (
+                    <li key={what} className="border-t py-4">
+                        <p className="num text-figure font-bold tracking-[-0.03em]">{count}</p>
+                        <p className="leading-snug">{what}</p>
+                        <p className="text-sm text-ink-muted">{often}</p>
+                    </li>
+                ))}
+            </ul>
+        </div>
     );
 }
 

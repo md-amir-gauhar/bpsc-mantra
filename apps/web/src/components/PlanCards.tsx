@@ -21,8 +21,8 @@ const ROWS: { name: string; free: string | null; paid: string }[] = [
     { name: 'General Studies tests', free: '1 subject test and 1 full-length test, once', paid: 'Subject and full-length tests, with General Studies or Both' },
 ];
 
-/** What each plan includes. `price` appears only when one has been decided. */
-export function PlanCards({ price }: { price?: string }) {
+/** What is free and what is paid, side by side. */
+export function PlanCards() {
     return (
         <Card className="overflow-hidden">
         <table className="block w-full text-left md:table">
@@ -35,7 +35,7 @@ export function PlanCards({ price }: { price?: string }) {
                         Free
                     </th>
                     <th scope="col" className="text-lg font-semibold md:py-3">
-                        Paid {price && <span className="num block text-sm font-normal text-ink-muted">{price}</span>}
+                        Paid
                     </th>
                 </tr>
             </thead>
