@@ -166,6 +166,11 @@ Options move only for General Studies questions without `keep_option_order`.
 the sums in `packages/shared/src/paper.ts`, so a paper the screen accepts can be drawn. Difficulty and PYQ mix are about
 the General Studies questions; current affairs are added only when the learner asks, from the months they choose.
 
+**Wrong answers and revision** have no General Studies version: every submitted answer goes through `recordOutcomes`, as
+current affairs do. Revision takes a `subject`, which filters what is due, what is coming, weak topics and saved
+mistakes. **Practice → General Studies → Your performance** (`/api/stats/gs`) counts timed tests only, so practising the
+same mistakes again does not raise the figures.
+
 **Static vs smart tests.** A static test is a fixed, ordered list. A smart test stores a *filter*
 (labels, status, difficulty, ordering, size) and draws a fresh set every attempt.
 

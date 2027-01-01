@@ -24,7 +24,8 @@ export function RevisionSessionPage() {
     const queryClient = useQueryClient();
     const [params] = useSearchParams();
     const topic = params.get('topic');
-    const scope = topic ? `?topic=${encodeURIComponent(topic)}` : params.has('priority') ? '?priority=1' : '';
+    const subject = params.get('subject');
+    const scope = `?${params}`;
 
     const [round, setRound] = useState(0);
     const [index, setIndex] = useState(0);
@@ -49,7 +50,8 @@ export function RevisionSessionPage() {
         [queryClient],
     );
 
-    const close = () => navigate('/review');
+    const back = subject ? `/review?subject=${subject}` : '/review';
+    const close = () => navigate(back);
     const onDone = useCallback((isCorrect: boolean, intervalDays: number | undefined) => {
         setTally((t) => ({
             correct: t.correct + (isCorrect ? 1 : 0),
@@ -106,7 +108,8 @@ export function RevisionSessionPage() {
         <main className="mx-auto w-full max-w-[752px] px-4 py-6 lg:py-12">
             <Finished
                 tally={tally}
-                scope={{ topic, priority: params.has('priority') }}
+                scope={{ subject, topic, priority: params.has('priority') }}
+                back={back}
                 onContinue={() => {
                     setIndex(0);
                     setTally({ correct: 0, wrong: 0, tomorrow: 0 });
@@ -319,15 +322,17 @@ function returnsIn(days: number): string {
 function Finished({
     tally,
     scope,
+    back,
     onContinue,
 }: {
     tally: { correct: number; wrong: number; tomorrow: number };
-    scope: { topic: string | null; priority: boolean };
+    scope: { subject: string | null; topic: string | null; priority: boolean };
+    back: string;
     onContinue: () => void;
 }) {
     const navigate = useNavigate();
     // Its own key, so the count is never one cached before the session.
-    const { data } = useQuery({ queryKey: ['review-left'], queryFn: api.reviews.summary, staleTime: 0, gcTime: 0 });
+    const { data } = useQuery({ queryKey: ['review-left'], queryFn: () => api.reviews.summary(scope.subject), staleTime: 0, gcTime: 0 });
 
     const total = tally.correct + tally.wrong;
     const due = !data
@@ -377,7 +382,7 @@ function Finished({
                 <Button variant={left > 0 ? 'secondary' : 'primary'} onClick={() => navigate('/')}>
                     Home
                 </Button>
-                <Button variant="ghost" onClick={() => navigate('/review')}>
+                <Button variant="ghost" onClick={() => navigate(back)}>
                     Back to Revision
                 </Button>
             </div>

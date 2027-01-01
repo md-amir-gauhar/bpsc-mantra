@@ -45,8 +45,8 @@ function Everything() {
     const navigate = useNavigate();
     const limits = useLimits();
     const dashboard = useQuery({ queryKey: ['dashboard'], queryFn: api.stats.dashboard, staleTime: 0 });
-    const summary = useQuery({ queryKey: ['review-summary'], queryFn: api.reviews.summary, staleTime: 0 });
-    const forecast = useQuery({ queryKey: ['forecast'], queryFn: api.reviews.forecast, staleTime: 0 });
+    const summary = useQuery({ queryKey: ['review-summary'], queryFn: () => api.reviews.summary(), staleTime: 0 });
+    const forecast = useQuery({ queryKey: ['forecast'], queryFn: () => api.reviews.forecast(), staleTime: 0 });
 
     if (dashboard.isLoading) return <ProgressSkeleton />;
 

@@ -24,7 +24,7 @@ export function DashboardPage() {
     const isAdmin = useMe().data?.user.isAdmin;
 
     const { data, isLoading, error, refetch } = useQuery({ queryKey: ['dashboard'], queryFn: api.stats.dashboard });
-    const revision = useQuery({ queryKey: ['review-summary'], queryFn: api.reviews.summary, staleTime: 0 });
+    const revision = useQuery({ queryKey: ['review-summary'], queryFn: () => api.reviews.summary(), staleTime: 0 });
 
     if (isLoading) return <HomeSkeleton />;
     if (!data) {

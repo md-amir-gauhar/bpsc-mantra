@@ -26,7 +26,7 @@ import {
 import { db } from '../db.ts';
 import { drawFullGsTest, drawGsTest } from '../lib/gs-paper.ts';
 import { bumpMagazineSrs } from '../lib/magazines.ts';
-import { bookmarked, bookmarkJoin, labelOf, selectQuestions } from '../lib/questions.ts';
+import { askedIn, bookmarked, bookmarkJoin, labelOf, selectQuestions } from '../lib/questions.ts';
 import { activityToday, limitsFor, needsPro } from '../lib/plans.ts';
 import { recordOutcomes } from '../lib/review.ts';
 import { router } from '../router.ts';
@@ -48,7 +48,7 @@ function toShown(row: Loaded, order: string | undefined) {
         correctKey: showKey(order, row.correctKey),
         explanation: row.explanation,
         /** The real exam it was asked in. */
-        pyq: row.questionType === 'direct_pyq' && row.pyqExam ? { exam: row.pyqExam, year: row.pyqYear } : null,
+        pyq: askedIn(row),
     };
 }
 

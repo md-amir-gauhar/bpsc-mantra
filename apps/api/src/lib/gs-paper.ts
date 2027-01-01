@@ -21,7 +21,7 @@ import {
 import { db } from '../db.ts';
 import { CATALOG_OWNER_ID, practisable } from './catalog.ts';
 import { getGsSettings, gsConfig } from './gs-settings.ts';
-import { labelOf, learnerReviewJoin } from './questions.ts';
+import { hasLabel, labelOf, learnerReviewJoin } from './questions.ts';
 
 /** What the learner can choose from, counted by everything they can choose. */
 export async function gsOverview(ownerId: string) {
@@ -106,9 +106,6 @@ async function labelNamed(id: string, group: 'subject' | 'topic') {
     return label.name;
 }
 
-const has = (labelId: string) =>
-    sql`EXISTS (SELECT 1 FROM ${questionLabels} WHERE ${questionLabels.questionId} = ${questions.id} AND ${questionLabels.labelId} = ${labelId})`;
-
 /** Draws a subject test exactly as asked, or refuses and says what is missing. */
 export async function drawGsTest(ownerId: string, { subjectId, sectionId, difficulty, size, mix }: GsTest) {
     const subject = await labelNamed(subjectId, 'subject');
@@ -120,8 +117,8 @@ export async function drawGsTest(ownerId: string, { subjectId, sectionId, diffic
             ownerId,
             and(
                 isNotNull(questions.questionType),
-                has(subjectId),
-                sectionId ? has(sectionId) : undefined,
+                hasLabel(subjectId),
+                sectionId ? hasLabel(sectionId) : undefined,
                 difficulty ? eq(questions.difficulty, difficulty) : undefined,
             ),
         ),

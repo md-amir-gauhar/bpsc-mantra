@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { examMinutes, shortOf, shortText } from '@mantra/shared';
 import { api } from '@/lib/api';
@@ -27,7 +27,8 @@ export function GeneralStudiesPage() {
 function Subjects() {
     const navigate = useNavigate();
     const isAdmin = useMe().data?.user.isAdmin;
-    const [open, setOpen] = useState<GsSubjectNode | null>(null);
+    // In the address, so that the performance page can point at a weak subject.
+    const [params, setParams] = useSearchParams();
     const { data, error, isLoading, refetch } = useQuery({ queryKey: ['gs'], queryFn: api.gs, staleTime: 0 });
 
     if (isLoading) return <GsSkeleton />;
@@ -46,6 +47,7 @@ function Subjects() {
         );
     }
 
+    const open = data.subjects.find(({ id }) => id === params.get('subject'));
     return (
         <>
             <WithTicket ticket={<FullLength gs={data} />}>
@@ -58,12 +60,27 @@ function Subjects() {
                                 plural(totalOf(data.counts.filter(({ subjectId }) => subjectId === subject.id)), 'question'),
                                 ...subject.sections.map(({ name }) => name),
                             ].join(', ')}
-                            onClick={() => setOpen(subject)}
+                            onClick={() => setParams({ subject: subject.id }, { replace: true })}
                         />
                     ))}
                 </Section>
+                <Section rows title="How you are doing">
+                    <DrillRow
+                        title="Your performance"
+                        detail="Accuracy and time in each subject, and your latest tests"
+                        onClick={() => navigate('/practice/general-studies/performance')}
+                    />
+                </Section>
             </WithTicket>
-            {open && <Setup key={open.id} subject={open} gs={data} onClose={() => setOpen(null)} />}
+            {open && (
+                <Setup
+                    key={open.id}
+                    subject={open}
+                    part={params.get('part')}
+                    gs={data}
+                    onClose={() => setParams({}, { replace: true })}
+                />
+            )}
         </>
     );
 }
@@ -107,12 +124,25 @@ const SIZES = [10, 20, 50, 100];
 const USUAL_SIZE = 20;
 
 /** Everything has a sensible answer already, so a learner can press Start at once. */
-function Setup({ subject, gs: { counts, settings }, onClose }: { subject: GsSubjectNode; gs: GsOverview; onClose: () => void }) {
+function Setup({
+    subject,
+    part,
+    gs: { counts, settings },
+    onClose,
+}: {
+    subject: GsSubjectNode;
+    /** The part to start with. */
+    part: string | null;
+    gs: GsOverview;
+    onClose: () => void;
+}) {
     const start = useStartAttempt();
     const inSubject = counts.filter(({ subjectId }) => subjectId === subject.id);
 
-    const [sectionId, setSectionId] = useState('');
-    const [size, setSize] = useState(Math.min(USUAL_SIZE, totalOf(inSubject)));
+    const [sectionId, setSectionId] = useState(subject.sections.find(({ id }) => id === part)?.id ?? '');
+    const [size, setSize] = useState(
+        Math.min(USUAL_SIZE, totalOf(inSubject.filter((count) => !sectionId || count.sectionId === sectionId))),
+    );
     const [kind, setKind] = useState(USUAL_KIND);
 
     const inSection = inSubject.filter((count) => !sectionId || count.sectionId === sectionId);

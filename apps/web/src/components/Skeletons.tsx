@@ -296,6 +296,7 @@ export function ReaderSkeleton() {
 export function RevisionSkeleton() {
     return (
         <Loading>
+            <span className="mb-5 block h-14 rounded-control border lg:mb-6 lg:max-w-sm" />
             <WithTicket ticket={<TicketBone facts button />}>
             <BoneCard>
                 <Switcher parts={3} className="rounded-b-none rounded-t-card border-b" />
@@ -396,6 +397,24 @@ export function GsSkeleton() {
             <WithTicket ticket={<TicketBone facts button />}>
                 <Block rows>
                     <Rows count={6} />
+                </Block>
+            </WithTicket>
+        </Loading>
+    );
+}
+
+export function GsPerformanceSkeleton() {
+    return (
+        <Loading>
+            <WithTicket ticket={<TicketBone facts />}>
+                <Block>
+                    <Line bar="w-11/12" />
+                    <Line className="mb-4" bar="w-3/5" />
+                    <Switcher parts={2} className="mb-5" />
+                    <Bars count={4} />
+                </Block>
+                <Block rows>
+                    <Rows count={3} />
                 </Block>
             </WithTicket>
         </Loading>

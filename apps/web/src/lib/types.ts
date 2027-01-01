@@ -207,6 +207,7 @@ export interface RevisionQuestion {
     explanation: string | null;
     note: string | null;
     bookmarked: boolean;
+    pyq: Pyq | null;
     subject: string | null;
     topic: string | null;
     /** Why it is in the queue, from recorded answers. */
@@ -254,8 +255,19 @@ export interface RevisionTopic {
     oldestReviewedAt: string | null;
 }
 
+export interface RevisionSubject {
+    id: string;
+    name: string;
+    due: number;
+    mistakes: number;
+}
+
+/** Of every subject, or of the one that was asked for. `subjects` always lists them all. */
 export interface RevisionSummary {
+    subjects: RevisionSubject[];
     practised: number;
+    /** Answered wrong at least once. */
+    mistakes: number;
     due: number;
     overdue: number;
     priority: number;
@@ -275,6 +287,24 @@ export interface TopicProgress {
     /** In the last four weeks. */
     recentAnswers: number;
     recentCorrect: number;
+}
+
+/** From timed General Studies tests only. */
+export interface GsTopic extends TopicProgress {
+    /** The subject itself, or the one its part belongs to. */
+    subjectId: string;
+    blank: number;
+    timeMs: number;
+}
+
+export interface GsPerformance {
+    total: { tests: number; answers: number; correct: number; blank: number; timeMs: number };
+    tests: { id: string; testTitle: string; submittedAt: string; score: number; maxScore: number }[];
+    topics: GsTopic[];
+    kinds: (
+        | { of: 'difficulty'; value: Difficulty; answers: number; correct: number }
+        | { of: 'type'; value: QuestionType; answers: number; correct: number }
+    )[];
 }
 
 export interface Dashboard {

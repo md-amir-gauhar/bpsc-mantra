@@ -12,6 +12,7 @@ import type {
     Dashboard,
     EarlierAttempt,
     GsOverview,
+    GsPerformance,
     LabelGroupNode,
     MagazineFile,
     MagazineSummary,
@@ -285,16 +286,17 @@ export const api = {
     },
 
     reviews: {
-        /** `scope` is the query string of the session page: `topic`, `priority`, or nothing for all. */
+        /** `scope` is the query string of the session page: `subject`, `topic`, `priority`, or nothing for all. */
         queue: (scope: string) => get<{ questions: RevisionQuestion[] }>(`/api/reviews/queue${scope}`),
-        summary: () => get<RevisionSummary>('/api/reviews/summary'),
+        summary: (subject?: string | null) => get<RevisionSummary>(`/api/reviews/summary${subject ? `?subject=${subject}` : ''}`),
         grade: (body: { questionId: string; selectedKey: string; timeSpentMs: number; confidence?: Confidence }) =>
             post<{
                 isCorrect: boolean;
                 correctKey: string;
                 recorded: { grade: string; intervalDays: number; intervalLabel: string; state: string } | null;
             }>('/api/reviews/grade', body),
-        forecast: () => get<{ forecast: { day: string; count: number }[]; overdue: number }>('/api/reviews/forecast'),
+        forecast: (subject?: string | null) =>
+            get<{ forecast: { day: string; count: number }[]; overdue: number }>(`/api/reviews/forecast${subject ? `?subject=${subject}` : ''}`),
         retention: () =>
             get<{ curve: { bucket: string; reviews: number; recalled: number; retention: number }[] }>(
                 '/api/reviews/retention',
@@ -304,6 +306,7 @@ export const api = {
     stats: {
         dashboard: () => get<Dashboard>('/api/stats/dashboard'),
         topics: () => get<{ topics: TopicProgress[] }>('/api/stats/topics'),
+        gs: () => get<GsPerformance>('/api/stats/gs'),
         timing: () =>
             get<{ points: { questionId: string; stem: string; avgTimeMs: number; accuracy: number; timesAnswered: number }[] }>(
                 '/api/stats/timing',

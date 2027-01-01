@@ -23,7 +23,7 @@ import {
 import { db } from '../db.ts';
 import { activityToday, limitsFor } from './plans.ts';
 import { practisable } from './catalog.ts';
-import { bookmarked, bookmarkJoin, labelOf } from './questions.ts';
+import { askedIn, bookmarked, bookmarkJoin, hasLabel, labelOf } from './questions.ts';
 
 /** One question left open for an hour should not inflate the time estimate. */
 const MAX_ANSWER_MS = 120_000;
@@ -62,6 +62,7 @@ const sessionLimit = (user: User, done: number) => revisionSession(limitsFor(use
 export interface QueueScope {
     /** A topic from the summary, or `none` for questions without one. */
     topic?: string;
+    subject?: string;
     priority?: boolean;
     limit?: number;
 }
@@ -85,6 +86,9 @@ export async function selectRevisionQueue(user: User, scope: QueueScope) {
             bookmarked,
             subject: subjectName,
             topicId,
+            questionType: questions.questionType,
+            pyqExam: questions.pyqExam,
+            pyqYear: questions.pyqYear,
             state: reviewStates,
         })
         .from(reviewStates)
@@ -104,6 +108,7 @@ export async function selectRevisionQueue(user: User, scope: QueueScope) {
                     : scope.topic === 'none'
                         ? sql`${topicId} IS NULL`
                         : sql`${topicId} = ${scope.topic}`,
+                scope.subject ? hasLabel(scope.subject) : undefined,
                 scope.priority ? isPriority(user.id) : undefined,
             ),
         )
@@ -129,8 +134,9 @@ export async function selectRevisionQueue(user: User, scope: QueueScope) {
     const now = new Date();
     const day = (date: Date) => formatDay(date, user.timezone);
 
-    return rows.map(({ state, topicId: topic, ...question }) => ({
+    return rows.map(({ state, topicId: topic, questionType, pyqExam, pyqYear, ...question }) => ({
         ...question,
+        pyq: askedIn({ questionType, pyqExam, pyqYear }),
         topic: topic ? (names.get(topic) ?? null) : null,
         reason: revisionReason({
             last: lastById.get(question.id) ?? null,
@@ -143,16 +149,38 @@ export async function selectRevisionQueue(user: User, scope: QueueScope) {
     }));
 }
 
+const mistake = sql`${reviewStates.timesCorrect} < ${reviewStates.reps}`;
+
+/** Every subject the learner has practised, to choose one from. */
+function practisedSubjects(ownerId: string) {
+    return db
+        .select({
+            id: labels.id,
+            name: labels.name,
+            due: sql<number>`(count(*) FILTER (WHERE ${isDue}))::int`,
+            mistakes: sql<number>`(count(*) FILTER (WHERE ${mistake}))::int`,
+        })
+        .from(reviewStates)
+        .innerJoin(questions, eq(questions.id, reviewStates.questionId))
+        .innerJoin(questionLabels, eq(questionLabels.questionId, questions.id))
+        .innerJoin(labels, eq(labels.id, questionLabels.labelId))
+        .innerJoin(labelGroups, and(eq(labelGroups.id, labels.groupId), sql`lower(${labelGroups.name}) = 'subject'`))
+        .where(and(eq(reviewStates.ownerId, ownerId), practisable(ownerId)))
+        .groupBy(labels.id)
+        .orderBy(labels.name);
+}
+
 /** Everything the Smart Revision page needs: what is due, by topic, and how long it should take. */
-export async function revisionSummary(user: User) {
+export async function revisionSummary(user: User, subject?: string) {
     const today = startOfDay(formatDay(new Date(), user.timezone), user.timezone).toISOString();
 
-    const [groups, { reviewsDone: doneToday }] = await Promise.all([
+    const [groups, { reviewsDone: doneToday }, subjects] = await Promise.all([
         db
             .select({
                 topicId,
                 subject: sql<string | null>`min(${subjectName})`,
                 practised: sql<number>`count(*)::int`,
+                mistakes: sql<number>`(count(*) FILTER (WHERE ${mistake}))::int`,
                 due: sql<number>`(count(*) FILTER (WHERE ${isDue}))::int`,
                 overdue: sql<number>`(count(*) FILTER (WHERE ${reviewStates.dueAt} < ${today}::timestamptz))::int`,
                 priority: sql<number>`(count(*) FILTER (WHERE ${isDue} AND ${isPriority(user.id)}))::int`,
@@ -168,20 +196,23 @@ export async function revisionSummary(user: User) {
             })
             .from(reviewStates)
             .innerJoin(questions, eq(questions.id, reviewStates.questionId))
-            .where(and(eq(reviewStates.ownerId, user.id), practisable(user.id)))
+            .where(and(eq(reviewStates.ownerId, user.id), practisable(user.id), subject ? hasLabel(subject) : undefined))
             .groupBy(sql`1`),
         activityToday(user),
+        practisedSubjects(user.id),
     ]);
 
     const names = await topicNames(groups.map((group) => group.topicId));
-    const total = (key: 'practised' | 'due' | 'overdue' | 'priority' | 'answers' | 'timeMs') =>
+    const total = (key: 'practised' | 'mistakes' | 'due' | 'overdue' | 'priority' | 'answers' | 'timeMs') =>
         groups.reduce((sum, group) => sum + (group[key] ?? 0), 0);
 
     const answers = total('answers');
     const msPerQuestion = answers > 0 ? total('timeMs') / answers : DEFAULT_MEDIAN_MS;
 
     return {
+        subjects,
         practised: total('practised'),
+        mistakes: total('mistakes'),
         due: total('due'),
         overdue: total('overdue'),
         priority: total('priority'),

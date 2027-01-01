@@ -32,6 +32,13 @@ export function labelOf(group: 'subject' | 'topic', column: typeof labels.id | t
     )`;
 }
 
+export const hasLabel = (labelId: string) =>
+    sql`EXISTS (SELECT 1 FROM ${questionLabels} WHERE ${questionLabels.questionId} = ${questions.id} AND ${questionLabels.labelId} = ${labelId})`;
+
+/** The exam and year, for a question that was asked in a real one. */
+export const askedIn = ({ questionType, pyqExam, pyqYear }: Pick<typeof questions.$inferSelect, 'questionType' | 'pyqExam' | 'pyqYear'>) =>
+    questionType === 'direct_pyq' && pyqExam ? { exam: pyqExam, year: pyqYear } : null;
+
 export type QuestionRow = {
     id: string;
     stem: string;

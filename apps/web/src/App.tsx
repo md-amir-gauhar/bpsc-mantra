@@ -6,6 +6,7 @@ import { AdminSkeleton, ProgressSkeleton, QuestionSkeleton, ReaderSkeleton } fro
 import { DashboardPage } from '@/pages/DashboardPage';
 import { LandingPage } from '@/pages/LandingPage';
 import { FullGsTestPage } from '@/pages/FullGsTestPage';
+import { GsPerformancePage } from '@/pages/GsPerformancePage';
 import { GeneralStudiesPage } from '@/pages/GeneralStudiesPage';
 import { LibraryPage } from '@/pages/LibraryPage';
 import { LoginPage } from '@/pages/LoginPage';
@@ -148,6 +149,7 @@ export function App() {
                     <Route index element={<PracticePage />} />
                     <Route path="general-studies" element={<GeneralStudiesPage />} />
                     <Route path="general-studies/full" element={<FullGsTestPage />} />
+                    <Route path="general-studies/performance" element={<GsPerformancePage />} />
                     <Route path="questions" element={<LibraryPage />} />
                     <Route path="current-affairs" element={<MagazinesPage />} />
                 </Route>
