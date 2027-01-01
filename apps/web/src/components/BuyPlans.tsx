@@ -200,24 +200,26 @@ const STATUS: Record<PaymentStatus, { label: string; tone: 'neutral' | 'good' | 
     refunded: { label: 'Refunded', tone: 'neutral' },
 };
 
-/** `about` is who paid, on the admin page. */
-export function PaymentRow({ payment, about }: { payment: Payment; about?: ReactNode }) {
-    const { label, tone } = STATUS[payment.status];
+/** `given` is for a plan that an admin gave free: it ends, where a bought one is refunded. */
+export function paymentStatus({ status, given }: Pick<Payment, 'status'> & { given?: boolean }) {
+    if (!given) return STATUS[status];
+    return status === 'paid' ? ({ label: 'Given free', tone: 'good' } as const) : ({ label: 'Taken back', tone: 'neutral' } as const);
+}
+
+function PaymentRow({ payment }: { payment: Payment }) {
+    const { label, tone } = paymentStatus(payment);
     return (
         <li className="flex items-start justify-between gap-4 px-4 py-3">
-            <div className={cn('min-w-0 flex-1', about && 'gap-x-6 lg:grid lg:grid-cols-2')}>
-                {about}
-                <div className="min-w-0">
-                    <p className={cn('leading-snug [overflow-wrap:anywhere]', !about && 'font-semibold')}>{payment.planName}</p>
-                    <p className="text-sm text-ink-muted [overflow-wrap:anywhere]">
-                        {dayName(payment.paidAt ?? payment.createdAt)}
-                        {payment.status === 'failed' && payment.failureReason && `. ${payment.failureReason}`}
-                        {payment.status === 'paid' && payment.refundedPaise > 0 && `. ${rupees(payment.refundedPaise)} returned.`}
-                    </p>
-                </div>
+            <div className="min-w-0 flex-1">
+                <p className="font-semibold leading-snug [overflow-wrap:anywhere]">{payment.planName}</p>
+                <p className="text-sm text-ink-muted [overflow-wrap:anywhere]">
+                    {dayName(payment.paidAt ?? payment.createdAt)}
+                    {payment.status === 'failed' && payment.failureReason && `. ${payment.failureReason}`}
+                    {payment.status === 'paid' && payment.refundedPaise > 0 && `. ${rupees(payment.refundedPaise)} returned.`}
+                </p>
             </div>
-            <div className={cn('shrink-0 text-right', about && 'lg:w-32')}>
-                <p className="num font-semibold leading-snug">{rupees(payment.amountPaise)}</p>
+            <div className="shrink-0 text-right">
+                <p className="num font-semibold leading-snug">{payment.given ? 'Free' : rupees(payment.amountPaise)}</p>
                 <Badge tone={tone} className="mt-1">
                     {label}
                 </Badge>

@@ -676,7 +676,7 @@ export function SetupSkeleton() {
 export function OverviewSkeleton() {
     return (
         <Loading className="space-y-8">
-            {['w-16', 'w-28'].map((title) => (
+            {['w-20', 'w-16', 'w-28'].map((title) => (
                 <div key={title}>
                     <Line className={cn('mb-3', heading)} bar={title} />
                     <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-6">
@@ -693,20 +693,15 @@ export function OverviewSkeleton() {
     );
 }
 
-/** The admin area itself, before its tabs are known. */
+/** The admin area, before it is known whether this is an admin. It gives no hint of what is inside. */
 export function AdminSkeleton() {
     return (
-        <Page
-            tabs={
-                <div className="flex h-24 items-center gap-6">
-                    {['w-20', 'w-12', 'w-12', 'w-20'].map((width, i) => (
-                        <span key={i} className={cn('mb-12 h-4 rounded-[4px] bg-bone', width)} />
-                    ))}
-                </div>
-            }
-        >
-            <TableSkeleton rows={4} />
-        </Page>
+        <div className="lg:pl-60">
+            <div className="h-14 lg:hidden" />
+            <Page>
+                <TableSkeleton rows={4} />
+            </Page>
+        </div>
     );
 }
 

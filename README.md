@@ -108,7 +108,7 @@ Before selling, put the name, email, phone and address of whoever runs the site 
 4. `vercel-setup.mjs` updates the live database and asks for the key and both secrets.
 5. Deploy. When you want to start selling, set `PLAN_LIMITS` to `true` in Vercel and deploy once more, since a changed setting only
    counts from the next deploy. From then on, everyone without a plan is held to the free limits.
-6. Buy a plan yourself and refund it, to see that both reach **Admin → Plans**.
+6. Buy a plan yourself and refund it, to see that both reach **Admin → Orders**.
 
 Leave Razorpay's offers and customer-paid fees off: a payment counts only if it is exactly the price of the plan.
 
@@ -123,7 +123,7 @@ A free test does not use up the day's free practice.
 
 By default everyone has everything. With `PLAN_LIMITS=true` in the API environment, free accounts are
 held to the daily limits in `packages/shared/src/limits.ts`; learners can buy plans, and admins can give full access in **Admin → Users**.
-Only admins see **Admin**, where they manage users, questions, topics, tests and uploads. Hiding a question
+Only admins see **Admin**, where they manage users, orders, plans, questions, topics, tests and uploads. Hiding a question
 takes it out of practice and revision but keeps past results; deleting it deletes those answers too. Admins
 cannot see a learner's answers or scores.
 Existing personal content stays private, and new smart tests, attempts, bookmarks and review
@@ -137,6 +137,13 @@ UPDATE users SET is_admin = TRUE WHERE firebase_uid = '<first-admin-firebase-uid
 ```
 
 In **Admin → Users**, that admin can then make other users admins, once they have signed in.
+
+Admin access is checked on the server for every address under `/api/admin`, from the database each time, so taking it away works
+at once. `admin-guard-test.ts` tries every one of those addresses as a visitor, a learner, a former admin and a blocked admin.
+**Admin → Log** lists what admins changed.
+
+**Deleting an account** (from a user's page) removes their answers, progress and Google sign-in record for good. What they paid
+stays under **Admin → Orders** without their name or email. Razorpay and Google keep their own records.
 
 ### Databases
 

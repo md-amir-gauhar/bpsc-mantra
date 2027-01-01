@@ -627,6 +627,25 @@ export const payments = pgTable(
     ],
 );
 
+/* --------------------------------------------------------------- admin log */
+
+/** What admins changed. Plain words and no links to other tables, so a line outlives what it is about. */
+export const adminLog = pgTable(
+    'admin_log',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        adminId: uuid('admin_id').notNull(),
+        adminEmail: text('admin_email').notNull(),
+        did: text('did').notNull(),
+        /** Whose account, or which plan. */
+        about: text('about'),
+        /** The account it is about, so that its email can be taken out when the account is deleted. */
+        userId: uuid('user_id'),
+        createdAt,
+    },
+    (t) => [index('admin_log_created_idx').on(t.createdAt)],
+);
+
 /* -------------------------------------------------------------- relations */
 
 export const usersRelations = relations(users, ({ many }) => ({

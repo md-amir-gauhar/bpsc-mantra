@@ -1,18 +1,22 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ApiError } from '@/lib/api';
-import { PageTabs, Button, Card, Input, Modal, Page } from '@/components/ui';
+import { Button, Card, Input, Modal, Page } from '@/components/ui';
 
 /** An admin change. Learner pages show the same content, so everything is fetched again. */
-export function useAdminAction<Input>(run: (input: Input) => Promise<unknown>, done: (input: Input) => string, after?: () => void) {
+export function useAdminAction<Input, Result>(
+    run: (input: Input) => Promise<Result>,
+    done: (input: Input, result: Result) => string,
+    after?: () => void,
+) {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: run,
-        onSuccess: (_, input) => {
+        onSuccess: (result, input) => {
             void queryClient.invalidateQueries();
-            toast.success(done(input));
+            toast.success(done(input, result));
             after?.();
         },
         onError: (error) =>
@@ -20,19 +24,8 @@ export function useAdminAction<Input>(run: (input: Input) => Promise<unknown>, d
     });
 }
 
-const TABS = [
-    { to: '/admin', label: 'Overview' },
-    { to: '/admin/users', label: 'Users' },
-    { to: '/admin/plans', label: 'Plans' },
-    { to: '/admin/questions', label: 'Questions' },
-    { to: '/admin/topics', label: 'Topics' },
-    { to: '/admin/tests', label: 'Tests' },
-    { to: '/admin/uploads', label: 'Uploads' },
-];
-
-/** The tabs come first here, so they stay put however long the note under a title is. */
-export function AdminPage(props: { title: string; note?: ReactNode; action?: ReactNode; children: ReactNode }) {
-    return <Page back={<div className="pb-3 lg:pb-5"><PageTabs label="Admin" tabs={TABS} /></div>} className="space-y-6" {...props} />;
+export function AdminPage(props: { back?: ReactNode; title: string; note?: ReactNode; action?: ReactNode; children: ReactNode }) {
+    return <Page className="space-y-6" {...props} />;
 }
 
 /** Search and filters, above the list they change. */
@@ -66,16 +59,17 @@ export function useAsk() {
     return { ask, dialog };
 }
 
-export function SureButtons({ action, no = 'Cancel', busy, onYes, onNo }: {
+export function SureButtons({ action, no = 'Cancel', busy, disabled, onYes, onNo }: {
     action: string;
     no?: string;
     busy?: boolean;
+    disabled?: boolean;
     onYes: () => void;
     onNo: () => void;
 }) {
     return (
         <div className="flex flex-col gap-2 sm:flex-row-reverse">
-            <Button type="button" variant="danger" loading={busy} onClick={onYes}>
+            <Button type="button" variant="danger" loading={busy} disabled={disabled} onClick={onYes}>
                 {action}
             </Button>
             <Button type="button" variant="secondary" onClick={onNo}>
@@ -117,6 +111,10 @@ export function shortDate(iso: string): string {
     return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+export function dateTime(iso: string): string {
+    return new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 /** Search, filter and page live in the address, so links can open a filtered list. Changing a filter starts at page 1. */
 export function useListParams() {
     const [params, setParams] = useSearchParams();
@@ -146,9 +144,19 @@ export function SearchBox({ label, placeholder, value, onSearch }: {
     onSearch: (value: string) => void;
 }) {
     const [typed, setTyped] = useState(value);
+    const sent = useRef(value);
     useEffect(() => {
+        // Changed from outside, such as by a button that clears the filters. Searching the old words again would undo it.
+        if (value !== sent.current) {
+            sent.current = value;
+            setTyped(value);
+            return;
+        }
         if (typed.trim() === value) return;
-        const timer = setTimeout(() => onSearch(typed.trim()), 300);
+        const timer = setTimeout(() => {
+            sent.current = typed.trim();
+            onSearch(sent.current);
+        }, 300);
         return () => clearTimeout(timer);
     });
     return (

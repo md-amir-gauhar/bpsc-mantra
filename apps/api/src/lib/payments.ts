@@ -1,12 +1,32 @@
 import { and, eq } from 'drizzle-orm';
-import { payments, users, type PaymentRow } from '@mantra/db';
+import { payments, users, type PaymentRow, type Transaction } from '@mantra/db';
 import { lastPaidDay } from '@mantra/shared';
 import { invalidateUser } from '../auth.ts';
 import { db } from '../db.ts';
+import { isPerson } from './catalog.ts';
 import { CURRENCY, type RazorpayPayment } from './razorpay.ts';
 
 /** Only from here on does a payment open anything. Nothing but a refund changes it. */
 const isSettled = ({ status }: PaymentRow) => status === 'paid' || status === 'refunded';
+
+/** One learner's payments are handled one at a time. Returns their sign-in id, or undefined when there is no such account. */
+export async function holdLearner(tx: Transaction, id: string): Promise<string | undefined> {
+    const [owner] = await tx.select({ uid: users.firebaseUid }).from(users).where(and(eq(users.id, id), isPerson)).for('no key update');
+    return owner?.uid;
+}
+
+/** Works out the last day of each product again, from everything this learner paid or was given. */
+export async function countPaidTime(tx: Transaction, ownerId: string) {
+    const rows = await tx
+        .select({ paidAt: payments.paidAt, months: payments.months, product: payments.product })
+        .from(payments)
+        .where(and(eq(payments.ownerId, ownerId), eq(payments.status, 'paid')));
+    const paid = rows.map((row) => ({ ...row, paidAt: row.paidAt! }));
+    await tx
+        .update(users)
+        .set({ currentAffairsUntil: lastPaidDay(paid, 'current_affairs'), generalStudiesUntil: lastPaidDay(paid, 'general_studies') })
+        .where(eq(users.id, ownerId));
+}
 
 /**
  * Applies what Razorpay reported about an order, then works out the last day of each product again from all the learner's
@@ -27,15 +47,7 @@ async function report(
         const changes = change(row!);
         if (!changes) return { row: row!, uid: owner!.uid };
         const [updated] = await tx.update(payments).set(changes).where(ours).returning();
-        const rows = await tx
-            .select({ paidAt: payments.paidAt, months: payments.months, product: payments.product })
-            .from(payments)
-            .where(and(eq(payments.ownerId, found.ownerId), eq(payments.status, 'paid')));
-        const paid = rows.map((row) => ({ ...row, paidAt: row.paidAt! }));
-        await tx
-            .update(users)
-            .set({ currentAffairsUntil: lastPaidDay(paid, 'current_affairs'), generalStudiesUntil: lastPaidDay(paid, 'general_studies') })
-            .where(eq(users.id, found.ownerId));
+        await countPaidTime(tx, found.ownerId);
         return { row: updated!, uid: owner!.uid };
     });
     if (!result) return null;

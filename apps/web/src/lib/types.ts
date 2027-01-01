@@ -428,16 +428,38 @@ export interface Payment {
     refundedPaise: number;
     paidAt: string | null;
     createdAt: string;
+    /** An admin gave it free. */
+    given: boolean;
 }
 
 export interface AdminPayment extends Payment {
+    product: PlanProduct;
+    ownerId: string;
     email: string;
+    displayName: string | null;
+    /** The account is gone. The payment is kept without saying whose it was. */
+    deleted: boolean;
+    razorpayOrderId: string | null;
     razorpayPaymentId: string | null;
+}
+
+export interface AdminLogEntry {
+    id: string;
+    by: string;
+    did: string;
+    about: string | null;
+    createdAt: string;
 }
 
 export interface AdminOverview {
     users: { total: number; newThisWeek: number; activeThisWeek: number; blocked: number };
     questions: { live: number; hidden: number; noTopic: number; noExplanation: number };
+    sales: { todayPaise: number; monthPaise: number; monthOrders: number };
+    /** Paid more than a day ago, and still not confirmed. */
+    stuckPayments: number;
+    days: { day: string; users: number; learners: number; paise: number }[];
+    /** What is switched on for this server. */
+    setup: { selling: boolean; payments: boolean; reminders: boolean; files: boolean };
 }
 
 export interface AdminQuestion {
