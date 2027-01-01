@@ -2,13 +2,14 @@ import { zValidator } from '@hono/zod-validator';
 import { and, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
-import { attemptAnswers, attempts, bookmarks, labels, questions, testQuestions, tests, type User } from '@mantra/db';
+import { attemptAnswers, attempts, bookmarks, dailyActivity, freeTries, labels, questions, testQuestions, tests, type User } from '@mantra/db';
 import {
     attemptModeSchema,
     attemptStartSchema,
     attemptSubmitSchema,
     attemptSyncSchema,
     DEFAULT_TEST_CONFIG,
+    formatDay,
     hashToSeed,
     NOT_ATTEMPTED,
     optionOrder,
@@ -28,7 +29,7 @@ import { db } from '../db.ts';
 import { drawFullGsTest, drawGsTest } from '../lib/gs-paper.ts';
 import { bumpMagazineSrs } from '../lib/magazines.ts';
 import { askedIn, bookmarked, bookmarkJoin, labelOf, productOf, selectQuestions } from '../lib/questions.ts';
-import { accessOf, activityToday, freeLeft, lackedBy, needsPlan, productsOf } from '../lib/plans.ts';
+import { accessOf, activityToday, freeLeft, lackedBy, needsPlan, productsOf, takeFreeTry } from '../lib/plans.ts';
 import { recordOutcomes } from '../lib/review.ts';
 import { router } from '../router.ts';
 import { practisable, visibleContent } from '../lib/catalog.ts';
@@ -231,8 +232,9 @@ export const attemptsRoute = router()
         const user = c.get('user');
         const body = c.req.valid('json');
         const isGsTest = 'gs' in body || 'gsFull' in body;
-        if (isGsTest) needsPlan(user, 'General Studies tests are part of the General Studies plan.', 'general_studies');
-        else if (body.mode === 'exam') needsPlan(user, 'Mock tests come with any paid plan.');
+        // Without the plan, the first of each kind is free.
+        const freeTry = !isGsTest || accessOf(user).general_studies ? null : 'gs' in body ? 'subject_test' : 'full_test';
+        if (!isGsTest && body.mode === 'exam') needsPlan(user, 'Mock tests come with any paid plan.');
         const products = body.mode === 'exam' ? productsOf(user) : undefined;
 
         const set =
@@ -257,24 +259,28 @@ export const attemptsRoute = router()
         // Only General Studies uploads say whether the options may move.
         const shufflable = set.config.shuffleOptions ? rows.filter((row) => row.questionType && !row.keepOptionOrder) : [];
 
-        const [attempt] = await db
-            .insert(attempts)
-            .values({
-                ownerId: user.id,
-                testId: set.testId,
-                // Part of a month does not count as having gone through the month.
-                magazineId: set.magazineIds.length === 1 && order.length === shuffled.length ? set.magazineIds[0] : null,
-                testTitle: set.title,
-                mode: body.mode,
-                state: 'in_progress',
-                config: set.config,
-                questionOrder: order,
-                optionOrder: Object.fromEntries(
-                    shufflable.map((row) => [row.id, optionOrder(row.options.map(({ key }) => key), hashToSeed(`${seed}:${row.id}`))]),
-                ),
-                seed: seed | 0,
-            })
-            .returning();
+        const attempt = await db.transaction(async (tx) => {
+            const [created] = await tx
+                .insert(attempts)
+                .values({
+                    ownerId: user.id,
+                    testId: set.testId,
+                    // Part of a month does not count as having gone through the month.
+                    magazineId: set.magazineIds.length === 1 && order.length === shuffled.length ? set.magazineIds[0] : null,
+                    testTitle: set.title,
+                    mode: body.mode,
+                    state: 'in_progress',
+                    config: set.config,
+                    questionOrder: order,
+                    optionOrder: Object.fromEntries(
+                        shufflable.map((row) => [row.id, optionOrder(row.options.map(({ key }) => key), hashToSeed(`${seed}:${row.id}`))]),
+                    ),
+                    seed: seed | 0,
+                })
+                .returning();
+            if (created && freeTry) await takeFreeTry(tx, user, freeTry, { attemptId: created.id });
+            return created;
+        });
 
         if (!attempt) throw new HTTPException(500, { message: 'Could not start attempt' });
 
@@ -386,6 +392,7 @@ export const attemptsRoute = router()
                 .select({
                     id: questions.id,
                     correctKey: questions.correctKey,
+                    questionType: questions.questionType,
                 })
                 .from(questions)
                 .where(and(visibleContent(questions.ownerId, user.id), inArray(questions.id, attempt.questionOrder)));
@@ -463,6 +470,18 @@ export const attemptsRoute = router()
                 'attempt',
                 { now, examDate: user.examDate, timeZone: user.timezone },
             );
+
+            const [free] = await tx.select({ kind: freeTries.kind }).from(freeTries).where(eq(freeTries.attemptId, id));
+            if (free) {
+                // Only answers that would have used up free practice.
+                const lacked = new Set(rows.filter((row) => !accessOf(user)[productOf(row)]).map((row) => row.id));
+                await tx
+                    .update(dailyActivity)
+                    .set({
+                        freeTestAnswered: sql`${dailyActivity.freeTestAnswered} + ${seen.filter((g) => lacked.has(g.questionId)).length}`,
+                    })
+                    .where(and(eq(dailyActivity.ownerId, user.id), eq(dailyActivity.day, formatDay(now, user.timezone))));
+            }
 
             const [updated] = await tx
                 .update(attempts)

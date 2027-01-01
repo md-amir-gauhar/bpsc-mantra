@@ -11,6 +11,7 @@ const RECOMMENDED_MONTHS = 3;
 
 const FEATURES: Record<PlanProduct, string[]> = {
     current_affairs: [
+        'Every month of current affairs to read',
         'Current affairs practice with no daily limit',
         'Timed current affairs tests',
         'Revision of everything that is due',

@@ -225,6 +225,8 @@ export const api = {
         remove: (id: string) => del<{ ok: true }>(`/api/magazines/${id}`),
         files: (id: string) => get<{ files: MagazineFile[] }>(`/api/magazines/${id}/files`),
         openFile: (id: string) => get<{ file: MagazineFile; url: string }>(`/api/magazines/files/${id}/link`),
+        /** Chooses it as the one section to read without a plan. */
+        readFree: (id: string) => post<{ ok: true }>(`/api/magazines/files/${id}/free`, {}),
         savePage: (id: string, page: number) => put<{ ok: true }>(`/api/magazines/files/${id}/page`, { page }),
     },
 

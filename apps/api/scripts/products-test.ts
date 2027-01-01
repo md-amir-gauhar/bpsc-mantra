@@ -114,8 +114,10 @@ for (const { has, lacks, column, lacksName } of cases) {
 
     // General Studies tests and their report belong to General Studies.
     const gsStatus = has === 'general_studies';
-    await call(learner, 'POST', '/attempts', gsStatus ? 201 : 402, { gs: { subjectId: subjectOf.general_studies, size: 10 } });
-    await call(learner, 'POST', '/attempts', gsStatus ? 201 : 402, { gsFull: { subjects: { [subjectOf.general_studies]: 10 } } });
+    for (const test of [{ gs: { subjectId: subjectOf.general_studies, size: 10 } }, { gsFull: { subjects: { [subjectOf.general_studies]: 10 } } }]) {
+        await call(learner, 'POST', '/attempts', 201, test);
+        await call(learner, 'POST', '/attempts', gsStatus ? 201 : 402, test); // The first was the free one.
+    }
     await call(learner, 'GET', '/stats/gs', gsStatus ? 200 : 402);
     await call(learner, 'GET', '/stats/topics');
     await call(learner, 'GET', '/reviews/retention');
@@ -152,7 +154,6 @@ assert.equal(shared.questions.length, PRACTICE, 'one allowance for everything');
 await submit(nobody, shared);
 await practise(nobody, [subjectOf.current_affairs], 402);
 await practise(nobody, [subjectOf.general_studies], 402);
-await call(nobody, 'POST', '/attempts', 402, { gs: { subjectId: subjectOf.general_studies, size: 10 } });
 
 await db.update(users).set({ currentAffairsUntil: today, generalStudiesUntil: today }).where(eq(users.email, nobody));
 invalidateUser(`dev_${nobody}`);

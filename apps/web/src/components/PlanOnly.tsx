@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import type { PlanLimits } from '@mantra/shared';
+import type { FreeTry, PlanLimits } from '@mantra/shared';
 import { useNavigate } from 'react-router-dom';
-import { useMe } from '@/lib/useMe';
+import { freeTry, useMe } from '@/lib/useMe';
+import { cn } from '@/lib/utils';
 import { GsSkeleton, MocksSkeleton, PanelSkeleton, SearchSkeleton } from '@/components/Skeletons';
 import { Button, Card, LoadError } from '@/components/ui';
 
@@ -30,23 +31,25 @@ const FEATURES = {
 
 type Feature = keyof typeof FEATURES;
 
-/** Shows the feature, or what it is to a learner whose plan does not include it. */
-export function PlanOnly({ feature, children }: { feature: Feature; children: ReactNode }) {
+/** Shows the feature, or what it is to a learner whose plan does not include it. Any of `tries` still free opens it too. */
+export function PlanOnly({ feature, tries = [], children }: { feature: Feature; tries?: FreeTry[]; children: ReactNode }) {
     const me = useMe();
     const { Loading, ...note } = FEATURES[feature];
     if (me.isPending) return <Loading />;
     if (!me.data) return <LoadError title="Could not load your account" error={me.error} onRetry={() => void me.refetch()} />;
     const { limits, access } = me.data.user;
-    return (feature === 'gs' ? access.general_studies : !limits) ? children : <PlanNote {...note} />;
+    const open = (feature === 'gs' ? access.general_studies : !limits) || tries.some((kind) => freeTry(me.data.user, kind) === 'free');
+    return open ? children : <PlanNote {...note} />;
 }
 
-export function PlanNote({ title, body }: { title: string; body: string }) {
+/** `quiet` is for a page that has something else to do first. */
+export function PlanNote({ title, body, quiet }: { title: string; body: ReactNode; quiet?: boolean }) {
     const navigate = useNavigate();
     return (
-        <Card className="border-0 bg-raised p-5 lg:p-6">
+        <Card className={cn('p-5 lg:p-6', !quiet && 'border-0 bg-raised')}>
             <h2 className="text-xl font-bold">{title}</h2>
             <p className="mt-1 max-w-[60ch] text-ink-muted">{body}</p>
-            <Button className="mt-4 w-full sm:w-auto" onClick={() => navigate('/plans')}>
+            <Button variant={quiet ? 'secondary' : 'primary'} className="mt-4 w-full sm:w-auto" onClick={() => navigate('/plans')}>
                 See the plans
             </Button>
         </Card>

@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
-import { api } from '@/lib/api';
+import { toast } from 'sonner';
+import { api, ApiError } from '@/lib/api';
+import { freeTry, useMe } from '@/lib/useMe';
+import { cn } from '@/lib/utils';
 import { PdfReader } from '@/components/PdfReader';
+import { PlanNote } from '@/components/PlanOnly';
 import { ReaderBar } from '@/components/ReaderBar';
 import { PageSheet } from '@/components/Skeletons';
-import { Button, EmptyState, LoadError } from '@/components/ui';
+import { Button, Card, EmptyState, linkClass, LoadError } from '@/components/ui';
 
 export function ReadPage() {
     const { id = '' } = useParams();
@@ -20,6 +24,9 @@ export function ReadPage() {
         refetchOnReconnect: ({ state }) => state.status === 'error',
     });
     const savePage = useSavedPage(id);
+    // Known before the file opens when they came from its month.
+    const from = useLocation().state as { name?: string } | null;
+    const name = opened.data?.file.name ?? from?.name;
 
     return (
         <main className="flex h-dvh flex-col bg-raised">
@@ -31,9 +38,11 @@ export function ReadPage() {
                 >
                     <ArrowLeft className="h-5 w-5" />
                 </Link>
-                <h1 className="truncate font-semibold">{opened.data?.file.name}</h1>
+                <h1 className="truncate font-semibold">{name ?? 'Current affairs'}</h1>
             </header>
-            {failure || opened.isError ? (
+            {opened.error instanceof ApiError && opened.error.status === 402 ? (
+                <NotInPlan id={id} onChosen={() => opened.refetch()} />
+            ) : failure || opened.isError ? (
                 <div className="p-4 lg:p-12">
                     {failure ? (
                         <EmptyState
@@ -65,6 +74,62 @@ export function ReadPage() {
                 <ImageReader url={opened.data.url} name={opened.data.file.name} onError={() => setFailure('It could not be loaded. Check your internet, then try again.')} />
             )}
         </main>
+    );
+}
+
+/** Choosing the one free section is a step of its own, so that a look around does not use it up. */
+function NotInPlan({ id, onChosen }: { id: string; onChosen: () => Promise<unknown> }) {
+    const navigate = useNavigate();
+    const queryClient = useQueryClient();
+    const me = useMe();
+    const choose = useMutation({
+        mutationFn: () => api.magazines.readFree(id),
+        onSuccess: onChosen,
+        onError: (error) => toast.error(error instanceof ApiError ? error.message : 'Could not open it. Check your internet and try again.'),
+        onSettled: () => queryClient.invalidateQueries({ queryKey: ['me'] }),
+    });
+    if (me.isPending) {
+        return (
+            <div className="relative flex-1">
+                <PageSheet />
+            </div>
+        );
+    }
+    const mine = me.data?.user.tries.find(({ kind }) => kind === 'magazine')?.fileId;
+    return (
+        <div className="mx-auto w-full max-w-2xl p-4 lg:pt-12">
+            {!me.data ? (
+                <LoadError title="Could not load your account" error={me.error} onRetry={() => void me.refetch()} />
+            ) : freeTry(me.data.user, 'magazine') === 'free' || choose.isPending || choose.isSuccess ? (
+                <Card className="p-5 lg:p-6">
+                    <h2 className="text-xl font-bold">Read this as your free section?</h2>
+                    <p className="mt-1 max-w-[60ch] text-ink-muted">
+                        You can read one section free, and it stays open for you. The others come with the Current Affairs plan.
+                    </p>
+                    <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                        <Button loading={choose.isPending || choose.isSuccess} onClick={() => choose.mutate()}>
+                            Read this one
+                        </Button>
+                        <Button variant="secondary" onClick={() => navigate('/plans')}>
+                            See the plans
+                        </Button>
+                    </div>
+                </Card>
+            ) : (
+                <>
+                    <PlanNote
+                        quiet
+                        title="You have used your free section"
+                        body="The Current Affairs plan opens every month to read, and practice in it has no daily limit."
+                    />
+                    {mine && (
+                        <Link to={`/read/${mine}`} className={cn(linkClass, 'mt-2')}>
+                            Go back to your free section
+                        </Link>
+                    )}
+                </>
+            )}
+        </div>
     );
 }
 

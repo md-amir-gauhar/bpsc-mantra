@@ -9,7 +9,7 @@ const ROWS: { name: string; free: string | null; paid: string }[] = [
         free: `${FREE_LIMITS.revisionPerDay} questions a day`,
         paid: 'Everything that is due in what you bought, up to the limit you set',
     },
-    { name: 'Monthly current affairs', free: 'Read every month', paid: 'Read every month' },
+    { name: 'Monthly current affairs', free: '1 section to read, once', paid: 'Every month to read, with Current Affairs or Both' },
     {
         name: 'Progress',
         free: 'Accuracy, days practised and revision waiting',
@@ -18,7 +18,7 @@ const ROWS: { name: string; free: string | null; paid: string }[] = [
     { name: 'Questions', free: 'Practise by subject, topic and paper', paid: 'Also search, filter and build your own sets' },
     { name: 'Daily plan', free: 'Within the free limits', paid: 'Sized to your own target, with a weekly mock' },
     { name: 'Mocks', free: null, paid: 'Timed papers with real marking, from what you bought' },
-    { name: 'General Studies tests', free: null, paid: 'Subject and full-length tests, with General Studies or Both' },
+    { name: 'General Studies tests', free: '1 subject test and 1 full-length test, once', paid: 'Subject and full-length tests, with General Studies or Both' },
 ];
 
 /** What each plan includes. `price` appears only when one has been decided. */

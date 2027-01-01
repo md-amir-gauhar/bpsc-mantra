@@ -105,6 +105,10 @@ export type Product = (typeof PRODUCTS)[number];
 export const PLAN_PRODUCTS = [...PRODUCTS, 'both'] as const;
 export type PlanProduct = (typeof PLAN_PRODUCTS)[number];
 
+/** What a learner can do once without paying for its product: read one magazine section, and take one test of each kind. */
+export const FREE_TRIES = ['magazine', 'subject_test', 'full_test'] as const;
+export type FreeTry = (typeof FREE_TRIES)[number];
+
 /** `pro` was given by an admin: everything, with no end date. */
 export const PLANS = ['free', 'pro'] as const;
 export type Plan = (typeof PLANS)[number];

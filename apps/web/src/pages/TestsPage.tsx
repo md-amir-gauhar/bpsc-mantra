@@ -12,7 +12,7 @@ import { DrillRow } from '@/components/DrillRow';
 import { PlanOnly } from '@/components/PlanOnly';
 import { MockRules, type Mock } from '@/components/MockRules';
 import { relativeDay } from '@/components/Heatmap';
-import { useLimits, useMe } from '@/lib/useMe';
+import { freeTry, useLimits, useMe } from '@/lib/useMe';
 import { FilterPanel } from '@/components/FilterPanel';
 import { ListSkeleton, MocksSkeleton } from '@/components/Skeletons';
 import { Button, EmptyState, Input, Label, LoadError, Modal, Page, rowClass, RowText, Section, Switch, Ticket, WithTicket } from '@/components/ui';
@@ -59,6 +59,15 @@ export function TestsPage() {
                     <PlanOnly feature="mocks">
                         <Mocks />
                     </PlanOnly>
+                    {limits && (['subject_test', 'full_test'] as const).some((kind) => freeTry(me.data!.user, kind) === 'free') && (
+                        <Section rows title="Free to try">
+                            <DrillRow
+                                title="General Studies"
+                                detail="Take a timed test without a plan"
+                                onClick={() => navigate('/practice/general-studies')}
+                            />
+                        </Section>
+                    )}
                     <div className="grid items-start gap-x-6 gap-y-8 lg:grid-cols-2 stagger [&>*:only-child]:col-span-full">
                         <Results />
                         <SavedTests />

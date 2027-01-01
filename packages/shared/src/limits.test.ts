@@ -7,6 +7,7 @@ const free = { practicePerDay: 20, revisionPerDay: 20 };
 test('revision does not use up practice', () => {
     assert.equal(practiceLeft(free, { questionsAnswered: 25, reviewsDone: 20 }), 15);
     assert.equal(practiceLeft(free, { questionsAnswered: 60, reviewsDone: 5 }), 0);
+    assert.equal(practiceLeft(free, { questionsAnswered: 155, reviewsDone: 0, freeTestAnswered: 150 }), 15, 'a free test is extra');
     assert.equal(practiceLeft(null, { questionsAnswered: 500, reviewsDone: 0 }), Infinity);
 });
 

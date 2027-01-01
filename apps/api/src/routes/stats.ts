@@ -191,6 +191,7 @@ export const statsRoute = router()
                 questionsAnswered: todayRow?.questionsAnswered ?? 0,
                 correctCount: todayRow?.correctCount ?? 0,
                 reviewsDone: todayRow?.reviewsDone ?? 0,
+                freeTestAnswered: todayRow?.freeTestAnswered ?? 0,
                 timeSpentMs: todayRow?.timeSpentMs ?? 0,
             },
             heatmap,

@@ -8,10 +8,13 @@ export const FREE_LIMITS: PlanLimits = { practicePerDay: 20, revisionPerDay: 20 
 
 const REVISION_SESSION = 50;
 
-/** Practice questions left today. `null` limits mean there are none. */
-export function practiceLeft(limits: PlanLimits | null, today: { questionsAnswered: number; reviewsDone: number }): number {
+/** Practice questions left today. `null` limits mean there are none. A free test does not use them up. */
+export function practiceLeft(
+    limits: PlanLimits | null,
+    today: { questionsAnswered: number; reviewsDone: number; freeTestAnswered?: number },
+): number {
     if (!limits) return Infinity;
-    return Math.max(0, limits.practicePerDay - (today.questionsAnswered - today.reviewsDone));
+    return Math.max(0, limits.practicePerDay - (today.questionsAnswered - today.reviewsDone - (today.freeTestAnswered ?? 0)));
 }
 
 /** Size of the next revision session. Past their own `cap` the learner has chosen to carry on. */

@@ -23,6 +23,7 @@ import { relations } from 'drizzle-orm';
 export const planEnum = pgEnum('plan', ['free', 'pro']);
 /** Matches `PLAN_PRODUCTS` in the shared package. */
 export const planProductEnum = pgEnum('plan_product', ['current_affairs', 'general_studies', 'both']);
+export const freeTryEnum = pgEnum('free_try', ['magazine', 'subject_test', 'full_test']);
 export const difficultyEnum = pgEnum('difficulty', ['easy', 'medium', 'hard']);
 export const questionTypeEnum = pgEnum('question_type', ['direct_pyq', 'pyq_based', 'fresh']);
 export const visibilityEnum = pgEnum('visibility', ['private', 'unlisted', 'public']);
@@ -517,9 +518,29 @@ export const dailyActivity = pgTable(
         /** How many of those were General Studies, since each product has its own free questions. */
         gsAnswered: integer('gs_answered').notNull().default(0),
         gsReviewsDone: integer('gs_reviews_done').notNull().default(0),
+        /** How many of the answers were in a free test, which does not use up the day's free practice. */
+        freeTestAnswered: integer('free_test_answered').notNull().default(0),
         timeSpentMs: bigint('time_spent_ms', { mode: 'number' }).notNull().default(0),
     },
     (t) => [primaryKey({ columns: [t.ownerId, t.day] })],
+);
+
+/* ----------------------------------------------------------- free tries */
+
+/** What each learner has used of `FREE_TRIES`. Kept apart from the attempt, so that deleting that does not give a new one. */
+export const freeTries = pgTable(
+    'free_tries',
+    {
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id, { onDelete: 'cascade' }),
+        kind: freeTryEnum('kind').notNull(),
+        attemptId: uuid('attempt_id').references(() => attempts.id, { onDelete: 'set null' }),
+        /** An admin deleting the section gives the learner another choice. */
+        fileId: uuid('file_id').references(() => magazineFiles.id, { onDelete: 'cascade' }),
+        createdAt,
+    },
+    (t) => [primaryKey({ columns: [t.ownerId, t.kind] })],
 );
 
 /* ------------------------------------------------------------ web push */

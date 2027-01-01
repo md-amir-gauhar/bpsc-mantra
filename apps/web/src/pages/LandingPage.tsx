@@ -514,7 +514,7 @@ function Scores() {
 }
 
 function questions(earlyAccess: boolean | undefined, onSale: boolean | undefined): { q: string; a: string }[] {
-    const free = `${FREE_LIMITS.practicePerDay} practice and ${FREE_LIMITS.revisionPerDay} revision questions a day, practice by subject, topic and paper, and basic progress tracking`;
+    const free = `${FREE_LIMITS.practicePerDay} practice and ${FREE_LIMITS.revisionPerDay} revision questions a day, practice by subject, topic and paper, and basic progress tracking. Once each, you can also read one section of monthly current affairs, take one General Studies subject test and take one full-length General Studies test`;
     return [
         {
             q: 'Who is it for?',

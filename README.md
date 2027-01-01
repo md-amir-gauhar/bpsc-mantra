@@ -114,6 +114,10 @@ Refunds are made in Razorpay (**Transactions → Payments**). A full refund ends
 ### Shared catalog
 
 Anyone who signs in can practise shared questions, magazine drills and published papers.
+Without the plan for it, a learner can read one magazine section and take one General Studies subject test and one full-length test,
+once each (`free_tries`). A section is one uploaded file, so a month uploaded as a single PDF is free as a whole to whoever picks it.
+A free test does not use up the day's free practice.
+
 By default everyone has everything. With `PLAN_LIMITS=true` in the API environment, free accounts are
 held to the daily limits in `packages/shared/src/limits.ts`; learners can buy plans, and admins can give full access in **Admin → Users**.
 Only admins see **Admin**, where they manage users, questions, topics, tests and uploads. Hiding a question

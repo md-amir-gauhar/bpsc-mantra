@@ -6,7 +6,7 @@ import { invalidateUser } from '../auth.ts';
 import { db } from '../db.ts';
 import { env } from '../env.ts';
 import { isCatalogAdmin } from '../lib/catalog.ts';
-import { accessOf, limitsFor } from '../lib/plans.ts';
+import { accessOf, limitsFor, triesUsed } from '../lib/plans.ts';
 import { router } from '../router.ts';
 
 export const meRoute = router()
@@ -25,6 +25,8 @@ export const meRoute = router()
                 until: { current_affairs: user.currentAffairsUntil, general_studies: user.generalStudiesUntil },
                 access: accessOf(user),
                 limits: limitsFor(user),
+                /** The one-time free tries already used. They only matter for a product this learner lacks. */
+                tries: await triesUsed(user),
                 /** Limits are off for everybody. */
                 earlyAccess: !env.PLAN_LIMITS,
                 isAdmin: await isCatalogAdmin(user.id),

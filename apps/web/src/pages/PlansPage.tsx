@@ -82,7 +82,7 @@ function About() {
                 <div className="lg:col-span-4">
                     <h2 className="text-xl font-bold">Free and paid</h2>
                     <p className="mt-2 max-w-[56ch] text-ink-muted">
-                        Daily limits reset at midnight. Your answers, progress and past results stay yours on every plan.
+                        Daily limits reset at midnight. What is free once is yours to choose. Your answers, progress and past results stay yours on every plan.
                     </p>
                 </div>
                 <div className="lg:col-span-8">

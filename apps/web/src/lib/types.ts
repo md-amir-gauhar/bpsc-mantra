@@ -5,6 +5,7 @@ import type {
     GsSettings,
     QuestionType,
     ExamId,
+    FreeTry,
     OptionKey,
     PaymentStatus,
     PlanLimits,
@@ -30,6 +31,8 @@ export interface Me {
     access: Record<Product, boolean>;
     /** What is free each day for an account without any product, or null. */
     limits: PlanLimits | null;
+    /** The one-time free tries already used, and on what. */
+    tries: { kind: FreeTry; attemptId: string | null; fileId: string | null }[];
     earlyAccess: boolean;
     isAdmin: boolean;
     timezone: string;
@@ -326,7 +329,7 @@ export interface Dashboard {
     };
     bank: { totalQuestions: number; attempted: number; mastered: number };
     review: { dueNow: number; newCards: number; learning: number; inReview: number; leeches: number };
-    today: { questionsAnswered: number; correctCount: number; reviewsDone: number; timeSpentMs: number };
+    today: { questionsAnswered: number; correctCount: number; reviewsDone: number; freeTestAnswered: number; timeSpentMs: number };
     heatmap: { day: string; questionsAnswered: number; correctCount: number }[];
     recentAttempts: {
         id: string;

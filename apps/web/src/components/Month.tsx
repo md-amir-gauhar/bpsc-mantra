@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { MONTH_NAMES } from '@mantra/shared';
 import { api, ApiError } from '@/lib/api';
 import type { MagazineFile, MagazineSummary } from '@/lib/types';
+import { freeTry, useMe } from '@/lib/useMe';
 import { useQuickTest } from '@/lib/useQuickTest';
 import { cn, langOf, plural } from '@/lib/utils';
 import { Button, linkClass, Modal, rowClass, RowText, Section } from '@/components/ui';
@@ -13,13 +14,15 @@ import { Button, linkClass, Modal, rowClass, RowText, Section } from '@/componen
 export function MonthActions({ month, className }: { month: MagazineSummary; className?: string }) {
     const navigate = useNavigate();
     const quickTest = useQuickTest();
+    const user = useMe().data?.user;
+    const free = user && freeTry(user, 'magazine');
     const [choosing, setChoosing] = useState<MagazineFile[] | null>(null);
 
     const read = useMutation({
         mutationFn: () => api.magazines.files(month.id),
         onSuccess: ({ files }) => {
             const ready = files.filter((file) => file.ready);
-            if (ready.length === 1) navigate(`/read/${ready[0]!.id}`);
+            if (ready.length === 1) navigate(`/read/${ready[0]!.id}`, { state: { name: ready[0]!.name } });
             else setChoosing(ready);
         },
         onError: (error) =>
@@ -48,14 +51,19 @@ export function MonthActions({ month, className }: { month: MagazineSummary; cla
                     {`Mistakes (${month.wrongCount})`}
                 </Button>
             )}
-            <Modal open={choosing !== null} onClose={() => setChoosing(null)} title={month.title} description="Choose what to read.">
+            <Modal open={choosing !== null} onClose={() => setChoosing(null)} title={month.title} description={`Choose what to read.${free === 'free' ? ' One section is free.' : ''}`}>
                 <div className="-mx-4 divide-y sm:-mx-6">
                     {choosing?.map((file) => (
-                        <Link key={file.id} to={`/read/${file.id}`} className={cn(rowClass, 'sm:px-6')}>
+                        <Link key={file.id} to={`/read/${file.id}`} state={{ name: file.name }} className={cn(rowClass, 'sm:px-6')}>
                             <RowText
                                 title={file.name}
                                 note={`${file.type === 'application/pdf' ? 'PDF' : 'Image'}, ${fileSize(file.sizeBytes)}${file.page > 1 ? `, you are on page ${file.page}` : ''}`}
                             />
+                            {free === 'used' && (
+                                <span className="shrink-0 text-sm text-ink-muted">
+                                    {user?.tries.some(({ fileId }) => fileId === file.id) ? 'Your free section' : 'Paid plan'}
+                                </span>
+                            )}
                         </Link>
                     ))}
                 </div>

@@ -119,6 +119,14 @@ exact price, "Pay ₹299". Both is the one coloured card, last on a wide screen 
 - "Best value" shows only while Both costs less than the two apart. "Recommended" is our advice. "Most popular" needs sales to prove it.
 - No countdowns, invented buyers or reviews, promises of selection, or buttons that shame a learner for saying no.
 
+**Free to try.** One magazine section, one General Studies subject test and one full-length test are free, once each.
+
+- Say that it is the free one before it is used, on the button's own screen. Looking around never uses it.
+- After a free test the result comes first, then the weakest subjects by name and the plan that covers them, in one quiet card.
+- What they used stays open to them, and the page says how to get back to it.
+
+**Paying**
+
 - Say how it went in one card at the top, and always whether they may pay again.
 - While a payment is being confirmed there is no pay button.
 - Never say plans cannot be bought because the list failed to load.
