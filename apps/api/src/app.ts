@@ -4,6 +4,7 @@ import { logger } from 'hono/logger';
 import { secureHeaders } from 'hono/secure-headers';
 import { HTTPException } from 'hono/http-exception';
 import { ZodError } from 'zod';
+import { logAdmin } from './admin-log.ts';
 import { requireAuth } from './auth.ts';
 import { devBypassEnabled, env } from './env.ts';
 import { adminRoute } from './routes/admin.ts';
@@ -47,6 +48,7 @@ const api = app
     .get('/plans', async (c) => c.json({ earlyAccess: !env.PLAN_LIMITS, plans: await plansOnSale() }))
     .route('/payments', paymentWebhookRoute)
     .use('*', requireAuth)
+    .use('*', logAdmin)
     .route('/admin', adminRoute)
     .route('/me', meRoute)
     .route('/imports', importsRoute)

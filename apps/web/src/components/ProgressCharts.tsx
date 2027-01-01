@@ -104,6 +104,31 @@ export function BacklogChart({ forecast, today }: { forecast: { day: string; cou
     );
 }
 
+/** One bar for each day. */
+export function DayChart({ caption, days, show }: { caption: string; days: { day: string; value: number }[]; show: (value: number) => string }) {
+    return (
+        <>
+            <Frame>
+                <BarChart data={days} margin={{ ...MARGIN, left: 0 }}>
+                    <CartesianGrid vertical={false} stroke={GRID} />
+                    <XAxis tickMargin={6} dataKey="day" tickFormatter={shortDay} minTickGap={28} {...AXIS} />
+                    <YAxis allowDecimals={false} width={48} tickFormatter={(value: number) => value.toLocaleString('en-IN')} {...AXIS} />
+                    <Tooltip
+                        cursor={{ fill: 'var(--color-raised)' }}
+                        content={({ active, payload }) => {
+                            const row = payload?.[0]?.payload as (typeof days)[number] | undefined;
+                            if (!active || !row) return null;
+                            return <Readout value={show(row.value)}>{shortDay(row.day)}</Readout>;
+                        }}
+                    />
+                    <Bar dataKey="value" fill={BLUE} radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
+                </BarChart>
+            </Frame>
+            <DataTable caption={caption} rows={days.map((row) => [shortDay(row.day), show(row.value)])} />
+        </>
+    );
+}
+
 function Frame({ children }: { children: ReactElement }) {
     return (
         <div className="h-[210px]" aria-hidden>

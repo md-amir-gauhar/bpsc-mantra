@@ -55,7 +55,7 @@ export function QuestionEditor({
 
     const magazines = useQuery({ queryKey: ['magazines'], queryFn: api.magazines.list });
     const save = useAdminAction(
-        (input: AdminQuestionInput) => (question ? api.admin.updateQuestion(question.id, input) : api.admin.createQuestion(input)),
+        (input: AdminQuestionInput): Promise<unknown> => (question ? api.admin.updateQuestion(question.id, input) : api.admin.createQuestion(input)),
         () => (question ? 'Question saved' : 'Question added'),
         onClose,
     );

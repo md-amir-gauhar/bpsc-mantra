@@ -165,7 +165,6 @@ export function App() {
                     <Route path="questions" element={<LibraryPage />} />
                     <Route path="current-affairs" element={<MagazinesPage />} />
                 </Route>
-                <Route path="/admin/*" element={<Suspense fallback={<AdminSkeleton />}><AdminArea /></Suspense>} />
                 <Route path="/tests" element={<TestsPage />} />
                 <Route path="/tests/:id" element={<TestDetailPage />} />
                 <Route path="/attempt/:id/result" element={<ResultPage />} />
@@ -174,6 +173,16 @@ export function App() {
                 <Route path="/profile" element={<SettingsPage />} />
                 <Route path="/plans" element={<PlansPage />} />
             </Route>
+
+            {/* A frame and a menu of its own. AdminArea lets admins in, and the server checks every request again. */}
+            <Route
+                path="/admin/*"
+                element={
+                    <Protected loading={<AdminSkeleton />}>
+                        <Suspense fallback={<AdminSkeleton />}><AdminArea /></Suspense>
+                    </Protected>
+                }
+            />
 
             {/* Old addresses, still used by installed apps and bookmarks. */}
             <Route path="/library" element={<Navigate to="/practice/questions" replace />} />

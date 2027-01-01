@@ -9,6 +9,7 @@ import {
     byPlan,
     isOfferOn,
     PAYMENT_STATUSES,
+    PLAN_PRODUCTS,
     paidPlanChangeSchema,
     paymentConfirmSchema,
     paymentStartSchema,
@@ -17,7 +18,9 @@ import {
 } from '@mantra/shared';
 import { db } from '../db.ts';
 import { env } from '../env.ts';
-import { recordCaptured, recordFailed, recordPending, recordRefund } from '../lib/payments.ts';
+import { invalidateUser } from '../auth.ts';
+import { DELETED } from '../lib/catalog.ts';
+import { countPaidTime, holdLearner, recordCaptured, recordFailed, recordPending, recordRefund } from '../lib/payments.ts';
 import { escapeLike } from '../lib/questions.ts';
 import {
     checkoutSignatureOk,
@@ -30,6 +33,7 @@ import {
 import { router } from '../router.ts';
 
 const PAGE_SIZE = 50;
+const MOST_EXPORTED = 20_000;
 const HOUR = 60 * 60 * 1000;
 /** Longer than Razorpay keeps asking a bank about a payment. */
 const WEEK = 7 * 24 * HOUR;
@@ -50,6 +54,8 @@ const outcome = {
     refundedPaise: payments.refundedPaise,
     paidAt: payments.paidAt,
     createdAt: payments.createdAt,
+    /** An admin gave it. Nothing sold costs nothing, so the amount tells. */
+    given: sql<boolean>`${payments.amountPaise} = 0`,
 };
 
 type PlanRow = typeof paidPlans.$inferSelect;
@@ -226,11 +232,51 @@ export const paymentsRoute = router()
         return c.json({ status });
     });
 
-const paymentQuery = z.object({
+/** The day it is listed under, in India. */
+const dayOf = sql`(coalesce(${payments.paidAt}, ${payments.createdAt}) AT TIME ZONE 'Asia/Kolkata')::date`;
+
+const paymentFilter = z.object({
     search: z.string().trim().max(200).default(''),
-    show: z.enum(['all', ...PAYMENT_STATUSES]).default('all'),
-    page: z.coerce.number().int().min(1).default(1),
+    show: z.enum(['all', 'given', ...PAYMENT_STATUSES]).default('all'),
+    product: z.enum(PLAN_PRODUCTS).optional(),
+    /** Both days count. */
+    from: z.string().date().optional(),
+    to: z.string().date().optional(),
 });
+
+function matching({ search, show, product, from, to }: z.infer<typeof paymentFilter>) {
+    const like = `%${escapeLike(search)}%`;
+    return and(
+        show === 'all' ? undefined : show === 'given' ? eq(payments.amountPaise, 0) : and(eq(payments.status, show), gt(payments.amountPaise, 0)),
+        product && eq(payments.product, product),
+        from ? sql`${dayOf} >= ${from}` : undefined,
+        to ? sql`${dayOf} <= ${to}` : undefined,
+        search
+            ? sql`(${users.email} ILIKE ${like} ESCAPE '\\' OR ${users.displayName} ILIKE ${like} ESCAPE '\\' OR ${payments.razorpayPaymentId} ILIKE ${like} ESCAPE '\\' OR ${payments.razorpayOrderId} ILIKE ${like} ESCAPE '\\')`
+            : undefined,
+    );
+}
+
+/** What came in and stayed. Returned money is taken off. */
+export const keptPaise = sql`(${payments.amountPaise} - ${payments.refundedPaise}) FILTER (WHERE ${payments.status} IN ('paid', 'refunded'))`;
+export const isSale = and(eq(payments.status, 'paid'), gt(payments.amountPaise, 0));
+
+const adminPayment = {
+    ...outcome,
+    product: payments.product,
+    ownerId: payments.ownerId,
+    email: users.email,
+    displayName: users.displayName,
+    deleted: sql<boolean>`${users.firebaseUid} LIKE ${DELETED.uid('%')}`,
+    razorpayOrderId: sql<string | null>`CASE WHEN ${payments.amountPaise} > 0 THEN ${payments.razorpayOrderId} END`,
+    razorpayPaymentId: payments.razorpayPaymentId,
+};
+const listPayments = (where: SQL | undefined) =>
+    db.select(adminPayment).from(payments).innerJoin(users, eq(users.id, payments.ownerId)).where(where).orderBy(desc(payments.createdAt), payments.id);
+
+export const paymentsOf = (ownerId: string) => listPayments(eq(payments.ownerId, ownerId));
+
+const notFound = () => new HTTPException(404, { message: 'Order not found' });
 
 /** Mounted under /admin, which checks for an admin first. */
 export const adminPaymentsRoute = router()
@@ -243,27 +289,101 @@ export const adminPaymentsRoute = router()
             .where(and(eq(paidPlans.id, c.req.valid('param').id), isListed))
             .returning();
         if (!plan) throw new HTTPException(404, { message: 'Plan not found' });
+        c.set('logged', { about: plan.name });
         return c.json({ plan });
     })
-    .get('/payments', zValidator('query', paymentQuery), async (c) => {
-        const { search, show, page } = c.req.valid('query');
-        const like = `%${escapeLike(search)}%`;
-        const where = and(
-            show === 'all' ? undefined : eq(payments.status, show),
-            search
-                ? sql`(${users.email} ILIKE ${like} ESCAPE '\\' OR ${payments.razorpayPaymentId} ILIKE ${like} ESCAPE '\\' OR ${payments.razorpayOrderId} ILIKE ${like} ESCAPE '\\')`
-                : undefined,
-        );
-        const [rows, [count]] = await Promise.all([
-            db
-                .select({ ...outcome, email: users.email, razorpayPaymentId: payments.razorpayPaymentId })
-                .from(payments)
-                .innerJoin(users, eq(users.id, payments.ownerId))
-                .where(where)
-                .orderBy(desc(payments.createdAt), payments.id)
+    .get('/payments', zValidator('query', paymentFilter.extend({ page: z.coerce.number().int().min(1).default(1) })), async (c) => {
+        const { page, ...filter } = c.req.valid('query');
+        const where = matching(filter);
+        const [rows, [all]] = await Promise.all([
+            listPayments(where)
                 .limit(PAGE_SIZE)
                 .offset((page - 1) * PAGE_SIZE),
-            db.select({ total: sql<number>`count(*)::int` }).from(payments).innerJoin(users, eq(users.id, payments.ownerId)).where(where),
+            db
+                .select({
+                    total: sql<number>`count(*)::int`,
+                    paid: sql<number>`(count(*) FILTER (WHERE ${isSale}))::int`,
+                    collectedPaise: sql<number>`coalesce(sum${keptPaise}, 0)::float8`,
+                    refundedPaise: sql<number>`coalesce(sum(${payments.refundedPaise}), 0)::float8`,
+                })
+                .from(payments)
+                .innerJoin(users, eq(users.id, payments.ownerId))
+                .where(where),
         ]);
-        return c.json({ payments: rows, total: count!.total, pageSize: PAGE_SIZE });
+        const { total, ...sums } = all!;
+        return c.json({ payments: rows, total, pageSize: PAGE_SIZE, sums });
+    })
+    /** Everything the filters match, for a file. */
+    .get('/payments/export', zValidator('query', paymentFilter), async (c) =>
+        c.json({ payments: await listPayments(matching(c.req.valid('query'))).limit(MOST_EXPORTED) }),
+    )
+
+    /** Asks Razorpay what became of an order, in case its own report never came. */
+    .post('/payments/:id/check', zValidator('param', idParam), async (c) => {
+        const [order] = await listPayments(eq(payments.id, c.req.valid('param').id));
+        if (!order) throw notFound();
+        if (!order.razorpayOrderId) throw new HTTPException(409, { message: 'This plan was given free, so Razorpay does not know it.' });
+        const attempts = await orderPayments(order.razorpayOrderId).catch(notAnswering);
+
+        const collected = attempts.find(({ captured }) => captured);
+        const waiting = attempts.find(({ status }) => status === 'authorized');
+        const last = attempts.find(({ id }) => id === order.razorpayPaymentId) ?? attempts[0];
+        if (collected) {
+            await recordCaptured(collected);
+            if (collected.amount_refunded > 0) await recordRefund(collected);
+        } else if (waiting) await recordPending(order.razorpayOrderId, waiting.id);
+        else if (last?.status === 'failed') await recordFailed(last);
+        else if (last?.status === 'refunded') await recordRefund(last);
+
+        c.set('logged', { about: order.email, userId: order.ownerId });
+        const [now] = await listPayments(eq(payments.id, order.id));
+        return c.json({ status: now!.status });
+    })
+
+    /** A plan for nothing, such as for a prize or to make up for a fault. It counts like one that was bought. */
+    .post('/users/:id/plans', zValidator('param', idParam), zValidator('json', z.object({ planId: z.string().uuid() })), async (c) => {
+        const ownerId = c.req.valid('param').id;
+        const [plan] = await db.select().from(paidPlans).where(and(eq(paidPlans.id, c.req.valid('json').planId), isListed));
+        if (!plan) throw new HTTPException(404, { message: 'Plan not found' });
+        const id = randomUUID();
+        const { uid, email } = await db.transaction(async (tx) => {
+            const uid = await holdLearner(tx, ownerId);
+            if (!uid) throw new HTTPException(404, { message: 'User not found' });
+            await tx.insert(payments).values({
+                id,
+                ownerId,
+                planId: plan.id,
+                planName: plan.name,
+                product: plan.product!,
+                months: plan.months,
+                amountPaise: 0,
+                razorpayOrderId: `given_${id}`,
+                status: 'paid',
+                paidAt: new Date(),
+            });
+            await countPaidTime(tx, ownerId);
+            const [owner] = await tx.select({ email: users.email }).from(users).where(eq(users.id, ownerId));
+            return { uid, email: owner!.email };
+        });
+        invalidateUser(uid);
+        c.set('logged', { did: `Gave ${plan.name} free`, about: email, userId: ownerId });
+        return c.json({ id }, 201);
+    })
+
+    /** Ends the time a free plan added. What was paid for is returned on Razorpay's website instead. */
+    .post('/payments/:id/take-back', zValidator('param', idParam), async (c) => {
+        const { id } = c.req.valid('param');
+        const [order] = await listPayments(eq(payments.id, id));
+        if (!order) throw notFound();
+        if (!order.given) throw new HTTPException(409, { message: 'This plan was paid for. Refund it on Razorpay instead.' });
+        const uid = await db.transaction(async (tx) => {
+            const uid = await holdLearner(tx, order.ownerId);
+            const [taken] = await tx.update(payments).set({ status: 'refunded' }).where(and(eq(payments.id, id), eq(payments.status, 'paid'))).returning();
+            if (!uid || !taken) throw new HTTPException(409, { message: 'This plan was already taken back.' });
+            await countPaidTime(tx, order.ownerId);
+            return uid;
+        });
+        invalidateUser(uid);
+        c.set('logged', { did: `Took back ${order.planName}, given free`, about: order.email, userId: order.ownerId });
+        return c.json({ ok: true });
     });

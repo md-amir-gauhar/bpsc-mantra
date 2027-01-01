@@ -192,5 +192,8 @@ Contact, Terms, Privacy and Refunds (`PolicyPages.tsx`) open for everyone and ar
 
 ## Admin
 
+Its own frame at `/admin`, with its own menu (`AdminShell`): a sidebar from 1024px, and behind the menu button on phones. None of the learners' five places are in it, only "Back to the app". Each part has its own address, such as `/admin/orders`.
 Denser and made for a desktop: rows in columns from 1024px, filters in one row. It still works at 360px.
 Anything that cannot be undone asks first in a dialog that says what is lost and what stays (`useAsk`), never with the browser's `confirm()`.
+Deleting an account also asks for its email. Rows lead to a user's or an order's own view, and the actions are there, not in the list.
+A learner's answers and scores are never shown, only totals. Every new change an admin can make needs its words in `apps/api/src/admin-log.ts`.

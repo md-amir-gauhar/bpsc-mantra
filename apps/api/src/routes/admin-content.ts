@@ -189,6 +189,8 @@ export const adminContentRoute = router()
                     .set({ hiddenAt: action === 'hide' ? new Date() : null })
                     .where(where)
                     .returning({ id: questions.id });
+            const word = { hide: 'Hid', show: 'Showed', delete: 'Deleted' }[action];
+            c.set('logged', { did: `${word} ${changed.length} question${changed.length === 1 ? '' : 's'}` });
             return c.json({ changed: changed.length });
         },
     )

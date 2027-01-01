@@ -4,12 +4,13 @@ import { and, eq, ne } from 'drizzle-orm';
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
 import { users, type User } from '@mantra/db';
+import type { Logged } from './admin-log.ts';
 import { db } from './db.ts';
 import { devBypassEnabled, env } from './env.ts';
 import { CATALOG_OWNER_ID, isCatalogAdmin } from './lib/catalog.ts';
 import { lackedBy } from './lib/plans.ts';
 
-export type AuthVariables = { user: User };
+export type AuthVariables = { user: User; logged?: Logged };
 
 let authReady = false;
 
@@ -73,6 +74,19 @@ const USER_CACHE_TTL_MS = 60_000;
 
 export function invalidateUser(firebaseUid: string) {
     userCache.delete(firebaseUid);
+}
+
+/** Takes their name and email out of Firebase too, and ends every session. Local work never touches Firebase's accounts. */
+export async function removeSignIn(firebaseUid: string) {
+    if (devBypassEnabled) return;
+    ensureFirebase();
+    try {
+        await getAuth().deleteUser(firebaseUid);
+    } catch (error) {
+        if ((error as { code?: string }).code === 'auth/user-not-found') return;
+        console.error('[auth] could not delete a sign-in', error);
+        throw new HTTPException(502, { message: 'Google sign-in is not answering, so nothing was deleted. Try again in a few minutes.' });
+    }
 }
 
 async function upsertUser(identity: VerifiedIdentity): Promise<User> {

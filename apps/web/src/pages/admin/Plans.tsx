@@ -1,13 +1,12 @@
 import { useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { isOfferOn, PLAN_PRODUCTS, planLength, priceNow, PRODUCT_NAMES, rupees } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { Me, PaidPlan } from '@/lib/types';
 import { dayName } from '@/lib/utils';
-import { PaymentRow } from '@/components/BuyPlans';
 import { TableSkeleton } from '@/components/Skeletons';
-import { Badge, Button, EmptyState, Input, Label, LoadError, Modal, Section, Select } from '@/components/ui';
-import { AdminPage, Filters, Pager, SearchBox, useAdminAction, useListParams } from './shared';
+import { Badge, Button, Input, Label, LoadError, Modal, Section } from '@/components/ui';
+import { AdminPage, useAdminAction } from './shared';
 
 export function AdminPlans({ me }: { me: Me }) {
     const { data, error, refetch } = useQuery({ queryKey: ['admin', 'plans'], queryFn: api.admin.plans });
@@ -42,7 +41,6 @@ export function AdminPlans({ me }: { me: Me }) {
                 </div>
             )}
 
-            <AdminPayments />
             {editing && <PriceEditor plan={editing} onClose={() => setEditing(null)} />}
         </AdminPage>
     );
@@ -132,69 +130,5 @@ function PriceEditor({ plan, onClose }: { plan: PaidPlan; onClose: () => void })
                 </div>
             </form>
         </Modal>
-    );
-}
-
-function AdminPayments() {
-    const { get, set, page } = useListParams();
-    const show = get('show') || 'all';
-    const search = get('search');
-    const { data, error, refetch } = useQuery({
-        queryKey: ['admin', 'payments', { show, search, page }],
-        queryFn: () => api.admin.payments({ show, search, page }),
-        placeholderData: keepPreviousData,
-    });
-
-    return (
-        <section className="space-y-3">
-            <div>
-                <h2 className="text-xl font-bold">Payments</h2>
-                <p className="max-w-[60ch] text-sm text-ink-muted">
-                    To refund someone, use Razorpay's website. A full refund ends the time that payment added.
-                </p>
-            </div>
-            <Filters>
-                <SearchBox label="Search payments" placeholder="Email or Razorpay ID" value={search} onSearch={(value) => set({ search: value })} />
-                <Select aria-label="Show" className="lg:w-48" value={show} onChange={(event) => set({ show: event.target.value })}>
-                    <option value="all">All payments</option>
-                    <option value="paid">Paid</option>
-                    <option value="pending">Being confirmed</option>
-                    <option value="failed">Failed</option>
-                    <option value="refunded">Refunded</option>
-                    <option value="created">Not finished</option>
-                </Select>
-            </Filters>
-            {error ? (
-                <LoadError compact title="Could not load payments" error={error} onRetry={() => void refetch()} />
-            ) : !data ? (
-                <TableSkeleton rows={3} />
-            ) : !data.payments.length ? (
-                <EmptyState
-                    compact
-                    title={search || show !== 'all' ? 'No payments match' : 'No payments yet'}
-                    description={
-                        search || show !== 'all'
-                            ? 'Try another email, Razorpay ID or status.'
-                            : 'Each one is listed here from the moment a learner presses Pay.'
-                    }
-                />
-            ) : (
-                <ul className="divide-y rounded-card border bg-surface">
-                    {data.payments.map((payment) => (
-                        <PaymentRow
-                            key={payment.id}
-                            payment={payment}
-                            about={
-                                <div className="min-w-0 [overflow-wrap:anywhere]">
-                                    <p className="font-semibold leading-snug">{payment.email}</p>
-                                    {payment.razorpayPaymentId && <p className="text-sm text-ink-muted">{payment.razorpayPaymentId}</p>}
-                                </div>
-                            }
-                        />
-                    ))}
-                </ul>
-            )}
-            {data && <Pager page={page} pageSize={data.pageSize} total={data.total} onPage={(next) => set({ page: String(next) })} />}
-        </section>
     );
 }

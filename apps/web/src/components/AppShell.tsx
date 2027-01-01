@@ -29,6 +29,33 @@ const PLACES: { to: string; label: string; icon: LucideIcon }[] = [
     { to: '/progress', label: 'Progress', icon: ChartNoAxesColumn },
 ];
 
+/** The look of a place in the sidebar. */
+export const sideLink = ({ isActive }: { isActive: boolean }) =>
+    cn(
+        'flex min-h-12 items-center gap-3 rounded-control px-3',
+        isActive ? 'bg-raised font-bold' : 'text-ink-muted hover:text-ink',
+    );
+
+/** A new page starts at its top. Going back keeps the place. */
+export function useStartAtTop() {
+    const { pathname } = useLocation();
+    const arrived = useNavigationType();
+    useEffect(() => {
+        if (arrived !== 'POP') window.scrollTo(0, 0);
+    }, [pathname]);
+}
+
+export function SkipLink() {
+    return (
+        <a
+            href="#main"
+            className="sr-only z-50 rounded-control bg-surface px-4 py-3 font-semibold focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
+        >
+            Skip to the page
+        </a>
+    );
+}
+
 export function AppShell() {
     const { signOut, devMode, user } = useAuth();
     const me = useMe().data?.user;
@@ -41,11 +68,7 @@ export function AppShell() {
         if (online && owner) void sendKeptAnswers(owner);
     }, [online, owner]);
 
-    // A new page starts at its top. Going back keeps the place.
-    const arrived = useNavigationType();
-    useEffect(() => {
-        if (arrived !== 'POP') window.scrollTo(0, 0);
-    }, [pathname]);
+    useStartAtTop();
 
     const { data } = useQuery({
         queryKey: ['dashboard'],
@@ -56,20 +79,9 @@ export function AppShell() {
     const streak = data?.user.streak ?? 0;
     const name = me?.displayName ?? user?.displayName ?? user?.email ?? '';
 
-    const sideLink = ({ isActive }: { isActive: boolean }) =>
-        cn(
-            'flex min-h-12 items-center gap-3 rounded-control px-3',
-            isActive ? 'bg-raised font-bold' : 'text-ink-muted hover:text-ink',
-        );
-
     return (
         <div className="flex min-h-dvh">
-            <a
-                href="#main"
-                className="sr-only z-50 rounded-control bg-surface px-4 py-3 font-semibold focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
-            >
-                Skip to the page
-            </a>
+            <SkipLink />
 
             <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r p-3 lg:flex">
                 <Logo className="mb-5 mt-2 px-3" />
@@ -91,9 +103,9 @@ export function AppShell() {
                         </Link>
                     )}
                     {me?.isAdmin && (
-                        <NavLink to="/admin" className={sideLink}>
+                        <Link to="/admin" className={sideLink({ isActive: false })}>
                             <ShieldCheck className="size-5" /> Admin
-                        </NavLink>
+                        </Link>
                     )}
                     <NavLink to="/profile" className={sideLink}>
                         <Avatar name={name} className="-ml-1 size-7 rounded-[9px]" /> Profile
@@ -112,14 +124,9 @@ export function AppShell() {
                     </Link>
                     <div className="flex items-center">
                         {me?.isAdmin && (
-                            <NavLink
-                                to="/admin"
-                                className={({ isActive }) =>
-                                    cn('flex min-h-12 items-center px-3 font-semibold', isActive && 'underline underline-offset-4')
-                                }
-                            >
+                            <Link to="/admin" className="flex min-h-12 items-center px-3 font-semibold">
                                 Admin
-                            </NavLink>
+                            </Link>
                         )}
                         {streak > 0 && !me?.isAdmin && (
                             <Link to="/progress" className="flex min-h-12 items-center gap-1.5 px-2 font-bold">

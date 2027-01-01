@@ -1,5 +1,6 @@
 import type { AdminQuestionInput, GsFull, GsPlan, GsQuestion, GsSettings, GsTest, MagazineFileInput, PaidPlanChange, PaymentStatus } from '@mantra/shared';
 import type {
+    AdminLogEntry,
     AdminOverview,
     AdminPayment,
     AdminQuestion,
@@ -123,13 +124,23 @@ export const api = {
         users: (query: ListQuery) => get<{ users: AdminUser[] } & Paged>(`/api/admin/users${queryString(query)}`),
         updateUser: (id: string, body: { isAdmin?: boolean; plan?: 'free' | 'pro'; blocked?: boolean }) =>
             patch<{ ok: true }>(`/api/admin/users/${id}`, body),
+        user: (id: string) => get<{ user: AdminUser; payments: AdminPayment[] }>(`/api/admin/users/${id}`),
+        deleteUser: (id: string) => del<{ ok: true }>(`/api/admin/users/${id}`),
+        givePlan: (id: string, planId: string) => post<{ id: string }>(`/api/admin/users/${id}/plans`, { planId }),
 
         gsSettings: () => get<{ settings: GsSettings }>('/api/admin/gs-settings'),
         saveGsSettings: (body: GsSettings) => put<{ ok: true }>('/api/admin/gs-settings', body),
 
         plans: () => get<{ plans: PaidPlan[] }>('/api/admin/plans'),
         updatePlan: (id: string, body: PaidPlanChange) => patch<{ plan: PaidPlan }>(`/api/admin/plans/${id}`, body),
-        payments: (query: ListQuery) => get<{ payments: AdminPayment[] } & Paged>(`/api/admin/payments${queryString(query)}`),
+        payments: (query: ListQuery) =>
+            get<{ payments: AdminPayment[]; sums: { paid: number; collectedPaise: number; refundedPaise: number } } & Paged>(
+                `/api/admin/payments${queryString(query)}`,
+            ),
+        exportPayments: (query: ListQuery) => get<{ payments: AdminPayment[] }>(`/api/admin/payments/export${queryString(query)}`),
+        checkPayment: (id: string) => post<{ status: PaymentStatus }>(`/api/admin/payments/${id}/check`),
+        takeBackPlan: (id: string) => post<{ ok: true }>(`/api/admin/payments/${id}/take-back`),
+        log: (page: number) => get<{ entries: AdminLogEntry[] } & Paged>(`/api/admin/log${queryString({ page })}`),
 
         questions: (query: ListQuery) =>
             get<{ questions: AdminQuestion[] } & Paged>(`/api/admin/questions${queryString(query)}`),
