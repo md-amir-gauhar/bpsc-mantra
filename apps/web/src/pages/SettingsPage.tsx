@@ -8,6 +8,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { api } from '@/lib/api';
 import { setThemeChoice, themeChoice, type ThemeChoice } from '@/lib/theme';
 import type { Me } from '@/lib/types';
+import { POLICY_PAGES } from '@/components/Site';
 import { NotificationSettings } from '@/components/NotificationSettings';
 import { usePlansOnSale } from '@/lib/useBuyPlan';
 import { useMe } from '@/lib/useMe';
@@ -59,6 +60,14 @@ export function SettingsPage() {
                         </>
                     )}
                     <Appearance />
+                    <Section rows title="Help and rules">
+                        {POLICY_PAGES.map(({ to, name }) => (
+                            <Link key={to} to={to} className={rowClass}>
+                                <RowText title={name} />
+                                <ChevronRight className="size-5 shrink-0 text-ink-muted" />
+                            </Link>
+                        ))}
+                    </Section>
                     <Button variant="secondary" className="w-full" onClick={signOut}>
                         Sign out
                     </Button>

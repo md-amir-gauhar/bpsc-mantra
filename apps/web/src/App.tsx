@@ -13,6 +13,7 @@ import { LoginPage } from '@/pages/LoginPage';
 import { MagazinesPage } from '@/pages/MagazinesPage';
 import { AttemptPage } from '@/pages/AttemptPage';
 import { PlansPage } from '@/pages/PlansPage';
+import { ContactPage, PrivacyPage, RefundsPage, TermsPage } from '@/pages/PolicyPages';
 import { PracticePage } from '@/pages/PracticePage';
 import { ResultPage } from '@/pages/ResultPage';
 import { RevisionPage } from '@/pages/RevisionPage';
@@ -71,8 +72,15 @@ function Unblocked({ children }: { children: React.ReactNode }) {
             <EmptyState
                 scene="locked"
                 title={error.message}
-                description="Your progress is kept. If you think this is a mistake, contact whoever runs Mantra."
-                action={<Button variant="secondary" onClick={signOut}>Sign out</Button>}
+                description="Your progress is kept. If you think this is a mistake, write to us."
+                action={
+                    <>
+                        <Link to="/contact" className={buttonClass({})}>
+                            Contact
+                        </Link>
+                        <Button variant="secondary" onClick={signOut}>Sign out</Button>
+                    </>
+                }
             />
         </PlainPage>
     );
@@ -99,6 +107,10 @@ export function App() {
     return (
         <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/refunds" element={<RefundsPage />} />
 
             <Route
                 path="/welcome"

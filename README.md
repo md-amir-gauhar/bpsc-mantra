@@ -88,6 +88,8 @@ Learners pay with Razorpay. Without these settings the rest of the app still
 works, and buying says that payments are not set up. Nothing is sold while `PLAN_LIMITS` is off, because everything is free then.
 The prices still show on the start page and the Plans page, with no buy button.
 
+Before selling, put the name, email, phone and address of whoever runs the site in `apps/web/src/lib/owner.ts`. They show on the Contact page.
+
 **Test payments on this computer.** No real money moves.
 
 1. Sign up at [razorpay.com](https://razorpay.com) and switch the dashboard to **Test Mode**.

@@ -134,6 +134,7 @@ The same cards are on the start page (`#plans`, "Prices" in its header). Each on
 
 - Say how it went in one card at the top, and always whether they may pay again.
 - While a payment is being confirmed there is no pay button.
+- The refund rule and the terms stand above the pay buttons, never only after them.
 - Never say plans cannot be bought because the list failed to load.
 
 ## Movement
@@ -168,6 +169,14 @@ The page is drawn ahead of time and can be read without JavaScript, except the p
   It loads 900ms after the page, and only when `isCapable()` agrees: no reduced motion, no data saver, 4G or better,
   4 GB of memory and 4 cores. Everyone else keeps the flat cards, which are also what a screen reader reads.
   Its first picture matches the flat cards, so the swap cannot be seen. At rest or off screen it draws nothing.
+
+## Contact and rules
+
+Contact, Terms, Privacy and Refunds (`PolicyPages.tsx`) open for everyone and are linked from the site footer, sign-in and Profile.
+
+- The whole page comes first in a few lines. The parts under it are for someone who wants more.
+- Say only what the app does. A change in what is kept, or who handles it, changes the Privacy page and its date in the same commit.
+- Who runs Mantra is in `src/lib/owner.ts`. What is not known is left out, never made up.
 
 ## States
 
