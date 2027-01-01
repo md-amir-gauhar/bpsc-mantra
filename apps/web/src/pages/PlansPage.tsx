@@ -99,7 +99,6 @@ function About() {
     );
 }
 
-/** Refunds are not here yet: the owner has to settle the rule first. */
 const QUESTIONS = [
     {
         q: 'How long does a plan last?',
@@ -120,6 +119,10 @@ const QUESTIONS = [
     {
         q: 'How do I pay?',
         a: "In Razorpay's window, which lists the ways you can pay. Mantra never sees your card or bank details. You pay once, and nothing is charged by itself later.",
+    },
+    {
+        q: 'Can I get a refund?',
+        a: 'Not if you change your mind, so try the free part first. If you are charged twice, or you pay and your plan does not start, we return that money.',
     },
     {
         q: 'What if money leaves my account and my plan does not start?',

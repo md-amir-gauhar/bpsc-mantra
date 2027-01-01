@@ -8,7 +8,7 @@ import { useBuyPlan, usePlansOnSale, type BuyResult } from '@/lib/useBuyPlan';
 import { cn, dayName } from '@/lib/utils';
 import { Reveal } from '@/components/Motion';
 import { PlanPicker } from '@/components/PlanPicker';
-import { Badge, Button, buttonClass, LoadError, Section } from '@/components/ui';
+import { Badge, Button, buttonClass, inlineLinkClass, LoadError, Section } from '@/components/ui';
 
 const RESULTS: Record<BuyResult['kind'], { title: string; body: string; block: string; heading?: string }> = {
     confirming: {
@@ -47,7 +47,7 @@ const RESULTS: Record<BuyResult['kind'], { title: string; body: string; block: s
     },
     unverified: {
         title: 'We could not confirm this payment',
-        body: 'Do not pay again. Contact whoever runs Mantra and mention the time of the payment.',
+        body: 'Do not pay again. Write to us with the time of the payment.',
         block: 'border-bad',
         heading: 'text-bad',
     },
@@ -102,6 +102,11 @@ export function BuyPlans({ user }: { user: Me }) {
                         <p className={cn('text-xl font-bold', shown.heading)}>{shown.title}</p>
                         {result && 'reason' in result && <p className="mt-1">{result.reason}</p>}
                         <p className="mt-1 max-w-[60ch]">{shown.body}</p>
+                        {kind === 'unverified' && (
+                            <Link to="/contact" className={buttonClass({ variant: 'secondary' }, 'mt-4')}>
+                                Contact
+                            </Link>
+                        )}
                         {kind === 'paid' && (
                             <Link to="/" className={buttonClass({}, 'mt-4 w-full sm:w-auto')}>
                                 Go to Home
@@ -113,7 +118,8 @@ export function BuyPlans({ user }: { user: Me }) {
             {user.earlyAccess && <PlansToSee />}
             {!closed && !data && (isError ? <PlansFailed error={error} onRetry={() => void refetch()} /> : <PlanPicker loading />)}
             {plans.length > 0 && !closed && !waiting && !(kind && NO_PAYING.has(kind)) && (
-                <div>
+                <div className="space-y-5">
+                    <PayOnce />
                     <PlanPicker
                         plans={plans}
                         action={(plan) => (
@@ -129,9 +135,6 @@ export function BuyPlans({ user }: { user: Me }) {
                             </Button>
                         )}
                     />
-                    <div className="mt-4">
-                        <PayOnce />
-                    </div>
                 </div>
             )}
         </>
@@ -165,7 +168,7 @@ export function PlansToSee() {
             />
             {onSale && <PayOnce />}
             {data?.earlyAccess && data.plans.length > 0 && (
-                <p className="text-sm text-ink-muted">These prices are for when plans go on sale. You will pay once, and a plan does not renew by itself.</p>
+                <p className="text-sm text-ink-muted">These prices are for when plans go on sale. You will pay once, and a plan does not renew by itself. <NoRefunds /></p>
             )}
         </div>
     );
@@ -175,8 +178,18 @@ const PlansFailed = ({ error, onRetry }: { error: unknown; onRetry: () => void }
     <LoadError compact title="Could not load the prices" error={error} onRetry={onRetry} />
 );
 
+/** Above the pay buttons, so that it is read before paying. */
 const PayOnce = () => (
-    <p className="text-sm text-ink-muted">You pay once. It does not renew by itself, and the price shown is all you pay.</p>
+    <p className="max-w-[72ch] text-sm text-ink-muted">
+        You pay once. It does not renew by itself, and the price shown is all you pay. <NoRefunds /> By paying you accept the{' '}
+        <Link to="/terms" className={inlineLinkClass}>terms</Link>.
+    </p>
+);
+
+const NoRefunds = () => (
+    <>
+        Plans are not refunded if you change your mind: see <Link to="/refunds" className={inlineLinkClass}>refunds</Link>.
+    </>
 );
 
 const STATUS: Record<PaymentStatus, { label: string; tone: 'neutral' | 'good' | 'review' | 'bad' }> = {

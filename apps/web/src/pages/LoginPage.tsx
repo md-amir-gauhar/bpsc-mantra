@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '@/auth/AuthProvider';
 import { PlainPage } from '@/components/AppShell';
 import { GoogleButton } from '@/components/GoogleButton';
-import { Button, Card, Input, Label, Section } from '@/components/ui';
+import { Button, Card, inlineLinkClass, Input, Label, Section } from '@/components/ui';
 
 const NEXT = [
     { title: 'Choose your exam', body: 'And its date, if it is announced.' },
@@ -54,6 +54,10 @@ export function LoginPage() {
                     </form>
                 )}
                 <p className="mt-3 text-sm text-ink-muted">Other learners cannot see your answers or progress.</p>
+                <p className="mt-2 text-sm text-ink-muted">
+                    By continuing you accept the <Link to="/terms" className={inlineLinkClass}>terms</Link> and the{' '}
+                    <Link to="/privacy" className={inlineLinkClass}>privacy page</Link>.
+                </p>
             </Card>
 
             <Section rows title="What happens next" className="mt-7">
