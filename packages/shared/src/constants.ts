@@ -33,6 +33,18 @@ export const EXAMS = {
 export type ExamId = keyof typeof EXAMS;
 export const EXAM_IDS = Object.keys(EXAMS) as [ExamId, ...ExamId[]];
 
+/** On screen, `medium` is "Moderate". */
+export const DIFFICULTY_NAMES: Record<Difficulty, string> = { easy: 'Easy', medium: 'Moderate', hard: 'Hard' };
+
+/** Where a General Studies question comes from. Current affairs questions have none. */
+export const QUESTION_TYPES = ['direct_pyq', 'pyq_based', 'fresh'] as const;
+export type QuestionType = (typeof QUESTION_TYPES)[number];
+export const QUESTION_TYPE_NAMES: Record<QuestionType, string> = {
+    direct_pyq: 'Direct PYQ',
+    pyq_based: 'PYQ-based',
+    fresh: 'Fresh',
+};
+
 /** How sure the learner was of a right answer. */
 export const CONFIDENCES = ['guessed', 'unsure', 'sure'] as const;
 export type Confidence = (typeof CONFIDENCES)[number];
@@ -84,6 +96,8 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export const LIMITS = {
     csvMaxBytes: 8 * 1024 * 1024,
     csvMaxRows: 5000,
+    /** Vercel refuses a request over 4.5 MB. */
+    requestMaxBytes: 4_000_000,
     importChunkSize: 250,
     maxQuestionsPerTest: 300,
     stemMaxLength: 4000,

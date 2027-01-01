@@ -1,20 +1,15 @@
 import { zValidator } from '@hono/zod-validator';
 import { desc, eq, sql } from 'drizzle-orm';
 import { imports, questionLabels, questions, testQuestions, tests } from '@mantra/db';
-import { DEFAULT_TEST_CONFIG, LIMITS, importCommitSchema } from '@mantra/shared';
+import { DEFAULT_TEST_CONFIG, LIMITS, gsImportSchema, importCommitSchema } from '@mantra/shared';
 import { db } from '../db.ts';
 import { labelKey, parseLabelRef, resolveLabels, type LabelRef } from '../lib/labels.ts';
-import { hashQuestion } from '../lib/questions.ts';
+import { planGsImport, saveGsImport } from '../lib/gs-import.ts';
+import { chunk, hashQuestion } from '../lib/questions.ts';
 import { monthLabel, resolveImportMagazine } from '../lib/magazines.ts';
 import { router } from '../router.ts';
 import { requireAdmin } from '../auth.ts';
 import { CATALOG_OWNER_ID, visibleContent } from '../lib/catalog.ts';
-
-function chunk<T>(items: T[], size: number): T[][] {
-    const out: T[][] = [];
-    for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
-    return out;
-}
 
 export const importsRoute = router()
     .get('/', async (c) => {
@@ -205,4 +200,11 @@ export const importsRoute = router()
         });
 
         return c.json(result, 201);
+    })
+
+    /** General Studies questions. Each has the admin's own ID, so uploading one again updates it. */
+    .post('/gs', requireAdmin, zValidator('json', gsImportSchema), async (c) => {
+        const { fileName, questions: input, check } = c.req.valid('json');
+        if (check) return c.json((await db.transaction((tx) => planGsImport(tx, input))).plan);
+        return c.json(await db.transaction((tx) => saveGsImport(tx, fileName, input)), 201);
     });

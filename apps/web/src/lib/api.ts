@@ -1,4 +1,4 @@
-import type { AdminQuestionInput, MagazineFileInput, PaidPlanInput, PaymentStatus } from '@mantra/shared';
+import type { AdminQuestionInput, GsPlan, GsQuestion, MagazineFileInput, PaidPlanInput, PaymentStatus } from '@mantra/shared';
 import type {
     AdminOverview,
     AdminPayment,
@@ -135,7 +135,10 @@ export const api = {
         changeQuestions: (ids: string[], action: 'hide' | 'show' | 'delete') =>
             post<{ changed: number }>('/api/admin/questions/bulk', { ids, action }),
 
-        renameLabel: (id: string, name: string) => patch<{ ok: true }>(`/api/admin/labels/${id}`, { name }),
+        /** A subject, or a sub-section of `subjectId`. */
+        addLabel: (body: { name: string; subjectId?: string }) => post<{ id: string }>('/api/admin/labels', body),
+        updateLabel: (id: string, body: { name?: string; subjectId?: string | null }) =>
+            patch<{ ok: true }>(`/api/admin/labels/${id}`, body),
         mergeLabel: (id: string, intoId: string) => post<{ ok: true }>(`/api/admin/labels/${id}/merge`, { intoId }),
         removeLabel: (id: string) => del<{ ok: true }>(`/api/admin/labels/${id}`),
         removeLabelGroup: (id: string) => del<{ ok: true }>(`/api/admin/labels/groups/${id}`),
@@ -186,6 +189,10 @@ export const api = {
     },
 
     imports: {
+        /** What `commitGs` would do with these. Saves nothing. */
+        checkGs: (fileName: string, questions: GsQuestion[]) => post<GsPlan>('/api/imports/gs', { fileName, questions, check: true }),
+        commitGs: (fileName: string, questions: GsQuestion[]) =>
+            post<GsPlan & { importId: string }>('/api/imports/gs', { fileName, questions }),
         commit: (body: {
             fileName: string;
             testTitle?: string;

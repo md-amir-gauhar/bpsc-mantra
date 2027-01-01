@@ -1,4 +1,5 @@
 import {
+    type AnyPgColumn,
     bigint,
     boolean,
     date,
@@ -21,6 +22,7 @@ import { relations } from 'drizzle-orm';
 
 export const planEnum = pgEnum('plan', ['free', 'pro']);
 export const difficultyEnum = pgEnum('difficulty', ['easy', 'medium', 'hard']);
+export const questionTypeEnum = pgEnum('question_type', ['direct_pyq', 'pyq_based', 'fresh']);
 export const visibilityEnum = pgEnum('visibility', ['private', 'unlisted', 'public']);
 export const testKindEnum = pgEnum('test_kind', ['static', 'smart']);
 export const attemptModeEnum = pgEnum('attempt_mode', ['exam', 'practice', 'flash']);
@@ -200,6 +202,14 @@ export const questions = pgTable(
         visibility: visibilityEnum('visibility').notNull().default('private'),
         /** SHA-256 of the canonicalised stem + options; keeps review history on re-import. */
         contentHash: text('content_hash').notNull(),
+        /** The admin's own ID for it, from a General Studies CSV. Uploading that ID again updates the question. */
+        code: text('code'),
+        /** Set on General Studies questions only. */
+        questionType: questionTypeEnum('question_type'),
+        pyqExam: text('pyq_exam'),
+        pyqYear: integer('pyq_year'),
+        /** Options that refer to each other, such as "None of the above", are never shuffled. */
+        keepOptionOrder: boolean('keep_option_order').notNull().default(false),
         /** Set while an admin has hidden it: gone from practice and revision, kept in past results. */
         hiddenAt: timestamp('hidden_at', { withTimezone: true }),
         timesAnswered: integer('times_answered').notNull().default(0),
@@ -210,6 +220,7 @@ export const questions = pgTable(
     },
     (t) => [
         uniqueIndex('questions_owner_hash_idx').on(t.ownerId, t.contentHash),
+        uniqueIndex('questions_owner_code_idx').on(t.ownerId, t.code),
         index('questions_owner_created_idx').on(t.ownerId, t.createdAt),
         index('questions_magazine_idx').on(t.magazineId),
         index('questions_import_idx').on(t.importId),
@@ -244,6 +255,8 @@ export const labels = pgTable(
             .notNull()
             .references(() => labelGroups.id, { onDelete: 'cascade' }),
         name: text('name').notNull(),
+        /** On a topic: the subject it is a sub-section of. */
+        parentId: uuid('parent_id').references((): AnyPgColumn => labels.id, { onDelete: 'set null' }),
         color: varchar('color', { length: 7 }),
         createdAt,
     },

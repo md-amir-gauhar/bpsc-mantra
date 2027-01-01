@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator';
-import { and, desc, eq, inArray, isNotNull, isNull, ne, notExists, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, ne, notExists, or, sql, type SQL } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import type { Transaction } from '@mantra/db';
@@ -7,7 +7,7 @@ import { imports, labelGroups, labels, magazineFiles, magazines, questionLabels,
 import { adminQuestionSchema, type AdminQuestionInput } from '@mantra/shared';
 import { db } from '../db.ts';
 import { CATALOG_OWNER_ID } from '../lib/catalog.ts';
-import { labelKey, resolveLabels } from '../lib/labels.ts';
+import { findByName, labelKey, resolveLabels } from '../lib/labels.ts';
 import { getOwnedMagazine } from '../lib/magazines.ts';
 import { escapeLike, hashQuestion, testQuestionCount } from '../lib/questions.ts';
 import { router } from '../router.ts';
@@ -30,6 +30,8 @@ export const isMissing = {
     explanation: sql`coalesce(${questions.explanation}, '') = ''`,
 };
 
+const labelName = z.string().trim().min(1).max(120);
+
 const questionQuery = z.object({
     search: z.string().trim().max(200).default(''),
     show: z.enum(['all', 'live', 'hidden', 'no-topic', 'no-explanation']).default('all'),
@@ -43,6 +45,15 @@ function showing(show: z.infer<typeof questionQuery>['show']): SQL | undefined {
     if (show === 'hidden') return isNotNull(questions.hiddenAt);
     const gap = show === 'no-topic' ? isMissing.topic : show === 'no-explanation' ? isMissing.explanation : undefined;
     return and(isNull(questions.hiddenAt), gap);
+}
+
+async function checkCode(tx: Transaction, code: string | null | undefined, id?: string) {
+    if (!code) return;
+    const [taken] = await tx
+        .select({ id: questions.id })
+        .from(questions)
+        .where(and(shared, eq(questions.code, code), id ? ne(questions.id, id) : undefined));
+    if (taken) throw new HTTPException(409, { message: `Another question already has the ID ${code}` });
 }
 
 function questionValues({ labels: _labels, ...input }: AdminQuestionInput) {
@@ -70,7 +81,9 @@ export const adminContentRoute = router()
         const { search, show, labelId, importId, page } = c.req.valid('query');
         const where = and(
             shared,
-            search ? sql`${questions.stem} ILIKE ${`%${escapeLike(search)}%`} ESCAPE '\\'` : undefined,
+            search
+                ? or(sql`${questions.stem} ILIKE ${`%${escapeLike(search)}%`} ESCAPE '\\'`, sql`lower(${questions.code}) = lower(${search})`)
+                : undefined,
             showing(show),
             importId ? eq(questions.importId, importId) : undefined,
             labelId
@@ -93,6 +106,11 @@ export const adminContentRoute = router()
                     difficulty: questions.difficulty,
                     magazineId: questions.magazineId,
                     hiddenAt: questions.hiddenAt,
+                    code: questions.code,
+                    questionType: questions.questionType,
+                    pyqExam: questions.pyqExam,
+                    pyqYear: questions.pyqYear,
+                    keepOptionOrder: questions.keepOptionOrder,
                 })
                 .from(questions)
                 .where(where)
@@ -126,6 +144,7 @@ export const adminContentRoute = router()
         const input = c.req.valid('json');
         const id = await db.transaction(async (tx) => {
             await checkMagazine(tx, input.magazineId);
+            await checkCode(tx, input.code);
             const [created] = await tx
                 .insert(questions)
                 .values({ ...questionValues(input), ownerId: CATALOG_OWNER_ID, contentHash: hashQuestion(input) })
@@ -145,6 +164,7 @@ export const adminContentRoute = router()
         const input = c.req.valid('json');
         await db.transaction(async (tx) => {
             await checkMagazine(tx, input.magazineId);
+            await checkCode(tx, input.code, id);
             const [updated] = await tx
                 .update(questions)
                 .set({ ...questionValues(input), updatedAt: new Date() })
@@ -175,20 +195,45 @@ export const adminContentRoute = router()
 
     /* ----------------------------------------------------------- labels */
 
+    /** Adds a subject, or a sub-section when `subjectId` says which subject it is in. */
+    .post('/labels', zValidator('json', z.object({ name: labelName, subjectId: z.string().uuid().optional() })), async (c) => {
+        const { name, subjectId } = c.req.valid('json');
+        const ref = { group: subjectId ? 'Topic' : 'Subject', name };
+        const id = await db.transaction(async (tx) => {
+            if (subjectId) await findSubject(tx, subjectId);
+            const taken = await findByName(tx, CATALOG_OWNER_ID, ref);
+            if (taken) {
+                const [parent] = taken.parentId ? await tx.select({ name: labels.name }).from(labels).where(eq(labels.id, taken.parentId)) : [];
+                throw new HTTPException(409, { message: `"${taken.name}" already exists${parent ? ` in ${parent.name}` : ''}. Choose a different name.` });
+            }
+            const created = (await resolveLabels(tx, CATALOG_OWNER_ID, [ref])).get(labelKey(ref.group, name))!;
+            if (subjectId) await tx.update(labels).set({ parentId: subjectId }).where(eq(labels.id, created));
+            return created;
+        });
+        return c.json({ id }, 201);
+    })
+
     .patch(
         '/labels/:id',
         zValidator('param', idParam),
-        zValidator('json', z.object({ name: z.string().trim().min(1).max(120) })),
+        zValidator('json', z.object({ name: labelName.optional(), subjectId: z.string().uuid().nullable().optional() })),
         async (c) => {
             const { id } = c.req.valid('param');
-            const { name } = c.req.valid('json');
+            const { name, subjectId } = c.req.valid('json');
             const label = await findLabel(id);
-            const [taken] = await db
-                .select({ id: labels.id })
-                .from(labels)
-                .where(and(eq(labels.groupId, label.groupId), ne(labels.id, id), sql`lower(${labels.name}) = lower(${name})`));
-            if (taken) throw new HTTPException(409, { message: `"${name}" already exists. Merge the two instead.` });
-            await db.update(labels).set({ name }).where(eq(labels.id, id));
+            if (subjectId !== undefined) {
+                if (label.group !== 'topic') throw new HTTPException(400, { message: 'Only a topic can be put in a subject' });
+                if (subjectId) await findSubject(db, subjectId);
+                await db.update(labels).set({ parentId: subjectId }).where(eq(labels.id, id));
+            }
+            if (name) {
+                const [taken] = await db
+                    .select({ id: labels.id })
+                    .from(labels)
+                    .where(and(eq(labels.groupId, label.groupId), ne(labels.id, id), sql`lower(${labels.name}) = lower(${name})`));
+                if (taken) throw new HTTPException(409, { message: `"${name}" already exists. Merge the two instead.` });
+                await db.update(labels).set({ name }).where(eq(labels.id, id));
+            }
             return c.json({ ok: true });
         },
     )
@@ -211,6 +256,7 @@ export const adminContentRoute = router()
                     SELECT question_id, ${intoId}::uuid FROM question_labels WHERE label_id = ${id}
                     ON CONFLICT DO NOTHING
                 `);
+                await tx.update(labels).set({ parentId: intoId }).where(eq(labels.parentId, id));
                 // Learners' saved tests that filter on the old label keep working.
                 await tx.execute(sql`
                     UPDATE tests SET filter = jsonb_set(filter, '{labelIds}', (
@@ -332,11 +378,16 @@ export const adminContentRoute = router()
         return c.json({ removed });
     });
 
-async function findLabel(id: string) {
-    const [label] = await db
-        .select({ groupId: labels.groupId })
+async function findLabel(id: string, tx: Transaction | typeof db = db) {
+    const [label] = await tx
+        .select({ groupId: labels.groupId, group: sql<string>`lower(${labelGroups.name})` })
         .from(labels)
+        .innerJoin(labelGroups, eq(labelGroups.id, labels.groupId))
         .where(and(eq(labels.id, id), eq(labels.ownerId, CATALOG_OWNER_ID)));
     if (!label) throw new HTTPException(404, { message: 'Label not found' });
     return label;
+}
+
+async function findSubject(tx: Transaction | typeof db, id: string) {
+    if ((await findLabel(id, tx)).group !== 'subject') throw new HTTPException(404, { message: 'Subject not found' });
 }

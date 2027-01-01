@@ -25,6 +25,7 @@ export const labelsRoute = router()
                 labelId: labels.id,
                 labelName: labels.name,
                 labelColor: labels.color,
+                parentId: labels.parentId,
                 questionCount: sql<number>`(
           SELECT COUNT(*)::int FROM ${questionLabels}
           WHERE ${questionLabels.labelId} = ${labels.id}
@@ -42,7 +43,7 @@ export const labelsRoute = router()
                 name: string;
                 color: string;
                 readOnly: boolean;
-                labels: { id: string; name: string; color: string | null; questionCount: number }[];
+                labels: { id: string; name: string; color: string | null; parentId: string | null; questionCount: number }[];
             }
         >();
 
@@ -57,6 +58,7 @@ export const labelsRoute = router()
                     id: row.labelId,
                     name: row.labelName ?? '',
                     color: row.labelColor,
+                    parentId: row.parentId,
                     questionCount: row.questionCount,
                 });
             }

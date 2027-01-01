@@ -151,6 +151,11 @@ history, weak-area drills and cross-test analytics all keep working when you del
 Re-importing the same CSV is safe: questions are deduped by a SHA-256 of their canonicalised stem and
 options, so their review history survives.
 
+**General Studies has its own CSV.** A file with `question_id` and `question_type` columns is read by
+`packages/shared/src/gs.ts`: fixed columns, every row checked, subjects matched to the admin's list. The same
+`question_id` updates the question instead of adding another. Any other CSV is read as before. A sub-section is a
+`Topic` label whose `parent_id` is its `Subject`.
+
 **Static vs smart tests.** A static test is a fixed, ordered list. A smart test stores a *filter*
 (labels, status, difficulty, ordering, size) and draws a fresh set every attempt.
 

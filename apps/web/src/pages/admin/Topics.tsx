@@ -24,6 +24,7 @@ import {
 } from '@/components/ui';
 import { MagazineFiles } from './MagazineFiles';
 import { AdminPage, SureButtons, useAdminAction, useAsk } from './shared';
+import { subjectsIn } from './subjects';
 
 type LabelNode = LabelGroupNode['labels'][number];
 
@@ -34,6 +35,7 @@ export function AdminTopics() {
     const tests = useQuery({ queryKey: ['admin', 'tests'], queryFn: api.admin.tests });
     const magazines = useQuery({ queryKey: ['magazines'], queryFn: api.magazines.list });
     const [label, setLabel] = useState<{ label: LabelNode; group: LabelGroupNode } | null>(null);
+    const [adding, setAdding] = useState(false);
     const [test, setTest] = useState<AdminTest | null>(null);
     const [magazine, setMagazine] = useState<MagazineSummary | null>(null);
 
@@ -61,10 +63,19 @@ export function AdminTopics() {
     }
 
     const groups = labels.data.groups.filter((group) => group.readOnly);
+    const subjects = subjectsIn(labels.data.groups);
     const months = magazines.data.magazines.filter(({ shared }) => shared);
 
     return (
-        <AdminPage title="Topics and tests" note={NOTE}>
+        <AdminPage
+            title="Topics and tests"
+            note={NOTE}
+            action={
+                <Button variant="secondary" onClick={() => setAdding(true)}>
+                    Add a subject or topic
+                </Button>
+            }
+        >
             {groups.length === 0 && (
                 <EmptyState
                     scene="labels"
@@ -103,9 +114,16 @@ export function AdminTopics() {
                                     <button
                                         type="button"
                                         onClick={() => setLabel({ label: item, group })}
-                                        className={cn(rowClass, 'min-h-12 py-1.5 lg:min-h-10')}
+                                        className={cn(rowClass, 'h-full min-h-12 py-1.5 lg:min-h-10')}
                                     >
-                                        <span lang={langOf(item.name)}>{item.name}</span>
+                                        <span lang={langOf(item.name)}>
+                                            {item.name}
+                                            {item.parentId && (
+                                                <span className="block text-sm text-ink-muted">
+                                                    {subjects.find(({ id }) => id === item.parentId)?.name}
+                                                </span>
+                                            )}
+                                        </span>
                                         <span className="num text-ink-muted">{item.questionCount}</span>
                                     </button>
                                 </li>
@@ -168,7 +186,8 @@ export function AdminTopics() {
             </Section>
 
             {dialog}
-            {label && <LabelEditor key={label.label.id} {...label} onClose={() => setLabel(null)} />}
+            {adding && <AddLabel subjects={subjects} onClose={() => setAdding(false)} />}
+            {label && <LabelEditor key={label.label.id} {...label} subjects={subjects} onClose={() => setLabel(null)} />}
             {test && <TestEditor key={test.id} test={test} onClose={() => setTest(null)} />}
             {magazine && <MagazineEditor key={magazine.id} magazine={magazine} onClose={() => setMagazine(null)} />}
         </AdminPage>
@@ -201,17 +220,60 @@ function Row({ title, detail, busy, onEdit, onDelete }: {
     );
 }
 
-function LabelEditor({ label, group, onClose }: { label: LabelNode; group: LabelGroupNode; onClose: () => void }) {
+function AddLabel({ subjects, onClose }: { subjects: LabelNode[]; onClose: () => void }) {
+    const [name, setName] = useState('');
+    const [subjectId, setSubjectId] = useState('');
+    const add = useAdminAction(
+        () => api.admin.addLabel({ name: name.trim(), ...(subjectId ? { subjectId } : {}) }),
+        () => `${name.trim()} added`,
+        onClose,
+    );
+
+    return (
+        <EditModal
+            title="Add a subject or topic"
+            action="Add"
+            busy={add.isPending}
+            ready={Boolean(name.trim())}
+            onSave={() => add.mutate(undefined)}
+            onClose={onClose}
+        >
+            <div>
+                <Label htmlFor="new-label">Name</Label>
+                <Input id="new-label" maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
+            </div>
+            <div>
+                <Label htmlFor="new-label-subject">Where it goes</Label>
+                <Select id="new-label-subject" value={subjectId} onChange={(event) => setSubjectId(event.target.value)}>
+                    <option value="">A subject of its own</option>
+                    {subjects.map(({ id, name }) => (
+                        <option key={id} value={id}>
+                            A sub-section of {name}
+                        </option>
+                    ))}
+                </Select>
+            </div>
+        </EditModal>
+    );
+}
+
+function LabelEditor({ label, group, subjects, onClose }: {
+    label: LabelNode;
+    group: LabelGroupNode;
+    subjects: LabelNode[];
+    onClose: () => void;
+}) {
     const [name, setName] = useState(label.name);
     const [intoId, setIntoId] = useState('');
     const [deleting, setDeleting] = useState(false);
     const others = group.labels.filter(({ id }) => id !== label.id);
     const into = others.find(({ id }) => id === intoId);
 
-    const rename = useAdminAction(() => api.admin.renameLabel(label.id, name.trim()), () => 'Label renamed', onClose);
+    const rename = useAdminAction(() => api.admin.updateLabel(label.id, { name: name.trim() }), () => 'Label renamed', onClose);
+    const move = useAdminAction((subjectId: string) => api.admin.updateLabel(label.id, { subjectId: subjectId || null }), () => 'Subject changed', onClose);
     const merge = useAdminAction(() => api.admin.mergeLabel(label.id, intoId), () => `Merged into ${into?.name}`, onClose);
     const remove = useAdminAction(() => api.admin.removeLabel(label.id), () => `${label.name} deleted`, onClose);
-    const busy = rename.isPending || merge.isPending || remove.isPending;
+    const busy = rename.isPending || move.isPending || merge.isPending || remove.isPending;
 
     return (
         <Modal open onClose={onClose} title={label.name} description={`${group.name}, ${plural(label.questionCount, 'question')}`}>
@@ -230,6 +292,20 @@ function LabelEditor({ label, group, onClose }: { label: LabelNode; group: Label
                         </Button>
                     </div>
                 </form>
+
+                {group.name.toLowerCase() === 'topic' && subjects.length > 0 && (
+                    <div>
+                        <Label htmlFor="label-subject">Sub-section of</Label>
+                        <Select id="label-subject" value={label.parentId ?? ''} disabled={busy} onChange={(event) => move.mutate(event.target.value)}>
+                            <option value="">No subject</option>
+                            {subjects.map(({ id, name }) => (
+                                <option key={id} value={id}>
+                                    {name}
+                                </option>
+                            ))}
+                        </Select>
+                    </div>
+                )}
 
                 {others.length > 0 && (
                     <div>
@@ -371,8 +447,9 @@ function MagazineEditor({ magazine, onClose }: { magazine: MagazineSummary; onCl
     );
 }
 
-function EditModal({ title, busy, ready, onSave, onClose, children }: {
+function EditModal({ title, action = 'Save changes', busy, ready, onSave, onClose, children }: {
     title: string;
+    action?: string;
     busy: boolean;
     ready: boolean;
     onSave: () => void;
@@ -394,7 +471,7 @@ function EditModal({ title, busy, ready, onSave, onClose, children }: {
                         Cancel
                     </Button>
                     <Button type="submit" loading={busy} disabled={!ready}>
-                        Save changes
+                        {action}
                     </Button>
                 </div>
             </form>

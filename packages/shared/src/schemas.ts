@@ -9,6 +9,7 @@ import {
     NOT_ATTEMPTED,
     OPTION_KEYS,
     QUESTION_STATUSES,
+    QUESTION_TYPES,
     REVIEW_GRADES,
     TEST_KINDS,
     VISIBILITIES,
@@ -42,6 +43,12 @@ function checkOptions(value: { options: { key: string }[]; correctKey: string },
     }
 }
 
+function checkPyq(value: { questionType?: string | null; pyqExam?: string | null; pyqYear?: number | null }, ctx: z.RefinementCtx) {
+    if (value.questionType === 'direct_pyq' && !(value.pyqExam && value.pyqYear)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['pyqExam'], message: 'A direct PYQ needs its exam and year' });
+    }
+}
+
 export const questionInputSchema = z
     .object({
         stem: z.string().trim().min(3).max(LIMITS.stemMaxLength),
@@ -56,6 +63,39 @@ export const questionInputSchema = z
 
 export type QuestionInput = z.infer<typeof questionInputSchema>;
 
+const codeSchema = z.string().trim().min(1).max(60);
+const pyqExamSchema = z.string().trim().min(1).max(120);
+const pyqYearSchema = z.number().int().min(1950).max(2100);
+
+/** A General Studies question, as `parseGsTable` reads it from a CSV. */
+export const gsQuestionSchema = z
+    .object({
+        /** The admin's own ID. Uploading it again updates the question. */
+        code: codeSchema,
+        subject: z.string().trim().min(1).max(120),
+        section: z.string().trim().min(1).max(120).optional(),
+        stem: z.string().trim().min(3).max(LIMITS.stemMaxLength),
+        options: z.array(optionSchema).length(4),
+        correctKey: optionKeySchema,
+        explanation: z.string().trim().max(LIMITS.explanationMaxLength).optional(),
+        difficulty: difficultySchema,
+        questionType: z.enum(QUESTION_TYPES),
+        pyqExam: pyqExamSchema.optional(),
+        pyqYear: pyqYearSchema.optional(),
+        /** Options that refer to each other, such as "None of the above", must not be shuffled. */
+        keepOptionOrder: z.boolean(),
+    })
+    .superRefine(checkOptions)
+    .superRefine(checkPyq);
+export type GsQuestion = z.infer<typeof gsQuestionSchema>;
+
+export const gsImportSchema = z.object({
+    fileName: z.string().trim().min(1).max(255),
+    questions: z.array(gsQuestionSchema).min(1).max(LIMITS.csvMaxRows),
+    /** Say what would happen, and save nothing. */
+    check: z.boolean().default(false),
+});
+
 /** A shared question as the admin editor saves it: every field, every time. */
 export const adminQuestionSchema = z
     .object({
@@ -69,8 +109,15 @@ export const adminQuestionSchema = z
         labels: z
             .array(z.object({ group: z.string().trim().min(1).max(60), name: z.string().trim().min(1).max(120) }))
             .max(30),
+        // Left as they are when not sent, which is what an app installed before they existed does.
+        code: codeSchema.nullable().optional(),
+        questionType: z.enum(QUESTION_TYPES).nullable().optional(),
+        pyqExam: pyqExamSchema.nullable().optional(),
+        pyqYear: pyqYearSchema.nullable().optional(),
+        keepOptionOrder: z.boolean().optional(),
     })
-    .superRefine(checkOptions);
+    .superRefine(checkOptions)
+    .superRefine(checkPyq);
 export type AdminQuestionInput = z.infer<typeof adminQuestionSchema>;
 
 export const magazineCreateSchema = z.object({

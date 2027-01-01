@@ -2,6 +2,7 @@ import type {
     AttemptMode,
     Confidence,
     Difficulty,
+    QuestionType,
     ExamId,
     OptionKey,
     PaidPlanInput,
@@ -76,7 +77,8 @@ export interface LabelGroupNode {
     name: string;
     color: string;
     readOnly: boolean;
-    labels: { id: string; name: string; color: string | null; questionCount: number }[];
+    /** `parentId` is the subject a topic is a sub-section of. */
+    labels: { id: string; name: string; color: string | null; parentId: string | null; questionCount: number }[];
 }
 
 export interface TestSummary {
@@ -363,6 +365,12 @@ export interface AdminQuestion {
     difficulty: Difficulty | null;
     magazineId: string | null;
     hiddenAt: string | null;
+    /** The admin's own ID for it. */
+    code: string | null;
+    questionType: QuestionType | null;
+    pyqExam: string | null;
+    pyqYear: number | null;
+    keepOptionOrder: boolean;
     labels: QuestionLabel[];
     /** How many learners have answered it. */
     learners: number;
