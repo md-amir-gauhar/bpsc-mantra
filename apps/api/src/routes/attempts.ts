@@ -2,7 +2,7 @@ import { zValidator } from '@hono/zod-validator';
 import { and, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
-import { attemptAnswers, attempts, bookmarks, labels, questions, testQuestions, tests } from '@mantra/db';
+import { attemptAnswers, attempts, bookmarks, labels, questions, testQuestions, tests, type User } from '@mantra/db';
 import {
     attemptModeSchema,
     attemptStartSchema,
@@ -12,7 +12,7 @@ import {
     hashToSeed,
     NOT_ATTEMPTED,
     optionOrder,
-    practiceLeft,
+    PRODUCT_NAMES,
     readKey,
     scoreAttempt,
     seededShuffle,
@@ -20,14 +20,15 @@ import {
     showOptions,
     smartFilterSchema,
     type OptionKey,
+    type Product,
     type SmartFilter,
     type TestConfig,
 } from '@mantra/shared';
 import { db } from '../db.ts';
 import { drawFullGsTest, drawGsTest } from '../lib/gs-paper.ts';
 import { bumpMagazineSrs } from '../lib/magazines.ts';
-import { askedIn, bookmarked, bookmarkJoin, labelOf, selectQuestions } from '../lib/questions.ts';
-import { activityToday, limitsFor, needsPro } from '../lib/plans.ts';
+import { askedIn, bookmarked, bookmarkJoin, labelOf, productOf, selectQuestions } from '../lib/questions.ts';
+import { accessOf, activityToday, freeLeft, lackedBy, needsPlan, productsOf } from '../lib/plans.ts';
 import { recordOutcomes } from '../lib/review.ts';
 import { router } from '../router.ts';
 import { practisable, visibleContent } from '../lib/catalog.ts';
@@ -96,7 +97,7 @@ const shownAnswer = ({ optionOrder: orders }: Shuffled, { questionId, selectedKe
 const ownAnswer = ({ optionOrder: orders }: Shuffled, { questionId, selectedKey }: Given) =>
     selectedKey === null ? null : (readKey(orders[questionId], selectedKey) as OptionKey | typeof NOT_ATTEMPTED);
 
-async function fromTest(ownerId: string, testId: string) {
+async function fromTest(ownerId: string, testId: string, products?: Product[]) {
     const [test] = await db
         .select()
         .from(tests)
@@ -112,7 +113,7 @@ async function fromTest(ownerId: string, testId: string) {
                 .innerJoin(questions, eq(questions.id, testQuestions.questionId))
                 .where(and(eq(testQuestions.testId, test.id), practisable(ownerId)))
                 .orderBy(sql`${testQuestions.position} ASC`)
-            : await selectQuestions(ownerId, smartFilterSchema.parse(test.filter ?? {}));
+            : await selectQuestions(ownerId, smartFilterSchema.parse(test.filter ?? {}), products);
 
     return {
         testId: test.id,
@@ -126,9 +127,10 @@ async function fromTest(ownerId: string, testId: string) {
 async function fromFilter(
     ownerId: string,
     { title, filter: partial, config }: { title: string; filter: Partial<SmartFilter>; config: Partial<TestConfig> },
+    products?: Product[],
 ) {
     const filter = smartFilterSchema.parse(partial);
-    const rows = await selectQuestions(ownerId, filter);
+    const rows = await selectQuestions(ownerId, filter, products);
     return {
         testId: null,
         title,
@@ -137,6 +139,33 @@ async function fromFilter(
         magazineIds: filter.magazineIds,
         questionIds: rows.map((row) => row.id),
     };
+}
+
+/** Cuts a set to what they have paid for and the free questions left today. */
+async function withinPlan(user: User, ids: string[]): Promise<string[]> {
+    const lacked = lackedBy(user);
+    if (!lacked.length || !ids.length) return ids;
+
+    let { practice: left } = freeLeft(user, await activityToday(user));
+    const access = accessOf(user);
+    const rows = await db.select({ id: questions.id, questionType: questions.questionType }).from(questions).where(inArray(questions.id, ids));
+    const paidFor = new Set(rows.filter((row) => access[productOf(row)]).map(({ id }) => id));
+    const allowed = ids.filter((id) => paidFor.has(id) || left-- > 0);
+    if (!allowed.length) {
+        const which = lacked.length === 1 ? ` ${PRODUCT_NAMES[lacked[0]!]}` : '';
+        throw new HTTPException(402, { message: `You have done today's free${which} practice. More opens tomorrow.` });
+    }
+    return allowed;
+}
+
+/** Timed tests are only for what they have paid for. A filter keeps to that by itself, and can find nothing then; a fixed paper cannot. */
+async function needsPlanFor(user: User, ids: string[]) {
+    const [lacked] = lackedBy(user);
+    if (!lacked) return;
+    const rows = await db.select({ questionType: questions.questionType }).from(questions).where(inArray(questions.id, ids));
+    if (!rows.length || rows.some((row) => productOf(row) === lacked)) {
+        throw new HTTPException(402, { message: `Your plan does not include this test. It needs ${PRODUCT_NAMES[lacked]}.` });
+    }
 }
 
 /** The learner's own earlier timed attempts at the same paper, newest first. */
@@ -201,11 +230,10 @@ export const attemptsRoute = router()
     .post('/', zValidator('json', attemptStartSchema), async (c) => {
         const user = c.get('user');
         const body = c.req.valid('json');
-        if (body.mode === 'exam') needsPro(user, 'Mock tests are part of Pro.');
-        const left = practiceLeft(limitsFor(user), await activityToday(user));
-        if (left === 0) {
-            throw new HTTPException(402, { message: 'You have done today\'s free practice. More opens tomorrow.' });
-        }
+        const isGsTest = 'gs' in body || 'gsFull' in body;
+        if (isGsTest) needsPlan(user, 'General Studies tests are part of the General Studies plan.', 'general_studies');
+        else if (body.mode === 'exam') needsPlan(user, 'Mock tests come with any paid plan.');
+        const products = body.mode === 'exam' ? productsOf(user) : undefined;
 
         const set =
             'gs' in body
@@ -213,16 +241,18 @@ export const attemptsRoute = router()
                 : 'gsFull' in body
                   ? await drawFullGsTest(user.id, body.gsFull)
                   : 'testId' in body
-                    ? await fromTest(user.id, body.testId)
-                    : await fromFilter(user.id, body);
+                    ? await fromTest(user.id, body.testId, products)
+                    : await fromFilter(user.id, body, products);
 
+        // A full-length General Studies test may have current affairs in it, which then comes with it.
+        if (body.mode === 'exam' && !isGsTest) await needsPlanFor(user, set.questionIds);
         if (!set.questionIds.length) {
             throw new HTTPException(400, { message: 'There are no questions in this set right now' });
         }
 
         const seed = hashToSeed(`${set.testId ?? user.id}:${Date.now()}`);
         const shuffled = set.config.shuffleQuestions ? seededShuffle(set.questionIds, seed) : set.questionIds;
-        const order = shuffled.slice(0, left);
+        const order = body.mode === 'exam' ? shuffled : await withinPlan(user, shuffled);
         const rows = await loadQuestions(user.id, order);
         // Only General Studies uploads say whether the options may move.
         const shufflable = set.config.shuffleOptions ? rows.filter((row) => row.questionType && !row.keepOptionOrder) : [];

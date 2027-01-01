@@ -68,7 +68,7 @@ const everyone = await call(admin, 'GET', '/admin/users');
 assert.equal(everyone.total, 3, 'the catalog account is not a user');
 assert.deepEqual(
     Object.keys(everyone.users[0]).sort(),
-    ['blockedAt', 'createdAt', 'displayName', 'email', 'id', 'isAdmin', 'lastSeenAt', 'plan', 'proUntil'],
+    ['blockedAt', 'createdAt', 'currentAffairsUntil', 'displayName', 'email', 'generalStudiesUntil', 'id', 'isAdmin', 'lastSeenAt', 'plan'],
     'no answers, scores or streaks',
 );
 assert.deepEqual((await call(admin, 'GET', '/admin/users?search=LEARNER')).users.map((u: { email: string }) => u.email), [learner]);
@@ -80,7 +80,7 @@ const seen = await lastSeen();
 await call(admin, 'PATCH', `/admin/users/${learnerId}`, 200, { plan: 'pro' });
 assert.equal(await lastSeen(), seen, 'an admin change does not count as the learner being active');
 assert.equal((await call(learner, 'GET', '/me')).user.plan, 'pro');
-assert.equal((await call(admin, 'GET', '/admin/users?show=pro')).total, 1);
+assert.equal((await call(admin, 'GET', '/admin/users?show=paid')).total, 1);
 await call(admin, 'PATCH', `/admin/users/${learnerId}`, 200, { plan: 'free' });
 await call(admin, 'PATCH', `/admin/users/${someId}`, 404, { plan: 'pro' });
 await call(admin, 'PATCH', `/admin/users/${CATALOG_OWNER_ID}`, 404, { isAdmin: true });

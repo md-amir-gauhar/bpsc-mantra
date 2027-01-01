@@ -17,7 +17,7 @@ export function useStartAttempt() {
         },
         onError: (error) => {
             if (error instanceof ApiError && error.status === 402) {
-                toast(error.message, { action: { label: 'See Pro', onClick: () => navigate('/plans') } });
+                toast(error.message, { action: { label: 'See plans', onClick: () => navigate('/plans') } });
             } else toast.error(error.message || 'Could not start that session');
         },
     });

@@ -370,15 +370,20 @@ export const paginationSchema = z.object({
     offset: z.coerce.number().int().min(0).default(0),
 });
 
-/** A plan admins sell. All of them give Pro; a price is whole rupees, kept in paise. */
-export const paidPlanSchema = z.object({
-    name: z.string().trim().min(1).max(60),
-    pricePaise: z.number().int().multipleOf(100).min(100).max(1_00_000_00),
-    months: z.number().int().min(1).max(36),
-});
-export type PaidPlanInput = z.infer<typeof paidPlanSchema>;
+const planPrice = z.number().int().multipleOf(100).min(100).max(1_00_000_00);
 
-export const paidPlanChangeSchema = paidPlanSchema.extend({ onSale: z.boolean() }).partial();
+/** A change to one of the plans on the price list. Prices are whole rupees, kept in paise. */
+export const paidPlanChangeSchema = z.union([
+    z
+        .object({ pricePaise: planPrice, offerPaise: planPrice.nullable(), offerUntil: z.string().date().nullable() })
+        .refine(({ pricePaise, offerPaise }) => offerPaise === null || offerPaise < pricePaise, 'The offer must cost less than the price')
+        .refine(({ offerPaise, offerUntil }) => offerPaise !== null || offerUntil === null, 'An end date needs an offer price'),
+    z.object({ onSale: z.boolean() }),
+]);
+export type PaidPlanChange = z.infer<typeof paidPlanChangeSchema>;
+
+/** The price is the one the buyer saw, to refuse it if it has changed. What is charged comes from the plan. */
+export const paymentStartSchema = z.object({ planId: uuid, pricePaise: planPrice });
 
 /** What Razorpay's payment window hands the browser. */
 export const paymentConfirmSchema = z.object({

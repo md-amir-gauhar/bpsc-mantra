@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { isProOn } from '@mantra/shared';
+import { isPaidOn, PRODUCT_NAMES } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { AdminUser, Me } from '@/lib/types';
 import { dayName, plural } from '@/lib/utils';
@@ -31,7 +31,7 @@ export function AdminUsers({ me }: { me: Me }) {
     return (
         <AdminPage
             title="Users"
-            note={`${data ? `${plural(data.total, 'user')}. ` : ''}Their answers and scores stay private to them.${me.earlyAccess ? ' Pro makes no difference while everything is free for everyone.' : ''}`}
+            note={`${data ? `${plural(data.total, 'user')}. ` : ''}Their answers and scores stay private to them.${me.earlyAccess ? ' Plans make no difference while everything is free for everyone.' : ''}`}
         >
             <Filters>
                 <SearchBox label="Search users" placeholder="Name or email" value={search} onSearch={(value) => set({ search: value })} />
@@ -43,7 +43,7 @@ export function AdminUsers({ me }: { me: Me }) {
                 >
                     <option value="all">Everyone</option>
                     <option value="admin">Admins</option>
-                    <option value="pro">Pro members</option>
+                    <option value="paid">With a plan</option>
                     <option value="blocked">Blocked</option>
                 </Select>
             </Filters>
@@ -74,6 +74,15 @@ export function AdminUsers({ me }: { me: Me }) {
     );
 }
 
+/** What this learner bought and when it ends, such as "Current Affairs until 1 April". */
+function paidTime({ currentAffairsUntil: ca, generalStudiesUntil: gs }: AdminUser): string[] {
+    if (ca === gs) return isPaidOn(ca) ? [`${PRODUCT_NAMES.both} until ${dayName(ca!)}`] : [];
+    return [
+        ...(isPaidOn(ca) ? [`${PRODUCT_NAMES.current_affairs} until ${dayName(ca!)}`] : []),
+        ...(isPaidOn(gs) ? [`${PRODUCT_NAMES.general_studies} until ${dayName(gs!)}`] : []),
+    ];
+}
+
 function UserRow({
     user,
     isMe,
@@ -88,7 +97,7 @@ function UserRow({
     onChange: (change: Change, done: string) => void;
 }) {
     const name = user.displayName || user.email;
-    const paidUntil = isProOn(user.proUntil) ? dayName(user.proUntil!) : null;
+    const paid = paidTime(user);
     return (
         <li className="grid gap-x-6 gap-y-1 px-4 py-3 lg:grid-cols-[5fr_3fr_4fr] lg:items-center">
             <div className="min-w-0">
@@ -96,8 +105,12 @@ function UserRow({
                     <span className="break-words">{name}</span>
                     {isMe && <Badge>You</Badge>}
                     {user.isAdmin && <Badge tone="brand">Admin</Badge>}
-                    {user.plan === 'pro' && <Badge tone="good">Pro</Badge>}
-                    {paidUntil && <Badge tone="good">Pro until {paidUntil}</Badge>}
+                    {user.plan === 'pro' && <Badge tone="good">Full access</Badge>}
+                    {paid.map((time) => (
+                        <Badge key={time} tone="good">
+                            {time}
+                        </Badge>
+                    ))}
                     {user.blockedAt && <Badge tone="bad">Blocked</Badge>}
                 </p>
                 <p className="break-all text-sm text-ink-muted">{user.email}</p>
@@ -114,15 +127,15 @@ function UserRow({
                         onClick={() =>
                             onChange(
                                 { plan: 'free' },
-                                paidUntil ? `${name} keeps Pro until ${paidUntil}, which they paid for` : `${name} is on the free plan`,
+                                paid.length ? `${name} keeps what they paid for: ${paid.join(', ')}` : `${name} is on the free plan`,
                             )
                         }
                     >
-                        Remove Pro
+                        Remove full access
                     </Button>
                 ) : (
-                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => onChange({ plan: 'pro' }, `${name} has Pro`)}>
-                        Give Pro
+                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => onChange({ plan: 'pro' }, `${name} has full access`)}>
+                        Give full access
                     </Button>
                 )}
                 {!isMe && (

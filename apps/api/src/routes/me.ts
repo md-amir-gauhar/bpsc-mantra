@@ -6,7 +6,7 @@ import { invalidateUser } from '../auth.ts';
 import { db } from '../db.ts';
 import { env } from '../env.ts';
 import { isCatalogAdmin } from '../lib/catalog.ts';
-import { limitsFor } from '../lib/plans.ts';
+import { accessOf, limitsFor } from '../lib/plans.ts';
 import { router } from '../router.ts';
 
 export const meRoute = router()
@@ -21,7 +21,9 @@ export const meRoute = router()
                 displayName: user.displayName,
                 photoUrl: user.photoUrl,
                 plan: user.plan,
-                proUntil: user.proUntil,
+                /** Last paid day of each product. Stays after it has passed. */
+                until: { current_affairs: user.currentAffairsUntil, general_studies: user.generalStudiesUntil },
+                access: accessOf(user),
                 limits: limitsFor(user),
                 /** Limits are off for everybody. */
                 earlyAccess: !env.PLAN_LIMITS,

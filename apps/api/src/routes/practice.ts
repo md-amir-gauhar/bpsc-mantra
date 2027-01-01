@@ -1,16 +1,20 @@
+import { zValidator } from '@hono/zod-validator';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { bookmarks, labelGroups, labels, questionLabels, questions, reviewStates } from '@mantra/db';
 import { PAPER_GROUPS } from '@mantra/shared';
 import { db } from '../db.ts';
 import { practisable, visibleContent } from '../lib/catalog.ts';
 import { gsOverview } from '../lib/gs-paper.ts';
-import { bookmarkJoin, labelOf, learnerReviewJoin, timesAnswered, timesCorrect } from '../lib/questions.ts';
+import { productsOf } from '../lib/plans.ts';
+import { bookmarkJoin, inProducts, labelOf, learnerReviewJoin, timesAnswered, timesCorrect } from '../lib/questions.ts';
 import { router } from '../router.ts';
 
 export const practiceRoute = router()
-    /** What there is to practise, and how the learner is doing in each part of it. */
-    .get('/', async (c) => {
+    /** What there is to practise, and how the learner is doing in each part of it. For `mocks`, only from what they have paid for. */
+    .get('/', zValidator('query', z.object({ mocks: z.literal('1').optional() })), async (c) => {
         const ownerId = c.get('user').id;
+        const offered = and(practisable(ownerId), c.req.valid('query').mocks && inProducts(productsOf(c.get('user'))));
         const group = sql<string>`lower(${labelGroups.name})`;
 
         const [[counts], rows] = await Promise.all([
@@ -24,7 +28,7 @@ export const practiceRoute = router()
                 .from(questions)
                 .leftJoin(reviewStates, learnerReviewJoin(ownerId))
                 .leftJoin(bookmarks, bookmarkJoin(ownerId))
-                .where(practisable(ownerId)),
+                .where(offered),
 
             db
                 .select({
@@ -46,7 +50,7 @@ export const practiceRoute = router()
                 .where(
                     and(
                         visibleContent(labels.ownerId, ownerId),
-                        practisable(ownerId),
+                        offered,
                         inArray(group, ['subject', 'topic', ...PAPER_GROUPS]),
                     ),
                 )

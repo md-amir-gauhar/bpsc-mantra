@@ -10,13 +10,8 @@ test('revision does not use up practice', () => {
     assert.equal(practiceLeft(null, { questionsAnswered: 500, reviewsDone: 0 }), Infinity);
 });
 
-test('a revision session stops at the free limit but not at the learner\'s own', () => {
-    assert.equal(revisionSession(null, { cap: 200, done: 0 }), 50);
-    assert.equal(revisionSession(null, { cap: 200, done: 180 }), 20);
-    assert.equal(revisionSession(null, { cap: 10, done: 10 }), 50, 'past their own limit they may carry on');
-    assert.equal(revisionSession(free, { cap: 200, done: 0 }), 20);
-    assert.equal(revisionSession(free, { cap: 200, done: 19 }), 1);
-    assert.equal(revisionSession(free, { cap: 200, done: 20 }), 0);
-    assert.equal(revisionSession(free, { cap: 10, done: 0 }), 10);
-    assert.equal(revisionSession(free, { cap: 10, done: 10 }), 10, 'on past their own limit, up to the free one');
+test('a revision session ends at the learner\'s own limit, and they may carry on past it', () => {
+    assert.equal(revisionSession({ cap: 200, done: 0 }), 50);
+    assert.equal(revisionSession({ cap: 200, done: 180 }), 20);
+    assert.equal(revisionSession({ cap: 10, done: 10 }), 50);
 });

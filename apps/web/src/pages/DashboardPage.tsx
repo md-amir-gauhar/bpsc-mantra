@@ -241,7 +241,7 @@ function TodaysPlan({ data, revision, today }: { data: Dashboard; revision?: Rev
                 <>
                     <p className="mt-2 text-ink-muted">
                         {left === 0
-                            ? 'More free practice opens at midnight. With Pro your plan is sized to your own target.'
+                            ? 'More free practice opens at midnight. With a paid plan, your day is sized to your own target.'
                             : answered > 0
                               ? 'Come back tomorrow, or keep going.'
                               : 'Go over questions you have tried before, or take a timed test.'}
@@ -251,7 +251,7 @@ function TodaysPlan({ data, revision, today }: { data: Dashboard; revision?: Rev
                         className="mt-4 w-full"
                         onClick={() => navigate(left === 0 ? '/plans' : '/practice')}
                     >
-                        {left === 0 ? 'See Pro' : answered > 0 ? 'Practise more' : 'Practise'}
+                        {left === 0 ? 'See plans' : answered > 0 ? 'Practise more' : 'Practise'}
                     </Button>
                 </>
             )}

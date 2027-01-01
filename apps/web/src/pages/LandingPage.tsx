@@ -21,7 +21,8 @@ import { PlanStep } from '@/pages/DashboardPage';
 export function LandingPage() {
     const plans = useQuery({ queryKey: ['plans'], queryFn: api.plans, staleTime: Infinity });
     const earlyAccess = plans.data?.earlyAccess;
-    const price = plans.data?.plans.map(({ pricePaise, months }) => `${rupees(pricePaise)} for ${planLength(months)}`).join(', ');
+    const [cheapest] = [...(plans.data?.plans ?? [])].sort((a, b) => a.pricePaise - b.pricePaise);
+    const price = cheapest && `from ${rupees(cheapest.pricePaise)} for ${planLength(cheapest.months)}`;
     const onSale = plans.data && Boolean(price);
 
     return (
@@ -111,11 +112,11 @@ export function LandingPage() {
 
                 <section className={cn(WIDTH, 'grid-page py-16 lg:py-28')}>
                     <div className="lg:col-span-4">
-                        <h2 className="text-2xl font-bold">Free and Pro</h2>
+                        <h2 className="text-2xl font-bold">Free and paid</h2>
                         <p className="mt-3 max-w-[56ch] text-ink-muted">
                             {earlyAccess
-                                ? 'The app is in early access, so everything in Pro is open to everyone for now, free of charge.'
-                                : `Start on Free. Pro removes the daily limits and adds mocks and deeper analysis.${onSale === false ? ' It is not on sale yet.' : ''}`}
+                                ? 'The app is in early access, so everything is open to everyone for now, free of charge.'
+                                : `Start on Free. A paid plan removes the daily limits and adds mocks and deeper analysis.${onSale === false ? ' Plans are not on sale yet.' : ''}`}
                         </p>
                     </div>
                     <div className="lg:col-span-8">
@@ -561,8 +562,8 @@ function questions(earlyAccess: boolean | undefined, onSale: boolean | undefined
         {
             q: 'Can I cancel?',
             a: onSale !== false
-                ? 'There is nothing to cancel. Pro is paid once for a fixed time, and it does not renew by itself. When it ends you are back on Free and keep your progress.'
-                : 'There is nothing to cancel. Pro is not on sale yet, and the app does not ask for card details.',
+                ? 'There is nothing to cancel. A plan is paid once for a fixed time, and it does not renew by itself. When it ends you are back on Free and keep your progress.'
+                : 'There is nothing to cancel. Plans are not on sale yet, and the app does not ask for card details.',
         },
     ];
 }

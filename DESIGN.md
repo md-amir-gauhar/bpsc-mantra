@@ -108,13 +108,13 @@ for General Studies tests; when a blank costs nothing, E is not shown.
 - In the question list E is a grey box with a letter E. A blank has a dashed edge.
 - Before submitting, blanks are counted with the marks they will cost.
 
-## Buying Pro
+## Buying a plan
 
-On Free and Pro the learner picks a plan and presses one button that says the exact price, "Pay ₹299".
+On Plans the learner picks a plan and presses one button that says the exact price, "Pay ₹299".
 
 - Say how it went in one card at the top, and always whether they may pay again.
 - While a payment is being confirmed there is no pay button.
-- Never say Pro cannot be bought because the list failed to load.
+- Never say plans cannot be bought because the list failed to load.
 
 ## Movement
 

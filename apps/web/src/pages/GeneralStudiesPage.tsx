@@ -10,16 +10,16 @@ import { formatMarks, plural } from '@/lib/utils';
 import { DrillRow } from '@/components/DrillRow';
 import { Choice, inDifficulty, KindFields, markingText, mixOf, Problem, totalOf, typesOf, USUAL_KIND } from '@/components/GsChoices';
 import { PracticeTabs } from '@/components/PracticeTabs';
-import { ProOnly } from '@/components/Pro';
+import { PlanOnly } from '@/components/PlanOnly';
 import { GsSkeleton } from '@/components/Skeletons';
 import { Button, EmptyState, Label, LoadError, Modal, Page, Section, Select, Tabs, Ticket, WithTicket } from '@/components/ui';
 
 export function GeneralStudiesPage() {
     return (
         <Page title="Practice" tabs={<PracticeTabs />}>
-            <ProOnly feature="gs">
+            <PlanOnly feature="gs">
                 <Subjects />
-            </ProOnly>
+            </PlanOnly>
         </Page>
     );
 }

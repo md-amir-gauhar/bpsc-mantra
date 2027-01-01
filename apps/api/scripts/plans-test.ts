@@ -54,7 +54,7 @@ await call(admin, 'POST', '/imports', 201, {
     })),
 });
 
-const PRO_ONLY = async (status: number) => {
+const PAID_ONLY = async (status: number) => {
     await call(learner, 'POST', '/questions/search', status, {});
     await call(learner, 'POST', '/questions/count', status, {});
     await call(learner, 'GET', '/stats/topics', status);
@@ -70,14 +70,15 @@ assert.equal((await visitor('/me')).status, 401);
 assert.equal((await me(learner)).limits, null);
 const open = await start(learner);
 assert.deepEqual([open.questions.length, open.shortened], [50, false]);
-await PRO_ONLY(200);
+await PAID_ONLY(200);
 
 // Switch on. An opened set costs nothing until it is answered.
 env.PLAN_LIMITS = true;
-assert.deepEqual(await (await visitor('/plans')).json(), { earlyAccess: false, plans: [] });
+const shop = await (await visitor('/plans')).json();
+assert.deepEqual([shop.earlyAccess, shop.plans.length], [false, 9]);
 assert.deepEqual((await me(learner)).limits, FREE_LIMITS);
 assert.equal((await me(admin)).limits, null, 'admins need to see everything');
-await PRO_ONLY(402);
+await PAID_ONLY(402);
 await start(learner, 402, { mode: 'exam' });
 const month = await start(learner, 201, { filter: { limit: 300, magazineIds: [magazine.id] } });
 assert.deepEqual([month.questions.length, month.shortened], [PRACTICE, true], 'a long set is shortened');
@@ -123,15 +124,15 @@ await call(learner, 'PATCH', account, 403, { plan: 'pro' });
 await call(admin, 'PATCH', account, 200, { plan: 'pro' });
 assert.equal((await me(learner)).limits, null);
 assert.equal((await start(learner)).questions.length, 50);
-await PRO_ONLY(200);
+await PAID_ONLY(200);
 assert.ok((await summary()).nextSession > 0);
 
-// Losing Pro in the middle of a mock does not lose the mock.
+// Losing access in the middle of a mock does not lose the mock.
 const mock = await start(learner, 201, { mode: 'exam' });
 await call(admin, 'PATCH', account, 200, { plan: 'free' });
 await start(learner, 402, { mode: 'exam' });
 await submit(learner, mock);
 await call(learner, 'GET', `/attempts/${mock.attempt.id}/result`);
 
-console.log('Free limits and Pro access passed.');
+console.log('Free limits and full access passed.');
 process.exit(0);

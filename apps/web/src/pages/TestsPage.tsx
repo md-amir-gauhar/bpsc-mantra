@@ -9,7 +9,7 @@ import type { PracticeLabel, TestSummary } from '@/lib/types';
 import { useQuickTest } from '@/lib/useQuickTest';
 import { formatMarks, langOf, pct, plural } from '@/lib/utils';
 import { DrillRow } from '@/components/DrillRow';
-import { ProOnly } from '@/components/Pro';
+import { PlanOnly } from '@/components/PlanOnly';
 import { MockRules, type Mock } from '@/components/MockRules';
 import { relativeDay } from '@/components/Heatmap';
 import { useLimits, useMe } from '@/lib/useMe';
@@ -56,9 +56,9 @@ export function TestsPage() {
                 />
             ) : (
                 <div className="stagger space-y-8">
-                    <ProOnly feature="mocks">
+                    <PlanOnly feature="mocks">
                         <Mocks />
-                    </ProOnly>
+                    </PlanOnly>
                     <div className="grid items-start gap-x-6 gap-y-8 lg:grid-cols-2 stagger [&>*:only-child]:col-span-full">
                         <Results />
                         <SavedTests />
@@ -151,7 +151,7 @@ const MIN_PAPER = 10;
 function Mocks() {
     const quickTest = useQuickTest();
     const [mock, setMock] = useState<Mock | null>(null);
-    const practice = useQuery({ queryKey: ['practice'], queryFn: api.practice, staleTime: 0 });
+    const practice = useQuery({ queryKey: ['practice', 'mocks'], queryFn: () => api.practice({ mocks: '1' }), staleTime: 0 });
 
     if (practice.isLoading) return <MocksSkeleton />;
     if (!practice.data) {

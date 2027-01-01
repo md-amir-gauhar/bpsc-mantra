@@ -90,7 +90,7 @@ if (endpoint) {
 
 const keyId = await ask('Razorpay key ID, starting rzp_live_ (Enter to skip payments): ');
 if (keyId) {
-    // With test keys anybody could get Pro with a test card.
+    // With test keys anybody could get a plan with a test card.
     if (!keyId.startsWith('rzp_live_')) stop('That is not a live Razorpay key, so no settings were saved.');
     Object.assign(settings, {
         RAZORPAY_KEY_ID: keyId,

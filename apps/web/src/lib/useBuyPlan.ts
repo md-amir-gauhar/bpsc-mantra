@@ -95,7 +95,7 @@ export function useBuyPlan(user: Me) {
         setOpening(plan.id);
         setResult(null);
         try {
-            const [{ payment, orderId, keyId }, Razorpay] = await Promise.all([api.payments.start(plan.id), loadCheckout()]);
+            const [{ payment, orderId, keyId }, Razorpay] = await Promise.all([api.payments.start(plan.id, plan.pricePaise), loadCheckout()]);
             if (left.current) return;
             let handedOver = false;
             let failure: string | null = null;

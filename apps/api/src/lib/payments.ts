@@ -1,15 +1,15 @@
 import { and, eq } from 'drizzle-orm';
 import { payments, users, type PaymentRow } from '@mantra/db';
-import { lastProDay } from '@mantra/shared';
+import { lastPaidDay } from '@mantra/shared';
 import { invalidateUser } from '../auth.ts';
 import { db } from '../db.ts';
 import { CURRENCY, type RazorpayPayment } from './razorpay.ts';
 
-/** Only from here on does a payment give Pro. Nothing but a refund changes it. */
+/** Only from here on does a payment open anything. Nothing but a refund changes it. */
 const isSettled = ({ status }: PaymentRow) => status === 'paid' || status === 'refunded';
 
 /**
- * Applies what Razorpay reported about an order, then works out the learner's last day of Pro again from all their
+ * Applies what Razorpay reported about an order, then works out the last day of each product again from all the learner's
  * payments. Reports come more than once, late and in any order, so one learner's are handled one at a time.
  * Returns the payment as it is now, or null when the order is not ours.
  */
@@ -27,13 +27,14 @@ async function report(
         const changes = change(row!);
         if (!changes) return { row: row!, uid: owner!.uid };
         const [updated] = await tx.update(payments).set(changes).where(ours).returning();
-        const paid = await tx
-            .select({ paidAt: payments.paidAt, months: payments.months })
+        const rows = await tx
+            .select({ paidAt: payments.paidAt, months: payments.months, product: payments.product })
             .from(payments)
             .where(and(eq(payments.ownerId, found.ownerId), eq(payments.status, 'paid')));
+        const paid = rows.map((row) => ({ ...row, paidAt: row.paidAt! }));
         await tx
             .update(users)
-            .set({ proUntil: lastProDay(paid.map(({ paidAt, months }) => ({ paidAt: paidAt!, months }))) })
+            .set({ currentAffairsUntil: lastPaidDay(paid, 'current_affairs'), generalStudiesUntil: lastPaidDay(paid, 'general_studies') })
             .where(eq(users.id, found.ownerId));
         return { row: updated!, uid: owner!.uid };
     });
@@ -42,7 +43,7 @@ async function report(
     return result.row;
 }
 
-/** The money was collected. Gives Pro, unless it is not the price of the plan. */
+/** The money was collected. Opens the plan, unless it is not the price of the plan. */
 export const recordCaptured = (payment: RazorpayPayment) =>
     report(payment.order_id, (row) => {
         if (isSettled(row)) return null;
@@ -64,7 +65,7 @@ export const recordFailed = (payment: RazorpayPayment) =>
         return { status: 'failed', razorpayPaymentId: payment.id, failureReason: payment.error_description };
     });
 
-/** Money was returned. Pro ends only when all of it was. */
+/** Money was returned. The time it bought ends only when all of it was. */
 export const recordRefund = (payment: RazorpayPayment) =>
     report(payment.order_id, (row) => {
         const sameAttempt = row.razorpayPaymentId === payment.id;

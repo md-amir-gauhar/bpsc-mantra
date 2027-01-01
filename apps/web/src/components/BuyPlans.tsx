@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { planLength, rupees, type PaymentStatus } from '@mantra/shared';
+import { rupees, type PaymentStatus } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { Me, Payment } from '@/lib/types';
 import { useBuyPlan, type BuyResult } from '@/lib/useBuyPlan';
@@ -16,20 +16,20 @@ const RESULTS: Record<BuyResult['kind'], { title: string; body: string; block: s
         block: '',
     },
     paid: {
-        title: 'Payment received. You have Pro.',
-        body: 'Mocks, analysis and unlimited practice are open now.',
+        title: 'Payment received. Your plan has started.',
+        body: 'What you bought is open now.',
         block: 'border-good',
         heading: 'text-good',
     },
     pending: {
         title: 'Your payment is still being confirmed',
-        body: 'You do not need to pay again, and you can close this page. Pro starts as soon as Razorpay confirms the payment. If it does not go through, your bank returns the money.',
+        body: 'You do not need to pay again, and you can close this page. Your plan starts as soon as Razorpay confirms the payment. If it does not go through, your bank returns the money.',
         block: 'border-review',
         heading: 'text-review',
     },
     cancelled: {
         title: 'Payment not finished',
-        body: 'You closed the payment window. If money left your account, do not pay again: Pro starts when Razorpay confirms it.',
+        body: 'You closed the payment window. If money left your account, do not pay again: your plan starts when Razorpay confirms it.',
         block: '',
     },
     notStarted: {
@@ -40,7 +40,7 @@ const RESULTS: Record<BuyResult['kind'], { title: string; body: string; block: s
     },
     failed: {
         title: 'Payment failed',
-        body: 'If money left your account, do not pay again: either Pro starts when Razorpay confirms it, or the money is returned.',
+        body: 'If money left your account, do not pay again: either your plan starts when Razorpay confirms it, or the money is returned.',
         block: 'border-bad',
         heading: 'text-bad',
     },
@@ -110,16 +110,16 @@ export function BuyPlans({ user }: { user: Me }) {
             )}
             {plan && user.plan !== 'pro' && !waiting && !(kind && NO_PAYING.has(kind)) && (
                 <Card className="p-4 lg:p-6">
-                    <h2 className="mb-3 text-xl font-bold">{user.limits || user.isAdmin ? 'Get Pro' : 'Add more time'}</h2>
+                    <h2 className="mb-3 text-xl font-bold">{user.limits || user.isAdmin ? 'Choose a plan' : 'Add a plan or more time'}</h2>
                     <fieldset disabled={busy}>
                         <Choices
                             label="Plan"
                             value={plan.id}
                             onChange={setChosen}
-                            options={plans.map(({ id, name, pricePaise, months }) => ({
+                            options={plans.map(({ id, name, pricePaise, offer }) => ({
                                 value: id,
                                 title: <span className="[overflow-wrap:anywhere]">{name}</span>,
-                                note: `${rupees(pricePaise)} for ${planLength(months)}`,
+                                note: offer?.until ? `${rupees(pricePaise)} until the end of ${dayName(offer.until)}, then ${rupees(offer.thenPaise)}` : rupees(pricePaise),
                             }))}
                         />
                     </fieldset>
@@ -127,8 +127,8 @@ export function BuyPlans({ user }: { user: Me }) {
                         Pay {rupees(plan.pricePaise)}
                     </Button>
                     <p className="mt-3 max-w-[60ch] text-sm text-ink-muted">
-                        You pay once through Razorpay, and it does not renew by itself. Every plan opens everything in Pro.
-                        Buying early adds the time to the end.
+                        You pay once through Razorpay, and it does not renew by itself. Buying
+                        early adds the time to the end, and Both adds its full time to each of the two.
                     </p>
                 </Card>
             )}

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { questions, reviewLogs, reviewStates } from '@mantra/db';
 import { formatDay, formatInterval, retentionCurve, reviewAnswerSchema, uuid } from '@mantra/shared';
 import { db } from '../db.ts';
-import { needsPro } from '../lib/plans.ts';
+import { needsPlan } from '../lib/plans.ts';
 import { hasLabel } from '../lib/questions.ts';
 import { recordOutcomes } from '../lib/review.ts';
 import { revisionSummary, selectRevisionQueue } from '../lib/revision.ts';
@@ -105,7 +105,7 @@ export const reviewsRoute = router()
 
     /** Actual recall rate bucketed by how long the gap was — the proof it works. */
     .get('/retention', async (c) => {
-        needsPro(c.get('user'), 'Recall after a gap is part of Pro.');
+        needsPlan(c.get('user'), 'Recall after a gap comes with any paid plan.');
         const ownerId = c.get('user').id;
         const logs = await db
             .select({ elapsedDays: reviewLogs.elapsedDays, isCorrect: reviewLogs.isCorrect })

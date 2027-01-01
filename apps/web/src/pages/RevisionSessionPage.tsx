@@ -9,7 +9,7 @@ import { bringIntoSight, langOf, plural } from '@/lib/utils';
 import { BookmarkButton } from '@/components/BookmarkButton';
 import { Reveal } from '@/components/Motion';
 import { PlainPage } from '@/components/AppShell';
-import { ProNote } from '@/components/Pro';
+import { PlanNote } from '@/components/PlanOnly';
 import { RollingNumber } from '@/components/Numbers';
 import { Options, QuestionNote, QuestionScreen, Reason, Stem } from '@/components/Question';
 import { QuestionSkeleton } from '@/components/Skeletons';
@@ -17,7 +17,7 @@ import { Button, EmptyState, inlineLinkClass, LoadError, Ticket } from '@/compon
 
 const RATING_LABEL: Record<Confidence, string> = { guessed: 'Guessed', unsure: 'Unsure', sure: 'Sure' };
 
-const FREE_DONE = 'More opens at midnight. With Pro you can revise everything that is due.';
+const FREE_DONE = 'More opens at midnight. With a plan for these questions you can revise everything that is due.';
 
 export function RevisionSessionPage() {
     const navigate = useNavigate();
@@ -82,7 +82,7 @@ export function RevisionSessionPage() {
             <PlainPage title="Revision">
                 {error instanceof ApiError && error.status === 402 ? (
                     <>
-                        <ProNote title="You have done today's free revision" body={FREE_DONE} />
+                        <PlanNote title="You have done today's free revision" body={FREE_DONE} />
                         <BackButton onClick={close} />
                     </>
                 ) : error ? (
@@ -369,7 +369,7 @@ function Finished({
                 <p className="mt-4 text-ink-muted">
                     That is today's free revision. {FREE_DONE}{' '}
                     <Link to="/plans" className={inlineLinkClass}>
-                        See what Pro includes
+                        See the plans
                     </Link>
                 </p>
             )}

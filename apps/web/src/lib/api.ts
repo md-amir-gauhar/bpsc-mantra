@@ -1,4 +1,4 @@
-import type { AdminQuestionInput, GsFull, GsPlan, GsQuestion, GsSettings, GsTest, MagazineFileInput, PaidPlanInput, PaymentStatus } from '@mantra/shared';
+import type { AdminQuestionInput, GsFull, GsPlan, GsQuestion, GsSettings, GsTest, MagazineFileInput, PaidPlanChange, PaymentStatus } from '@mantra/shared';
 import type {
     AdminOverview,
     AdminPayment,
@@ -108,10 +108,10 @@ export const api = {
 
     payments: {
         list: () => get<{ payments: Payment[] }>('/api/payments'),
-        start: (planId: string) =>
+        start: (planId: string, pricePaise: number) =>
             post<{ payment: Pick<Payment, 'id' | 'planName' | 'months' | 'amountPaise'>; orderId: string; keyId: string }>(
                 '/api/payments',
-                { planId },
+                { planId, pricePaise },
             ),
         confirm: (id: string, body: { paymentId: string; signature: string }) =>
             post<{ status: PaymentStatus }>(`/api/payments/${id}/confirm`, body),
@@ -128,9 +128,7 @@ export const api = {
         saveGsSettings: (body: GsSettings) => put<{ ok: true }>('/api/admin/gs-settings', body),
 
         plans: () => get<{ plans: PaidPlan[] }>('/api/admin/plans'),
-        addPlan: (body: PaidPlanInput) => post<{ plan: PaidPlan }>('/api/admin/plans', body),
-        updatePlan: (id: string, body: Partial<PaidPlanInput & { onSale: boolean }>) =>
-            patch<{ plan: PaidPlan }>(`/api/admin/plans/${id}`, body),
+        updatePlan: (id: string, body: PaidPlanChange) => patch<{ plan: PaidPlan }>(`/api/admin/plans/${id}`, body),
         payments: (query: ListQuery) => get<{ payments: AdminPayment[] } & Paged>(`/api/admin/payments${queryString(query)}`),
 
         questions: (query: ListQuery) =>
@@ -255,7 +253,8 @@ export const api = {
         remove: (id: string) => del<{ ok: true }>(`/api/tests/${id}`),
     },
 
-    practice: () => get<Practice>('/api/practice'),
+    /** With `mocks`, only what this learner can take a timed test on. */
+    practice: (query: { mocks?: '1' } = {}) => get<Practice>(`/api/practice${queryString(query)}`),
     gs: () => get<GsOverview>('/api/practice/gs'),
 
     attempts: {

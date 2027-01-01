@@ -22,7 +22,7 @@ import { useLimits } from '@/lib/useMe';
 import { cn, langOf, pct, plural } from '@/lib/utils';
 import { Heatmap, relativeDay } from '@/components/Heatmap';
 import { AccuracyChart, BacklogChart } from '@/components/ProgressCharts';
-import { ProOnly } from '@/components/Pro';
+import { PlanOnly } from '@/components/PlanOnly';
 import { TopicProgress } from '@/components/TopicProgress';
 import { PanelSkeleton, ProgressSkeleton } from '@/components/Skeletons';
 import { Button, Card, EmptyState, Ledger, LoadError, Page, Progress, rowClass, RowText, Section, Ticket, WithTicket } from '@/components/ui';
@@ -74,9 +74,9 @@ function Everything() {
             </WithTicket>
 
             {limits && <SubjectAccuracy mastery={data.labelMastery} />}
-            <ProOnly feature="analysis">
+            <PlanOnly feature="analysis">
                 <Topics />
-            </ProOnly>
+            </PlanOnly>
 
             <div className="grid grid-cols-1 items-start gap-x-6 gap-y-8 lg:grid-cols-2 stagger">
                 <Consistency data={data} today={today} />
@@ -271,7 +271,7 @@ function Backlog({
         days === 1
             ? 'That fits in today.'
             : days === null
-                ? `At your limit of ${dailyLimit} a day this will not clear within a month. ${limits && dailyLimit >= limits.revisionPerDay ? 'Pro has no daily limit.' : 'You can raise the limit in Profile.'}`
+                ? `At your limit of ${dailyLimit} a day this will not clear within a month. ${limits && dailyLimit >= limits.revisionPerDay ? 'Paid plans have no daily limit.' : 'You can raise the limit in Profile.'}`
                 : `At your limit of ${dailyLimit} a day you catch up in about ${days} days.`;
 
     return (

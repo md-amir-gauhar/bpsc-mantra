@@ -2,25 +2,22 @@ import { FREE_LIMITS } from '@mantra/shared';
 import { cn } from '@/lib/utils';
 import { Card } from '@/components/ui';
 
-const ROWS: { name: string; free: string | null; pro: string }[] = [
-    { name: 'Practice', free: `${FREE_LIMITS.practicePerDay} questions a day`, pro: 'No daily limit' },
+const ROWS: { name: string; free: string | null; paid: string }[] = [
+    { name: 'Practice', free: `${FREE_LIMITS.practicePerDay} questions a day`, paid: 'No daily limit in what you bought' },
     {
         name: 'Revision',
         free: `${FREE_LIMITS.revisionPerDay} questions a day`,
-        pro: 'Everything that is due, up to the limit you set',
+        paid: 'Everything that is due in what you bought, up to the limit you set',
     },
     {
         name: 'Progress',
         free: 'Accuracy, days practised and revision waiting',
-        pro: 'Also how each subject and topic is changing, and recall after a gap',
+        paid: 'Also how each subject and topic is changing, and recall after a gap',
     },
-    {
-        name: 'Questions',
-        free: 'Practise by subject, topic and paper',
-        pro: 'Also search, filter and build your own sets',
-    },
-    { name: 'Daily plan', free: 'Within the free limits', pro: 'Sized to your own target, with a weekly mock' },
-    { name: 'Mocks', free: null, pro: 'Full-length, subject and previous-year papers with real marking' },
+    { name: 'Questions', free: 'Practise by subject, topic and paper', paid: 'Also search, filter and build your own sets' },
+    { name: 'Daily plan', free: 'Within the free limits', paid: 'Sized to your own target, with a weekly mock' },
+    { name: 'Mocks', free: null, paid: 'Timed papers with real marking, from what you bought' },
+    { name: 'General Studies tests', free: null, paid: 'Subject and full-length tests, with General Studies or Both' },
 ];
 
 /** What each plan includes. `price` appears only when one has been decided. */
@@ -37,7 +34,7 @@ export function PlanCards({ price }: { price?: string }) {
                         Free
                     </th>
                     <th scope="col" className="text-lg font-semibold md:py-3">
-                        Pro {price && <span className="num block text-sm font-normal text-ink-muted">{price}</span>}
+                        Paid {price && <span className="num block text-sm font-normal text-ink-muted">{price}</span>}
                     </th>
                 </tr>
             </thead>
@@ -50,7 +47,7 @@ export function PlanCards({ price }: { price?: string }) {
                         <td className={cn('leading-snug md:w-2/5 md:py-3 md:pr-6', !row.free && 'text-ink-muted')}>
                             {row.free ?? 'Not included'}
                         </td>
-                        <td className="leading-snug md:w-2/5 md:py-3 md:pr-5">{row.pro}</td>
+                        <td className="leading-snug md:w-2/5 md:py-3 md:pr-5">{row.paid}</td>
                     </tr>
                 ))}
             </tbody>
