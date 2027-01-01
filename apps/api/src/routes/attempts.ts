@@ -11,15 +11,20 @@ import {
     DEFAULT_TEST_CONFIG,
     hashToSeed,
     NOT_ATTEMPTED,
+    optionOrder,
     practiceLeft,
+    readKey,
     scoreAttempt,
     seededShuffle,
+    showKey,
+    showOptions,
     smartFilterSchema,
     type OptionKey,
     type SmartFilter,
     type TestConfig,
 } from '@mantra/shared';
 import { db } from '../db.ts';
+import { drawGsTest } from '../lib/gs-paper.ts';
 import { bumpMagazineSrs } from '../lib/magazines.ts';
 import { bookmarked, bookmarkJoin, labelOf, selectQuestions } from '../lib/questions.ts';
 import { activityToday, limitsFor, needsPro } from '../lib/plans.ts';
@@ -29,40 +34,28 @@ import { practisable, visibleContent } from '../lib/catalog.ts';
 
 const idParam = z.object({ id: z.string().uuid() });
 
-type PublicQuestion = {
-    id: string;
-    stem: string;
-    options: { key: string; text: string }[];
-    difficulty: string | null;
-    sourceRef: string | null;
-    bookmarked: boolean;
-    correctKey?: string;
-    explanation?: string | null;
-};
+type Loaded = Awaited<ReturnType<typeof loadQuestions>>[number];
 
-/** Exam mode must not ship the key to the client; practice mode needs it. */
-function toPublic(
-    row: {
-        id: string;
-        stem: string;
-        options: { key: string; text: string }[];
-        difficulty: string | null;
-        sourceRef: string | null;
-        bookmarked: boolean;
-        correctKey: string;
-        explanation: string | null;
-    },
-    revealAnswers: boolean,
-): PublicQuestion {
-    const base: PublicQuestion = {
+/** The question as this attempt shows it: options in the attempt's own order, and the answer's letter to match. */
+function toShown(row: Loaded, order: string | undefined) {
+    return {
         id: row.id,
         stem: row.stem,
-        options: row.options,
+        options: showOptions(order, row.options),
         difficulty: row.difficulty,
         sourceRef: row.sourceRef,
         bookmarked: row.bookmarked,
+        correctKey: showKey(order, row.correctKey),
+        explanation: row.explanation,
+        /** The real exam it was asked in. */
+        pyq: row.questionType === 'direct_pyq' && row.pyqExam ? { exam: row.pyqExam, year: row.pyqYear } : null,
     };
-    return revealAnswers ? { ...base, correctKey: row.correctKey, explanation: row.explanation } : base;
+}
+
+/** Exam mode must not ship the key to the client; practice mode needs it. */
+function toPublic(row: Loaded, order: string | undefined, revealAnswers: boolean) {
+    const { correctKey, explanation, pyq, ...question } = toShown(row, order);
+    return revealAnswers ? { ...question, correctKey, explanation, pyq } : question;
 }
 
 async function loadQuestions(ownerId: string, ids: string[]) {
@@ -76,6 +69,10 @@ async function loadQuestions(ownerId: string, ids: string[]) {
             sourceRef: questions.sourceRef,
             correctKey: questions.correctKey,
             explanation: questions.explanation,
+            questionType: questions.questionType,
+            pyqExam: questions.pyqExam,
+            pyqYear: questions.pyqYear,
+            keepOptionOrder: questions.keepOptionOrder,
             bookmarked,
             subject: labelOf('subject', labels.name),
             subjectId: labelOf('subject', labels.id),
@@ -89,6 +86,15 @@ async function loadQuestions(ownerId: string, ids: string[]) {
     const byId = new Map(rows.map((r) => [r.id, r]));
     return ids.map((id) => byId.get(id)).filter((r): r is (typeof rows)[number] => Boolean(r));
 }
+
+type Given = { questionId: string; selectedKey: string | null };
+type Shuffled = Pick<typeof attempts.$inferSelect, 'optionOrder'>;
+
+/** Answers are stored with the question's own letter, and sent and received with the one the learner sees. */
+const shownAnswer = ({ optionOrder: orders }: Shuffled, { questionId, selectedKey }: Given) =>
+    selectedKey === null ? null : showKey(orders[questionId], selectedKey);
+const ownAnswer = ({ optionOrder: orders }: Shuffled, { questionId, selectedKey }: Given) =>
+    selectedKey === null ? null : (readKey(orders[questionId], selectedKey) as OptionKey | typeof NOT_ATTEMPTED);
 
 async function fromTest(ownerId: string, testId: string) {
     const [test] = await db
@@ -201,7 +207,12 @@ export const attemptsRoute = router()
             throw new HTTPException(402, { message: 'You have done today\'s free practice. More opens tomorrow.' });
         }
 
-        const set = 'testId' in body ? await fromTest(user.id, body.testId) : await fromFilter(user.id, body);
+        const set =
+            'gs' in body
+                ? await drawGsTest(user.id, body.gs)
+                : 'testId' in body
+                  ? await fromTest(user.id, body.testId)
+                  : await fromFilter(user.id, body);
 
         if (!set.questionIds.length) {
             throw new HTTPException(400, { message: 'There are no questions in this set right now' });
@@ -210,6 +221,9 @@ export const attemptsRoute = router()
         const seed = hashToSeed(`${set.testId ?? user.id}:${Date.now()}`);
         const shuffled = set.config.shuffleQuestions ? seededShuffle(set.questionIds, seed) : set.questionIds;
         const order = shuffled.slice(0, left);
+        const rows = await loadQuestions(user.id, order);
+        // Only General Studies uploads say whether the options may move.
+        const shufflable = set.config.shuffleOptions ? rows.filter((row) => row.questionType && !row.keepOptionOrder) : [];
 
         const [attempt] = await db
             .insert(attempts)
@@ -223,17 +237,19 @@ export const attemptsRoute = router()
                 state: 'in_progress',
                 config: set.config,
                 questionOrder: order,
+                optionOrder: Object.fromEntries(
+                    shufflable.map((row) => [row.id, optionOrder(row.options.map(({ key }) => key), hashToSeed(`${seed}:${row.id}`))]),
+                ),
                 seed: seed | 0,
             })
             .returning();
 
         if (!attempt) throw new HTTPException(500, { message: 'Could not start attempt' });
 
-        const rows = await loadQuestions(user.id, order);
         return c.json(
             {
                 attempt,
-                questions: rows.map((row) => toPublic(row, body.mode !== 'exam')),
+                questions: rows.map((row) => toPublic(row, attempt.optionOrder[row.id], body.mode !== 'exam')),
                 /** Cut to what the free plan has left today. */
                 shortened: order.length < shuffled.length,
             },
@@ -261,8 +277,8 @@ export const attemptsRoute = router()
 
         return c.json({
             attempt,
-            questions: rows.map((row) => toPublic(row, reveal)),
-            answers: saved,
+            questions: rows.map((row) => toPublic(row, attempt.optionOrder[row.id], reveal)),
+            answers: saved.map((answer) => ({ ...answer, selectedKey: shownAnswer(attempt, answer) })),
         });
     })
 
@@ -273,7 +289,7 @@ export const attemptsRoute = router()
         const { answers } = c.req.valid('json');
 
         const [attempt] = await db
-            .select({ id: attempts.id, state: attempts.state, order: attempts.questionOrder })
+            .select({ id: attempts.id, state: attempts.state, order: attempts.questionOrder, optionOrder: attempts.optionOrder })
             .from(attempts)
             .where(and(eq(attempts.id, id), eq(attempts.ownerId, ownerId)));
 
@@ -292,7 +308,7 @@ export const attemptsRoute = router()
                 rows.map((a) => ({
                     attemptId: id,
                     questionId: a.questionId,
-                    selectedKey: a.selectedKey,
+                    selectedKey: ownAnswer(attempt, a),
                     timeSpentMs: a.timeSpentMs,
                     markedForReview: a.markedForReview,
                     guessed: a.guessed,
@@ -351,7 +367,7 @@ export const attemptsRoute = router()
                 return [
                     {
                         questionId,
-                        selectedKey: answer?.selectedKey ?? null,
+                        selectedKey: answer ? ownAnswer(attempt, answer) : null,
                         correctKey,
                         timeSpentMs: answer?.timeSpentMs ?? 0,
                         markedForReview: answer?.markedForReview ?? false,
@@ -482,8 +498,12 @@ export const attemptsRoute = router()
             questions: rows.map((row) => {
                 const answer = answerById.get(row.id);
                 return {
-                    ...row,
-                    selectedKey: answer?.selectedKey ?? null,
+                    ...toShown(row, attempt.optionOrder[row.id]),
+                    subject: row.subject,
+                    subjectId: row.subjectId,
+                    topic: row.topic,
+                    topicId: row.topicId,
+                    selectedKey: answer ? shownAnswer(attempt, answer) : null,
                     isCorrect: answer?.isCorrect ?? null,
                     timeSpentMs: answer?.timeSpentMs ?? 0,
                     markedForReview: answer?.markedForReview ?? false,

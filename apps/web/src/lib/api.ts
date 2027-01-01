@@ -1,4 +1,4 @@
-import type { AdminQuestionInput, GsPlan, GsQuestion, MagazineFileInput, PaidPlanInput, PaymentStatus } from '@mantra/shared';
+import type { AdminQuestionInput, GsPlan, GsQuestion, GsTest, MagazineFileInput, PaidPlanInput, PaymentStatus } from '@mantra/shared';
 import type {
     AdminOverview,
     AdminPayment,
@@ -11,6 +11,7 @@ import type {
     Confidence,
     Dashboard,
     EarlierAttempt,
+    GsOverview,
     LabelGroupNode,
     MagazineFile,
     MagazineSummary,
@@ -251,6 +252,7 @@ export const api = {
     },
 
     practice: () => get<Practice>('/api/practice'),
+    gs: () => get<GsOverview>('/api/practice/gs'),
 
     attempts: {
         /** Timed attempts only, newest first. */
@@ -260,6 +262,7 @@ export const api = {
             ),
         start: (
             body:
+                | { gs: GsTest }
                 | { testId: string; mode: string }
                 | { title: string; filter: Partial<SmartFilter>; config: Partial<TestConfig>; mode: string },
         ) =>

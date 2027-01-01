@@ -63,6 +63,7 @@ export const questionInputSchema = z
 
 export type QuestionInput = z.infer<typeof questionInputSchema>;
 
+const countSchema = z.number().int().min(0).max(LIMITS.maxQuestionsPerTest);
 const codeSchema = z.string().trim().min(1).max(60);
 const pyqExamSchema = z.string().trim().min(1).max(120);
 const pyqYearSchema = z.number().int().min(1950).max(2100);
@@ -229,8 +230,25 @@ export const labelCreateSchema = z.object({
         .optional(),
 });
 
-/** Either a saved test, or a one-off set drawn from a filter and never listed as a test. */
+/** A General Studies test on one subject. The clock and the marking are the server's. */
+export const gsTestSchema = z
+    .object({
+        subjectId: uuid,
+        sectionId: uuid.nullish(),
+        difficulty: difficultySchema.nullish(),
+        size: z.number().int().min(1).max(LIMITS.maxQuestionsPerTest),
+        /** How many of each type. Without it, any type. */
+        mix: z.object({ direct_pyq: countSchema, pyq_based: countSchema, fresh: countSchema }).nullish(),
+    })
+    .refine(({ size, mix }) => !mix || mix.direct_pyq + mix.pyq_based + mix.fresh === size, {
+        path: ['mix'],
+        message: 'The mix must add up to the size of the test',
+    });
+export type GsTest = z.infer<typeof gsTestSchema>;
+
+/** A saved test, a General Studies test, or a one-off set drawn from a filter and never listed as a test. */
 export const attemptStartSchema = z.union([
+    z.object({ gs: gsTestSchema, mode: z.literal('exam').default('exam') }),
     z.object({
         testId: uuid,
         mode: attemptModeSchema.default('exam'),

@@ -94,7 +94,7 @@ the full-width options and the bottom actions, which never move. There is no app
 | | Practice | Revision | Mock |
 |---|---|---|---|
 | After choosing | Right answer and reason at once | The same, plus the date it returns | Nothing until you submit |
-| Change the answer | No | No | Yes |
+| Change or clear the answer | No | No | Yes |
 | Bottom bar | Next question | "How sure were you?" when right | What the choice costs, E, Next |
 | Clock | No | No | Yes |
 

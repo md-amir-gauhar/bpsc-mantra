@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { PlanLimits } from '@mantra/shared';
 import { useNavigate } from 'react-router-dom';
 import { useMe } from '@/lib/useMe';
-import { MocksSkeleton, PanelSkeleton, SearchSkeleton } from '@/components/Skeletons';
+import { ListSkeleton, MocksSkeleton, PanelSkeleton, SearchSkeleton } from '@/components/Skeletons';
 import { Button, Card, LoadError } from '@/components/ui';
 
 const FEATURES = {
@@ -10,6 +10,11 @@ const FEATURES = {
         Loading: MocksSkeleton,
         title: 'Mock tests are part of Pro',
         body: 'Full-length, subject and previous-year papers against the clock, with real marking and a report on where you lost marks.',
+    },
+    gs: {
+        Loading: ListSkeleton,
+        title: 'General Studies tests are part of Pro',
+        body: 'Timed tests on each subject, with real marking and a solution for every question. On Free you can still practise by subject and topic.',
     },
     bank: {
         Loading: SearchSkeleton,

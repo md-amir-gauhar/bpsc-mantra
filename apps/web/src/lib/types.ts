@@ -107,6 +107,32 @@ export interface PlayableQuestion {
     bookmarked: boolean;
     correctKey?: string;
     explanation?: string | null;
+    /** The real exam it was asked in. */
+    pyq?: Pyq | null;
+}
+
+export interface Pyq {
+    exam: string;
+    year: number | null;
+}
+
+export interface GsSubjectNode {
+    id: string;
+    name: string;
+    sections: { id: string; name: string }[];
+}
+
+export interface GsCount {
+    subjectId: string;
+    sectionId: string | null;
+    difficulty: Difficulty | null;
+    type: QuestionType;
+    total: number;
+}
+
+export interface GsOverview {
+    subjects: GsSubjectNode[];
+    counts: GsCount[];
 }
 
 export interface AttemptRecord {

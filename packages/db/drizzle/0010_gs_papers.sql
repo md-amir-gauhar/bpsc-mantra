@@ -1,0 +1,1 @@
+ALTER TABLE "attempts" ADD COLUMN "option_order" jsonb DEFAULT '{}'::jsonb NOT NULL;

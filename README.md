@@ -156,6 +156,11 @@ options, so their review history survives.
 `question_id` updates the question instead of adding another. Any other CSV is read as before. A sub-section is a
 `Topic` label whose `parent_id` is its `Subject`.
 
+**A General Studies test is drawn by the server** (`apps/api/src/lib/gs-paper.ts`): exactly the size, difficulty and
+PYQ mix asked for, or a refusal that says what is missing. Each attempt keeps its own question order and option order
+(`attempts.option_order`). The learner only ever sees the new letters; answers are stored with the question's own.
+Options move only for General Studies questions without `keep_option_order`.
+
 **Static vs smart tests.** A static test is a fixed, ordered list. A smart test stores a *filter*
 (labels, status, difficulty, ordering, size) and draws a fresh set every attempt.
 

@@ -238,6 +238,7 @@ function Mocks() {
                             marksPerCorrect: CCE_PATTERN.marksPerCorrect,
                             negativeMarks: CCE_PATTERN.negativeMarks,
                             blankMarks: CCE_PATTERN.blankMarks,
+                            shuffleOptions: true,
                         },
                     })
                 }

@@ -9,3 +9,4 @@ export * from './scoring.ts';
 export * from './srs.ts';
 export * from './csv.ts';
 export * from './gs.ts';
+export * from './paper.ts';

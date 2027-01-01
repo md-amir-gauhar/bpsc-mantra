@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronLeft, Clock, Flag, LayoutGrid, Smartphone, TriangleAlert } from 'lucide-react';
+import { Check, ChevronLeft, Clock, Eraser, Flag, LayoutGrid, Smartphone, TriangleAlert } from 'lucide-react';
 import { NOT_ATTEMPTED } from '@mantra/shared';
 import { useAuth } from '@/auth/AuthProvider';
 import { api, ApiError } from '@/lib/api';
@@ -200,7 +200,8 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
     const onPick = useCallback((next: number) => pick.current(next), []);
 
     const result = useRef<HTMLDivElement>(null);
-    const select = (key: string) => {
+    /** Null clears it. */
+    const select = (key: string | null) => {
         if (shown || timeUp || key === answer.selectedKey) return;
         change(current.id, { selectedKey: key }, visitMs());
         enteredAt.current = Date.now();
@@ -271,6 +272,7 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
         } else if (key === 'arrowright' || key === 'n') goTo(index + 1);
         else if (key === 'arrowleft' || key === 'p') goTo(index - 1);
         else if (key === 'm' && timed) toggleMark();
+        else if (key === 'backspace' && timed) select(null);
     };
     useEffect(() => {
         const listen = (event: KeyboardEvent) => onKey.current?.(event);
@@ -434,6 +436,16 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
                     correctKey={shown ? current.correctKey : undefined}
                     onSelect={select}
                 />
+                {/* Keeps its place when there is nothing to clear, so nothing moves in a mock. */}
+                {timed && (
+                    <Button
+                        variant="ghost"
+                        className={cn('-ml-3 mt-2 px-3 text-ink-muted', answer.selectedKey === null && 'invisible')}
+                        onClick={() => select(null)}
+                    >
+                        <Eraser className="size-5" /> Clear answer
+                    </Button>
+                )}
                 <div ref={result} className="scroll-mb-44">
                     {shown && (
                         <Reason question={current}>
@@ -443,7 +455,7 @@ function Player({ paper, saved, owner }: { paper: Paper; saved: SavedAnswer[] | 
                 </div>
                 <p className="mt-4 hidden text-sm text-ink-muted lg:block">
                     Keys: {current.options.map((option) => option.key).join(' ')}
-                    {blankMarks > 0 && skipLetter === 'E' && ' E'} to answer, N next, P previous{timed && ', M mark'}, G question list
+                    {blankMarks > 0 && skipLetter === 'E' && ' E'} to answer, N next, P previous{timed && ', M mark, Backspace clear'}, G question list
                 </p>
             </QuestionScreen>
 

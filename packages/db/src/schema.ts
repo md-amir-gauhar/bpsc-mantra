@@ -364,6 +364,8 @@ export const attempts = pgTable(
         config: jsonb('config').$type<TestConfigJson>().notNull(),
         /** Frozen at start so a resumed or smart test keeps the same paper. */
         questionOrder: jsonb('question_order').$type<string[]>().notNull(),
+        /** For questions whose options were shuffled, by question ID. See `optionOrder` in @mantra/shared. */
+        optionOrder: jsonb('option_order').$type<Record<string, string>>().notNull().default({}),
         seed: integer('seed').notNull().default(0),
         score: real('score').notNull().default(0),
         maxScore: real('max_score').notNull().default(0),
