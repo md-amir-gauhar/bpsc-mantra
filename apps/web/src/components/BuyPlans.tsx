@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { rupees, type PaymentStatus } from '@mantra/shared';
 import { api } from '@/lib/api';
@@ -7,7 +7,9 @@ import type { Me, Payment } from '@/lib/types';
 import { useBuyPlan, type BuyResult } from '@/lib/useBuyPlan';
 import { cn, dayName } from '@/lib/utils';
 import { Reveal } from '@/components/Motion';
-import { Badge, Button, buttonClass, Card, Choices, LoadError, Section } from '@/components/ui';
+import { PlanPicker } from '@/components/PlanPicker';
+import { PlansSkeleton } from '@/components/Skeletons';
+import { Badge, Button, buttonClass, LoadError, Section } from '@/components/ui';
 
 const RESULTS: Record<BuyResult['kind'], { title: string; body: string; block: string; heading?: string }> = {
     confirming: {
@@ -73,8 +75,6 @@ export function BuyPlans({ user }: { user: Me }) {
     const { data, isError, error, refetch } = useQuery({ queryKey: ['plans'], queryFn: api.plans });
     const plans = data?.plans ?? [];
     const { buy, opening, busy, result, finish } = useBuyPlan(user);
-    const [chosen, setChosen] = useState<string | null>(null);
-    const plan = plans.find(({ id }) => id === chosen) ?? plans[0];
     // After a reload the page still says that a payment is on its way, and later how it went.
     const payments = useMyPayments().data?.payments ?? [];
     const waiting = payments.find(isWaiting);
@@ -88,10 +88,16 @@ export function BuyPlans({ user }: { user: Me }) {
     }, [payments]);
     const kind = result?.kind ?? (waiting ? 'pending' : null);
     const shown = kind && RESULTS[kind];
+    // The button they pressed may be far below the answer.
+    const answer = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (result) answer.current?.scrollIntoView({ block: 'center' });
+    }, [result]);
+    const closed = user.earlyAccess || user.plan === 'pro';
 
     return (
         <>
-            <div role="status" className="empty:hidden">
+            <div ref={answer} role="status" className="empty:hidden">
                 {shown && (
                     <Reveal key={kind} className={cn('rounded-card border bg-surface p-4 lg:p-6', shown.block)}>
                         <p className={cn('text-xl font-bold', shown.heading)}>{shown.title}</p>
@@ -105,36 +111,63 @@ export function BuyPlans({ user }: { user: Me }) {
                     </Reveal>
                 )}
             </div>
-            {isError && !data && !user.earlyAccess && user.plan !== 'pro' && (
-                <LoadError compact title="Could not load the plans on sale" error={error} onRetry={() => void refetch()} />
-            )}
-            {plan && user.plan !== 'pro' && !waiting && !(kind && NO_PAYING.has(kind)) && (
-                <Card className="p-4 lg:p-6">
-                    <h2 className="mb-3 text-xl font-bold">{user.limits || user.isAdmin ? 'Choose a plan' : 'Add a plan or more time'}</h2>
-                    <fieldset disabled={busy}>
-                        <Choices
-                            label="Plan"
-                            value={plan.id}
-                            onChange={setChosen}
-                            options={plans.map(({ id, name, pricePaise, offer }) => ({
-                                value: id,
-                                title: <span className="[overflow-wrap:anywhere]">{name}</span>,
-                                note: offer?.until ? `${rupees(pricePaise)} until the end of ${dayName(offer.until)}, then ${rupees(offer.thenPaise)}` : rupees(pricePaise),
-                            }))}
-                        />
-                    </fieldset>
-                    <Button className="num mt-4 w-full sm:w-auto sm:min-w-48" loading={opening !== null} disabled={busy} onClick={() => void buy(plan)}>
-                        Pay {rupees(plan.pricePaise)}
-                    </Button>
-                    <p className="mt-3 max-w-[60ch] text-sm text-ink-muted">
-                        You pay once through Razorpay, and it does not renew by itself. Buying
-                        early adds the time to the end, and Both adds its full time to each of the two.
-                    </p>
-                </Card>
+            {!closed && !data && (isError ? <PlansFailed error={error} onRetry={() => void refetch()} /> : <PlansSkeleton />)}
+            {plans.length > 0 && !closed && !waiting && !(kind && NO_PAYING.has(kind)) && (
+                <div>
+                    <PlanPicker
+                        plans={plans}
+                        action={(plan) => (
+                            <Button
+                                variant={plan.product === 'both' ? 'paper' : 'secondary'}
+                                className="num w-full"
+                                loading={opening === plan.id}
+                                disabled={busy}
+                                onClick={() => void buy(plan)}
+                            >
+                                Pay {rupees(plan.pricePaise)}
+                                <span className="sr-only"> for {plan.name}</span>
+                            </Button>
+                        )}
+                    />
+                    <PayOnce />
+                </div>
             )}
         </>
     );
 }
+
+/** The same plans for someone who has not signed in. */
+export function PlansToSee() {
+    const { data, error, refetch } = useQuery({ queryKey: ['plans'], queryFn: api.plans });
+    const { search } = useLocation();
+    if (!data) return error ? <PlansFailed error={error} onRetry={() => void refetch()} /> : <PlansSkeleton />;
+    if (!data.plans.length) return null;
+    return (
+        <div>
+            <PlanPicker
+                plans={data.plans}
+                action={(plan) => (
+                    <Link
+                        to="/login"
+                        state={{ next: `/plans${search}` }}
+                        className={buttonClass({ variant: plan.product === 'both' ? 'paper' : 'secondary' }, 'w-full')}
+                    >
+                        Sign in to buy<span className="sr-only"> {plan.name}</span>
+                    </Link>
+                )}
+            />
+            <PayOnce />
+        </div>
+    );
+}
+
+const PlansFailed = ({ error, onRetry }: { error: unknown; onRetry: () => void }) => (
+    <LoadError compact title="Could not load the plans on sale" error={error} onRetry={onRetry} />
+);
+
+const PayOnce = () => (
+    <p className="mt-4 text-sm text-ink-muted">You pay once. It does not renew by itself, and the price shown is all you pay.</p>
+);
 
 const STATUS: Record<PaymentStatus, { label: string; tone: 'neutral' | 'good' | 'review' | 'bad' }> = {
     created: { label: 'Not finished', tone: 'neutral' },

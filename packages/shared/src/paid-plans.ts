@@ -1,4 +1,4 @@
-import { PLAN_PRODUCTS, type PlanProduct, type Product } from './constants.ts';
+import { PLAN_PRODUCTS, PRODUCTS, type PlanProduct, type Product } from './constants.ts';
 import { formatDay, shiftDay } from './days.ts';
 
 /** Plans run on Indian days, wherever the learner is. */
@@ -52,6 +52,27 @@ export const priceNow = (plan: PlanPrice, now = new Date()) => (isOfferOn(plan, 
 /** Products in the order they are listed, then shortest first. */
 export const byPlan = (a: { product: PlanProduct; months: number }, b: { product: PlanProduct; months: number }) =>
     PLAN_PRODUCTS.indexOf(a.product) - PLAN_PRODUCTS.indexOf(b.product) || a.months - b.months;
+
+interface Sold {
+    product: PlanProduct;
+    months: number;
+    /** What it costs today. */
+    pricePaise: number;
+}
+
+export const perMonth = ({ pricePaise, months }: Sold) => Math.round(pricePaise / months / 100) * 100;
+export const perDay = ({ pricePaise, months }: Sold) => Math.round(pricePaise / planDays(months) / 5) * 5;
+
+/** How many percent less this plan costs than each other way to buy the same. 0 when it is not less, or that cannot be bought. */
+export function savings(plan: Sold, plans: Sold[]): { monthly: number; separately: number } {
+    const cost = (product: PlanProduct, months: number) => plans.find((other) => other.product === product && other.months === months)?.pricePaise;
+    const less = (other: number) => (other > plan.pricePaise ? Math.floor(((other - plan.pricePaise) * 100) / other) : 0);
+    const singles = PRODUCTS.map((product) => cost(product, plan.months));
+    return {
+        monthly: less((cost(plan.product, 1) ?? 0) * plan.months),
+        separately: plan.product === 'both' && singles.every((single) => single !== undefined) ? less(singles[0]! + singles[1]!) : 0,
+    };
+}
 
 export function planLength(months: number): string {
     const [count, unit] = months % 12 === 0 ? [months / 12, 'year'] : [months, 'month'];

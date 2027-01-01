@@ -45,7 +45,7 @@ export function AppShell() {
     const arrived = useNavigationType();
     useEffect(() => {
         if (arrived !== 'POP') window.scrollTo(0, 0);
-    }, [pathname, arrived]);
+    }, [pathname]);
 
     const { data } = useQuery({
         queryKey: ['dashboard'],

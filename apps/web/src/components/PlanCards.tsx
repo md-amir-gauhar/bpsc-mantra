@@ -9,6 +9,7 @@ const ROWS: { name: string; free: string | null; paid: string }[] = [
         free: `${FREE_LIMITS.revisionPerDay} questions a day`,
         paid: 'Everything that is due in what you bought, up to the limit you set',
     },
+    { name: 'Monthly current affairs', free: 'Read every month', paid: 'Read every month' },
     {
         name: 'Progress',
         free: 'Accuracy, days practised and revision waiting',

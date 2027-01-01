@@ -48,10 +48,10 @@ function Protected({ loading = <Splash />, children }: { loading?: React.ReactNo
         if (status === 'anonymous') localStorage.removeItem(SIGNED_IN);
     }, [status]);
 
+    const visitor = status === 'anonymous' || (status === 'loading' && !localStorage.getItem(SIGNED_IN));
     // The start page is already in the document (see prerender.tsx), so a visitor never waits for the sign-in check.
-    if (location.pathname === '/' && (status === 'anonymous' || (status === 'loading' && !localStorage.getItem(SIGNED_IN)))) {
-        return <LandingPage />;
-    }
+    if (visitor && location.pathname === '/') return <LandingPage />;
+    if (visitor && location.pathname === '/plans') return <PlansPage visitor />;
     if (status === 'loading') return loading;
     if (status === 'anonymous') {
         return <Navigate to="/login" replace state={{ from: location.pathname }} />;

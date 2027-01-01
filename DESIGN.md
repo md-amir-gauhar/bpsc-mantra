@@ -110,7 +110,14 @@ for General Studies tests; when a blank costs nothing, E is not shown.
 
 ## Buying a plan
 
-On Plans the learner picks a plan and presses one button that says the exact price, "Pay ₹299".
+The Plans page opens without signing in. A switch picks the length, and each plan is a card with one button that says the
+exact price, "Pay ₹299". Both is the one coloured card, last on a wide screen and first on a phone.
+
+- Savings, monthly and daily cost are worked out from today's prices (`savings`, `perMonth`, `perDay`), never typed in.
+  A saving always says what it is compared with, and is rounded down.
+- An offer says its price, its last day and the price after it. Never cross a price out, and show no date the price does not rise on.
+- "Best value" shows only while Both costs less than the two apart. "Recommended" is our advice. "Most popular" needs sales to prove it.
+- No countdowns, invented buyers or reviews, promises of selection, or buttons that shame a learner for saying no.
 
 - Say how it went in one card at the top, and always whether they may pay again.
 - While a payment is being confirmed there is no pay button.

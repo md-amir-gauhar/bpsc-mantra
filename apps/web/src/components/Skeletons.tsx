@@ -440,6 +440,33 @@ export function TestSetupSkeleton() {
 }
 
 /** Results and saved papers. */
+/** Where the plans on sale will be: the switch, then a card for each. */
+export function PlansSkeleton() {
+    return (
+        <Loading>
+            <Bone className="h-[66px] max-w-[560px]" />
+            <div className="mt-5 grid gap-4 lg:mt-7 lg:grid-cols-3 lg:gap-5">
+                {[0, 1, 2].map((i) => (
+                    <BoneCard key={i} className="p-5 xl:p-6">
+                        <Line className={heading} bar="w-1/2" />
+                        <Line className="mt-3 text-figure" bar="w-2/5" />
+                        <Line bar="w-4/5" />
+                        <Line className="mt-2" />
+                        <Line className="mt-2" bar="w-4/5" />
+                        <div className="mb-6 mt-5 space-y-2.5">
+                            <Line bar="w-5/6" />
+                            <Line bar="w-3/5" />
+                            <Line bar="w-3/4" />
+                            <Line bar="w-2/3" />
+                        </div>
+                        <Bone className="h-14 w-full" />
+                    </BoneCard>
+                ))}
+            </div>
+        </Loading>
+    );
+}
+
 export function ListSkeleton({ rows = 3 }: { rows?: number }) {
     return (
         <Loading>
