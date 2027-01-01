@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { eq } from 'drizzle-orm';
-import { addMonths, formatDay, shiftDay, type PaymentStatus } from '@mantra/shared';
-import { payments, users } from '@mantra/db';
+import { formatDay, shiftDay, type PaymentStatus, type PlanProduct } from '@mantra/shared';
+import { paidPlans, payments, users } from '@mantra/db';
 import { app } from '../src/app.ts';
 import { invalidateUser } from '../src/auth.ts';
 import { db } from '../src/db.ts';
@@ -31,9 +31,16 @@ async function call<T>(email: string, method: string, path: string, status = 200
 }
 
 interface Bought { payment: { id: string; planName: string; months: number; amountPaise: number }; orderId: string; keyId: string }
-interface Plan { id: string; name: string; pricePaise: number; months: number; onSale: boolean }
-const me = async (email: string) => (await call<{ user: { id: string; plan: string; limits: unknown; proUntil: string | null } }>(email, 'GET', '/me')).user;
-const buy = (email: string, planId: string, status = 201) => call<Bought>(email, 'POST', '/payments', status, { planId });
+interface Offered { id: string; name: string; product: PlanProduct; months: number; pricePaise: number; offer: { until: string | null; thenPaise: number } | null }
+interface Plan { id: string; name: string; product: PlanProduct; months: number; pricePaise: number; offerPaise: number | null; offerUntil: string | null; onSale: boolean }
+interface Until { current_affairs: string | null; general_studies: string | null }
+const me = async (email: string) => (await call<{ user: { id: string; plan: string; limits: unknown; access: Record<string, boolean>; until: Until } }>(email, 'GET', '/me')).user;
+/** Pays what the price list shows, as the app does. */
+const buy = async (email: string, { id }: { id: string }, status = 201) => {
+    const [plan] = await db.select().from(paidPlans).where(eq(paidPlans.id, id));
+    const pricePaise = (await shop()).plans.find((offered) => offered.id === id)?.pricePaise ?? plan!.pricePaise;
+    return call<Bought>(email, 'POST', '/payments', status, { planId: id, pricePaise });
+};
 const confirm = (email: string, { payment }: Bought, paymentId: string, signature: string, status = 200) =>
     call<{ status: PaymentStatus }>(email, 'POST', `/payments/${payment.id}/confirm`, status, { paymentId, signature });
 /** What Razorpay's window hands the browser for this payment. */
@@ -58,14 +65,21 @@ async function learner() {
     assert.notEqual((await me(email)).limits, null);
     return email;
 }
-async function hasPro(email: string, until: string) {
-    const { limits, proUntil, plan } = await me(email);
-    assert.deepEqual({ limits, proUntil, plan }, { limits: null, proUntil: until, plan: 'free' });
+const days = (day: string, count: number) => shiftDay(day, count);
+async function hasUntil(email: string, until: Partial<Until>) {
+    const user = await me(email);
+    const expected = { current_affairs: null, general_studies: null, ...until };
+    assert.deepEqual(user.until, expected);
+    assert.deepEqual(user.access, { current_affairs: expected.current_affairs !== null, general_studies: expected.general_studies !== null });
+    assert.equal(user.limits, null);
+    assert.equal(user.plan, 'free');
 }
+const hasBoth = (email: string, until: string) => hasUntil(email, { current_affairs: until, general_studies: until });
 async function isFree(email: string) {
-    const { limits, proUntil } = await me(email);
+    const { limits, until, access } = await me(email);
     assert.notEqual(limits, null);
-    assert.equal(proUntil, null);
+    assert.deepEqual(until, { current_affairs: null, general_studies: null });
+    assert.deepEqual(access, { current_affairs: false, general_studies: false });
 }
 
 /* ------------------------------------------------------------ plans */
@@ -75,38 +89,53 @@ const admin = 'payments-admin@mantra.test';
 await me(admin);
 await db.update(users).set({ isAdmin: true }).where(eq(users.email, admin));
 invalidateUser(`dev_${admin}`);
-const shop = async () => (await (await app.request('/api/plans')).json()) as { earlyAccess: boolean; plans: Plan[] };
+const shop = async () => (await (await app.request('/api/plans')).json()) as { earlyAccess: boolean; plans: Offered[] };
 
-const addPlan = async (name: string, pricePaise: number, months: number) =>
-    (await call<{ plan: Plan }>(admin, 'POST', '/admin/plans', 201, { name, pricePaise, months })).plan;
-const year = await addPlan('One year', 79900, 12);
-const quarter = await addPlan('Three months', 29900, 3);
-assert.deepEqual((await shop()).plans, [
-    { id: quarter.id, name: 'Three months', pricePaise: 29900, months: 3 },
-    { id: year.id, name: 'One year', pricePaise: 79900, months: 12 },
-], 'cheapest first, and only what a buyer needs');
+// The migration set the nine prices.
+const list = (await shop()).plans;
+assert.deepEqual(list.map(({ product, months, pricePaise }) => [product, months, pricePaise / 100]), [
+    ['current_affairs', 1, 149], ['current_affairs', 3, 299], ['current_affairs', 12, 799],
+    ['general_studies', 1, 149], ['general_studies', 3, 299], ['general_studies', 12, 799],
+    ['both', 1, 249], ['both', 3, 499], ['both', 12, 999],
+]);
+const plan = (product: PlanProduct, months: number) => list.find((offered) => offered.product === product && offered.months === months)!;
+const [caQuarter, gsMonth, quarter, year] = [plan('current_affairs', 3), plan('general_studies', 1), plan('both', 3), plan('both', 12)];
+assert.deepEqual(Object.keys(quarter).sort(), ['id', 'months', 'name', 'offer', 'pricePaise', 'product'], 'only what a buyer needs');
+assert.deepEqual([quarter.name, quarter.offer, year.offer], ['Both, 3 months', null, { until: null, thenPaise: 129900 }]);
 
 const visitor = await learner();
+const price = (id: string, body: object, status = 200, by = admin) => call<{ plan: Plan }>(by, 'PATCH', `/admin/plans/${id}`, status, body);
+const flat = (pricePaise: number) => ({ pricePaise, offerPaise: null, offerUntil: null });
 await call(visitor, 'GET', '/admin/plans', 403);
-await call(visitor, 'POST', '/admin/plans', 403, { name: 'Free', pricePaise: 100, months: 36 });
-await call(visitor, 'PATCH', `/admin/plans/${year.id}`, 403, { pricePaise: 100 });
+await price(year.id, flat(100), 403, visitor);
 await call(visitor, 'GET', '/admin/payments', 403);
-for (const wrong of [{ pricePaise: 0 }, { pricePaise: -100 }, { pricePaise: 29950 }, { months: 0 }, { months: 37 }, { name: ' ' }]) {
-    await call(admin, 'POST', '/admin/plans', 400, { name: 'Bad', pricePaise: 100, months: 1, ...wrong });
+for (const wrong of [flat(0), flat(-100), flat(29950), { pricePaise: 100 }, { ...flat(29900), offerPaise: 29900 }, { ...flat(29900), offerUntil: today }, { months: 2 }, {}]) {
+    await price(quarter.id, wrong, 400);
 }
+
+// The offer price is charged through its last day, and the full price from the day after.
+const yearAt = async (offerUntil: string | null) => {
+    await price(year.id, { pricePaise: 129900, offerPaise: 99900, offerUntil });
+    const { pricePaise, offer } = (await shop()).plans.find(({ id }) => id === year.id)!;
+    return { pricePaise, offer };
+};
+assert.deepEqual(await yearAt(today), { pricePaise: 99900, offer: { until: today, thenPaise: 129900 } });
+assert.deepEqual(await yearAt(shiftDay(today, -1)), { pricePaise: 129900, offer: null });
+await call(visitor, 'POST', '/payments', 409, { planId: year.id, pricePaise: 99900 });
+assert.deepEqual(await yearAt(null), { pricePaise: 99900, offer: { until: null, thenPaise: 129900 } });
 
 /* ------------------------------------------------- when buying is refused */
 
-await call(visitor, 'POST', '/payments', 404, { planId: visitor && '00000000-0000-4000-8000-000000000000' });
+await call(visitor, 'POST', '/payments', 404, { planId: '00000000-0000-4000-8000-000000000000', pricePaise: 100 });
 assert.equal((await app.request('/api/payments', { method: 'POST' })).status, 401);
 
 env.PLAN_LIMITS = false;
 assert.deepEqual(await shop(), { earlyAccess: true, plans: [] });
-await buy(visitor, quarter.id, 409);
+await buy(visitor, quarter, 409);
 env.PLAN_LIMITS = true;
 
 env.RAZORPAY_KEY_SECRET = undefined;
-await buy(visitor, quarter.id, 503);
+await buy(visitor, quarter, 503);
 env.RAZORPAY_KEY_SECRET = KEY_SECRET;
 const hookSecret = env.RAZORPAY_WEBHOOK_SECRET;
 env.RAZORPAY_WEBHOOK_SECRET = undefined;
@@ -115,33 +144,35 @@ env.RAZORPAY_WEBHOOK_SECRET = hookSecret;
 
 const visitorId = (await me(visitor)).id;
 await call(admin, 'PATCH', `/admin/users/${visitorId}`, 200, { plan: 'pro' });
-await buy(visitor, quarter.id, 409);
+await buy(visitor, quarter, 409);
 await call(admin, 'PATCH', `/admin/users/${visitorId}`, 200, { plan: 'free' });
 
 razorpay.down = true;
-await buy(visitor, quarter.id, 502);
+await buy(visitor, quarter, 502);
 razorpay.down = false;
 assert.equal((await db.select().from(payments)).length, 0, 'refused purchases leave nothing behind');
 
 /* ------------------------------------------------------- a normal purchase */
 
 const asha = await learner();
-// A price from the browser is ignored.
-const first = await call<Bought>(asha, 'POST', '/payments', 201, { planId: quarter.id, amountPaise: 100, pricePaise: 100, months: 36 });
+// The browser only says which price it showed. Another one is refused, never charged.
+await call(asha, 'POST', '/payments', 409, { planId: quarter.id, pricePaise: 100 });
+await call(asha, 'POST', '/payments', 400, { planId: quarter.id });
+const first = await call<Bought>(asha, 'POST', '/payments', 201, { planId: quarter.id, pricePaise: 49900, amountPaise: 100, months: 36 });
 assert.deepEqual(
     [first.payment.amountPaise, first.payment.months, first.payment.planName, first.keyId],
-    [29900, 3, 'Three months', env.RAZORPAY_KEY_ID],
+    [49900, 3, 'Both, 3 months', env.RAZORPAY_KEY_ID],
 );
 const { payments: _, ...order } = razorpay.orders.get(first.orderId)!;
-assert.deepEqual(order, { amount: 29900, currency: 'INR', receipt: first.payment.id });
+assert.deepEqual(order, { amount: 49900, currency: 'INR', receipt: first.payment.id });
 assert.equal(JSON.stringify(first).includes(KEY_SECRET), false);
-assert.equal((await buy(asha, quarter.id)).orderId, first.orderId, 'pressing Buy again uses the same order');
+assert.equal((await buy(asha, quarter)).orderId, first.orderId, 'pressing Buy again uses the same order');
 await isFree(asha);
 
 const collected = razorpay.pay(first.orderId);
 assert.deepEqual(await confirm(asha, first, collected.id, signed(collected)), { status: 'paid' });
-const threeMonths = addMonths(today, 3);
-await hasPro(asha, threeMonths);
+const threeMonths = days(today, 90);
+await hasBoth(asha, threeMonths);
 
 // Everything Razorpay and the browser may repeat.
 await confirm(asha, first, collected.id, signed(collected));
@@ -150,31 +181,30 @@ await webhook('order.paid', collected);
 await webhook('payment.captured', collected);
 await webhook('payment.failed', { ...collected, status: 'failed', captured: false });
 assert.equal(await statusOf(first), 'paid');
-await hasPro(asha, threeMonths);
+await hasBoth(asha, threeMonths);
 
 // Early renewal adds to the end, once, even when both reports arrive together.
-const renewal = await buy(asha, year.id);
+const renewal = await buy(asha, year);
 const renewed = razorpay.pay(renewal.orderId);
 await Promise.all([
     confirm(asha, renewal, renewed.id, signed(renewed)),
     webhook('payment.captured', renewed),
     webhook('order.paid', renewed),
 ]);
-await hasPro(asha, addMonths(threeMonths, 12));
+await hasBoth(asha, days(threeMonths, 365));
 
 // Two purchases reported at the same moment both count.
 for (let i = 0; i < 5; i += 1) {
     const both = await learner();
-    const [one, two] = [await buy(both, quarter.id), await buy(both, year.id)];
+    const [one, two] = [await buy(both, quarter), await buy(both, year)];
     await Promise.all([one, two].map(({ orderId }) => webhook('payment.captured', razorpay.pay(orderId))));
-    const { proUntil } = await me(both);
-    assert.ok([addMonths(threeMonths, 12), addMonths(addMonths(today, 12), 3)].includes(proUntil!), `both plans count: ${proUntil}`);
+    await hasBoth(both, days(today, 90 + 365));
 }
 
 /* ------------------------------------------------------------- forgeries */
 
 const ravi = await learner();
-const target = await buy(ravi, quarter.id);
+const target = await buy(ravi, quarter);
 const unpaid = { ...razorpay.pay(target.orderId), id: 'pay_forged' };
 await confirm(ravi, target, 'pay_forged', 'f'.repeat(64), 400);
 await confirm(ravi, target, 'pay_forged', 'short', 400);
@@ -193,14 +223,14 @@ await isFree(ravi);
 assert.deepEqual((await call<{ payments: { id: string }[] }>(ravi, 'GET', '/payments')).payments, [], 'an unfinished purchase is not a payment');
 assert.deepEqual(
     (await call<{ payments: { planName: string; status: string }[] }>(asha, 'GET', '/payments')).payments.map((p) => [p.planName, p.status]),
-    [['One year', 'paid'], ['Three months', 'paid']],
+    [['Both, 1 year', 'paid'], ['Both, 3 months', 'paid']],
 );
 
 /* --------------------------------------------------------- wrong amounts */
 
-for (const wrong of [{ amount: 100 }, { amount: 29901 }, { currency: 'USD' }]) {
+for (const wrong of [{ amount: 100 }, { amount: 49901 }, { currency: 'USD' }]) {
     const payer = await learner();
-    const purchase = await buy(payer, quarter.id);
+    const purchase = await buy(payer, quarter);
     const payment = razorpay.pay(purchase.orderId, wrong);
     await webhook('payment.captured', payment);
     await confirm(payer, purchase, payment.id, signed(payment), 409);
@@ -211,51 +241,51 @@ for (const wrong of [{ amount: 100 }, { amount: 29901 }, { currency: 'USD' }]) {
 /* ------------------------------------------- closed page, failure, pending */
 
 const closed = await learner();
-const left = await buy(closed, quarter.id);
+const left = await buy(closed, quarter);
 await webhook('payment.captured', razorpay.pay(left.orderId));
-await hasPro(closed, threeMonths);
+await hasBoth(closed, threeMonths);
 
 const retry = await learner();
-const twice = await buy(retry, quarter.id);
+const twice = await buy(retry, quarter);
 await webhook('payment.failed', razorpay.pay(twice.orderId, { status: 'failed', captured: false, error_description: 'Not enough money' }));
 assert.equal(await statusOf(twice), 'failed');
 await isFree(retry);
-assert.equal((await buy(retry, quarter.id)).orderId, twice.orderId, 'a failed order can be paid');
+assert.equal((await buy(retry, quarter)).orderId, twice.orderId, 'a failed order can be paid');
 await webhook('payment.captured', razorpay.pay(twice.orderId));
 assert.equal(await statusOf(twice), 'paid');
-await hasPro(retry, threeMonths);
+await hasBoth(retry, threeMonths);
 
 const slow = await learner();
-const waiting = await buy(slow, quarter.id);
+const waiting = await buy(slow, quarter);
 const authorized = razorpay.pay(waiting.orderId, { status: 'authorized', captured: false });
 assert.deepEqual(await confirm(slow, waiting, authorized.id, signed(authorized)), { status: 'pending' });
 await isFree(slow);
-await buy(slow, quarter.id, 409);
+await buy(slow, quarter, 409);
 await webhook('payment.failed', { ...authorized, id: 'pay_earlier', status: 'failed' });
 assert.equal(await statusOf(waiting), 'pending', 'an earlier attempt that failed says nothing about this one');
 Object.assign(authorized, { status: 'captured', captured: true });
 assert.deepEqual(await confirm(slow, waiting, authorized.id, signed(authorized)), { status: 'paid' });
-await hasPro(slow, threeMonths);
+await hasBoth(slow, threeMonths);
 
 const outage = await learner();
-const offline = await buy(outage, quarter.id);
+const offline = await buy(outage, quarter);
 const offlinePaid = razorpay.pay(offline.orderId);
 razorpay.down = true;
 assert.deepEqual(await confirm(outage, offline, offlinePaid.id, signed(offlinePaid)), { status: 'pending' });
 razorpay.down = false;
 await isFree(outage);
 await webhook('order.paid', offlinePaid);
-await hasPro(outage, threeMonths);
+await hasBoth(outage, threeMonths);
 
 const returned = await learner();
-const neverTaken = await buy(returned, quarter.id);
+const neverTaken = await buy(returned, quarter);
 const held = razorpay.pay(neverTaken.orderId, { status: 'authorized', captured: false });
 await confirm(returned, neverTaken, held.id, signed(held));
-await webhook('refund.processed', { ...held, status: 'refunded', amount_refunded: 29900 });
+await webhook('refund.processed', { ...held, status: 'refunded', amount_refunded: 49900 });
 assert.equal(await statusOf(neverTaken), 'failed');
 
-Object.assign(held, { status: 'refunded', amount_refunded: 29900 });
-await buy(returned, quarter.id);
+Object.assign(held, { status: 'refunded', amount_refunded: 49900 });
+await buy(returned, quarter);
 
 /* ------------------------------------------------ reports that never came */
 
@@ -264,23 +294,23 @@ const age = (purchase: Bought, hours: number) =>
 
 // The learner paid, but neither the browser nor the webhook said so. Never charge them again for it.
 const unheard = await learner();
-const lost = await buy(unheard, quarter.id);
+const lost = await buy(unheard, quarter);
 const lostPaid = razorpay.pay(lost.orderId);
-await buy(unheard, quarter.id, 409);
+await buy(unheard, quarter, 409);
 await age(lost, 48);
-await buy(unheard, quarter.id, 409);
+await buy(unheard, quarter, 409);
 await isFree(unheard);
 await webhook('payment.captured', lostPaid);
-await hasPro(unheard, threeMonths);
-await buy(unheard, quarter.id);
+await hasBoth(unheard, threeMonths);
+await buy(unheard, quarter);
 
 // The browser's signature was checked, then the page closed. Opening the app again is enough.
 const patient = await learner();
-const held2 = await buy(patient, quarter.id);
+const held2 = await buy(patient, quarter);
 const late = razorpay.pay(held2.orderId, { status: 'authorized', captured: false });
 await confirm(patient, held2, late.id, signed(late));
 await age(held2, 48);
-await buy(patient, quarter.id, 409);
+await buy(patient, quarter, 409);
 const history = async () => (await call<{ payments: { status: string }[] }>(patient, 'GET', '/payments')).payments.map(({ status }) => status);
 assert.deepEqual(await history(), ['pending']);
 razorpay.down = true;
@@ -288,56 +318,82 @@ assert.deepEqual(await history(), ['pending'], 'the list works without Razorpay'
 razorpay.down = false;
 Object.assign(late, { status: 'captured', captured: true });
 assert.deepEqual(await history(), ['paid']);
-await hasPro(patient, threeMonths);
+await hasBoth(patient, threeMonths);
 
 // Another server recorded a renewal. The date shown is never an old one.
-await db.update(users).set({ proUntil: addMonths(threeMonths, 1) }).where(eq(users.email, patient));
-await hasPro(patient, addMonths(threeMonths, 1));
+await db.update(users).set({ currentAffairsUntil: days(threeMonths, 30), generalStudiesUntil: days(threeMonths, 30) }).where(eq(users.email, patient));
+await hasBoth(patient, days(threeMonths, 30));
 
 /* ---------------------------------------------------- plans that change */
 
 const early = await learner();
-const agreed = await buy(early, quarter.id);
-await call(admin, 'PATCH', `/admin/plans/${quarter.id}`, 200, { pricePaise: 39900, months: 6, name: 'Six months' });
-const updated = await buy(early, quarter.id);
-assert.deepEqual([updated.payment.amountPaise, updated.payment.months], [39900, 6]);
+const agreed = await buy(early, quarter);
+await price(quarter.id, flat(59900));
+const updated = await buy(early, quarter);
+assert.equal(updated.payment.amountPaise, 59900);
 assert.notEqual(updated.orderId, agreed.orderId);
-await call(admin, 'PATCH', `/admin/plans/${quarter.id}`, 200, { onSale: false });
-assert.deepEqual((await shop()).plans.map(({ id }) => id), [year.id]);
-await buy(early, quarter.id, 404);
+assert.equal((await price(quarter.id, { onSale: false })).plan.onSale, false);
+assert.equal((await shop()).plans.some(({ id }) => id === quarter.id), false);
+await buy(early, quarter, 404);
 await webhook('payment.captured', razorpay.pay(agreed.orderId));
-await hasPro(early, threeMonths);
-await call(admin, 'PATCH', `/admin/plans/${visitorId}`, 404, { onSale: false });
-await call(admin, 'PATCH', `/admin/plans/${quarter.id}`, 200, { onSale: true, pricePaise: 29900, months: 3, name: 'Three months' });
+await hasBoth(early, threeMonths);
+await price(visitorId, { onSale: false }, 404);
+await price(quarter.id, { onSale: true });
+await price(quarter.id, flat(49900));
+
+// A plan from before there were products is not on the price list, and its payments opened everything.
+const [retired] = await db.insert(paidPlans).values({ name: 'Old plan', pricePaise: 100, months: 1, onSale: true }).returning();
+assert.equal((await shop()).plans.length, 9);
+assert.equal((await call<{ plans: Plan[] }>(admin, 'GET', '/admin/plans')).plans.length, 9);
+await call(early, 'POST', '/payments', 404, { planId: retired!.id, pricePaise: 100 });
+await price(retired!.id, { onSale: false }, 404);
+
+/* ------------------------------------------------------------- products */
+
+const pay = async (email: string, offered: Offered) => {
+    const payment = razorpay.pay((await buy(email, offered)).orderId);
+    await webhook('payment.captured', payment);
+    return payment;
+};
+const meena = await learner();
+await pay(meena, caQuarter);
+await hasUntil(meena, { current_affairs: days(today, 90) });
+// Both adds its full time to each product, so the days already paid for are not lost.
+const upgrade = await pay(meena, year);
+await hasUntil(meena, { current_affairs: days(today, 90 + 365), general_studies: days(today, 365) });
+await pay(meena, gsMonth);
+await hasUntil(meena, { current_affairs: days(today, 90 + 365), general_studies: days(today, 365 + 30) });
+await webhook('refund.processed', { ...upgrade, status: 'refunded', amount_refunded: 99900 });
+await hasUntil(meena, { current_affairs: days(today, 90), general_studies: days(today, 30) });
 
 /* -------------------------------------------------------------- refunds */
 
 const sorry = await learner();
-const kept = await buy(sorry, quarter.id);
+const kept = await buy(sorry, quarter);
 const keptPaid = razorpay.pay(kept.orderId);
 await webhook('payment.captured', keptPaid);
-const extra = await buy(sorry, year.id);
+const extra = await buy(sorry, year);
 const extraPaid = razorpay.pay(extra.orderId);
 await webhook('payment.captured', extraPaid);
-await hasPro(sorry, addMonths(threeMonths, 12));
+await hasBoth(sorry, days(threeMonths, 365));
 await webhook('refund.processed', { ...extraPaid, amount_refunded: 10000 });
-await hasPro(sorry, addMonths(threeMonths, 12));
-await webhook('refund.processed', { ...extraPaid, id: 'pay_other_attempt', captured: false, status: 'refunded', amount_refunded: 79900 });
-await webhook('refund.processed', { ...extraPaid, id: 'pay_other_attempt', status: 'refunded', amount_refunded: 79900 });
+await hasBoth(sorry, days(threeMonths, 365));
+await webhook('refund.processed', { ...extraPaid, id: 'pay_other_attempt', captured: false, status: 'refunded', amount_refunded: 99900 });
+await webhook('refund.processed', { ...extraPaid, id: 'pay_other_attempt', status: 'refunded', amount_refunded: 99900 });
 assert.equal(await statusOf(extra), 'paid', 'money returned from another attempt is not a refund of this one');
-await webhook('refund.processed', { ...extraPaid, status: 'refunded', amount_refunded: 79900 });
+await webhook('refund.processed', { ...extraPaid, status: 'refunded', amount_refunded: 99900 });
 await webhook('refund.processed', { ...extraPaid, amount_refunded: 10000 });
 await webhook('payment.captured', extraPaid);
 await confirm(sorry, extra, extraPaid.id, signed(extraPaid));
 assert.equal(await statusOf(extra), 'refunded');
-await hasPro(sorry, threeMonths);
-await webhook('refund.processed', { ...keptPaid, status: 'refunded', amount_refunded: 29900 });
+await hasBoth(sorry, threeMonths);
+await webhook('refund.processed', { ...keptPaid, status: 'refunded', amount_refunded: 49900 });
 await isFree(sorry);
 
 const backwards = await learner();
-const undone = await buy(backwards, quarter.id);
+const undone = await buy(backwards, quarter);
 const undonePaid = razorpay.pay(undone.orderId);
-await webhook('refund.processed', { ...undonePaid, status: 'refunded', amount_refunded: 29900 });
+await webhook('refund.processed', { ...undonePaid, status: 'refunded', amount_refunded: 49900 });
 await webhook('payment.captured', undonePaid);
 assert.equal(await statusOf(undone), 'refunded', 'a refund that arrives first still counts');
 await isFree(backwards);
@@ -345,7 +401,7 @@ await isFree(backwards);
 /* --------------------------------------------------------------- expiry */
 
 const lastDay = async (day: string) => {
-    await db.update(users).set({ proUntil: day }).where(eq(users.email, closed));
+    await db.update(users).set({ currentAffairsUntil: day, generalStudiesUntil: day }).where(eq(users.email, closed));
     invalidateUser(`dev_${closed}`);
     return me(closed);
 };
@@ -353,13 +409,16 @@ assert.equal((await lastDay(today)).limits, null, 'the last day is included');
 await call(closed, 'GET', '/stats/topics', 200);
 const ended = await lastDay(shiftDay(today, -1));
 assert.notEqual(ended.limits, null);
-assert.equal(ended.proUntil, shiftDay(today, -1), 'so the app can say when it ended');
+assert.equal(ended.until.general_studies, shiftDay(today, -1), 'so the app can say when it ended');
 await call(closed, 'GET', '/stats/topics', 402);
 
-// Another server took the payment, so this one still remembers a free account.
+// Another server took the payment, so this one still remembers a free account, or one with the other product.
 const elsewhere = await learner();
-await db.update(users).set({ proUntil: today }).where(eq(users.email, elsewhere));
+await db.update(users).set({ currentAffairsUntil: today }).where(eq(users.email, elsewhere));
 await call(elsewhere, 'GET', '/stats/topics', 200);
+await call(elsewhere, 'GET', '/stats/gs', 402);
+await db.update(users).set({ generalStudiesUntil: today }).where(eq(users.email, elsewhere));
+await call(elsewhere, 'GET', '/stats/gs', 200);
 
 /* ---------------------------------------------------- unrelated reports */
 
@@ -373,19 +432,21 @@ const listed = await call<{ payments: Record<string, unknown>[]; total: number }
 assert.equal(listed.total, 2);
 assert.deepEqual(
     [listed.payments[1]!.email, listed.payments[1]!.planName, listed.payments[1]!.amountPaise, listed.payments[1]!.status, listed.payments[1]!.razorpayPaymentId],
-    [asha, 'Three months', 29900, 'paid', collected.id],
+    [asha, 'Both, 3 months', 49900, 'paid', collected.id],
 );
 assert.equal((await call<{ total: number }>(admin, 'GET', `/admin/payments?search=${collected.id}`)).total, 1);
-assert.equal((await call<{ total: number }>(admin, 'GET', '/admin/payments?show=refunded')).total, 3);
-const proUsers = await call<{ users: { email: string; proUntil: string | null }[] }>(admin, 'GET', '/admin/users?show=pro');
-assert.equal(proUsers.users.find(({ email }) => email === asha)?.proUntil, addMonths(threeMonths, 12));
-assert.equal(proUsers.users.some(({ email }) => email === closed), false, 'a plan that ended is not Pro');
+assert.equal((await call<{ total: number }>(admin, 'GET', '/admin/payments?show=refunded')).total, 4);
+const paying = async () => (await call<{ users: { email: string; currentAffairsUntil: string | null; generalStudiesUntil: string | null }[] }>(admin, 'GET', '/admin/users?show=paid')).users;
+assert.equal((await paying()).find(({ email }) => email === asha)?.generalStudiesUntil, days(threeMonths, 365));
+assert.equal((await paying()).some(({ email }) => email === closed), false, 'a plan that ended is not paid');
+await db.update(users).set({ currentAffairsUntil: null, generalStudiesUntil: today }).where(eq(users.email, closed));
+assert.equal((await paying()).some(({ email }) => email === closed), true, 'one product is enough');
 
-// Taking away Pro an admin gave leaves bought time alone.
+// Taking away what an admin gave leaves bought time alone.
 const ashaId = (await me(asha)).id;
 await call(admin, 'PATCH', `/admin/users/${ashaId}`, 200, { plan: 'pro' });
 await call(admin, 'PATCH', `/admin/users/${ashaId}`, 200, { plan: 'free' });
-await hasPro(asha, addMonths(threeMonths, 12));
+await hasBoth(asha, days(threeMonths, 365));
 
 razorpay.close();
 console.log('Plans, payments and refunds passed.');

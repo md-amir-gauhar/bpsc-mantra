@@ -54,12 +54,14 @@ export async function recordOutcomes(
         tx
             .select({
                 id: questions.id,
+                questionType: questions.questionType,
             })
             .from(questions)
             .where(and(visibleContent(questions.ownerId, ownerId), inArray(questions.id, questionIds))),
     ]);
 
     const ownedIds = new Set(stats.map((s) => s.id));
+    const gsIds = new Set(stats.filter((s) => s.questionType).map((s) => s.id));
     const stateByQuestion = new Map(existingStates.map((s) => [s.questionId, s]));
     const medianByQuestion = new Map(
         existingStates.map((s) => [s.questionId, s.reps > 0 ? s.totalTimeMs / s.reps : null]),
@@ -167,11 +169,14 @@ export async function recordOutcomes(
 
     await tx.insert(reviewLogs).values(logRows);
 
+    const gsAnswered = results.filter((r) => gsIds.has(r.questionId)).length;
     await recordActivity(tx, ownerId, {
         now,
         questionsAnswered: results.length,
         correctCount: results.filter((r) => r.grade !== 'again').length,
         reviewsDone: source === 'attempt' ? 0 : results.length,
+        gsAnswered,
+        gsReviewsDone: source === 'attempt' ? 0 : gsAnswered,
         timeSpentMs: outcomes.reduce((sum, o) => sum + o.timeSpentMs, 0),
     });
 
@@ -183,6 +188,8 @@ interface ActivityDelta {
     questionsAnswered: number;
     correctCount: number;
     reviewsDone: number;
+    gsAnswered: number;
+    gsReviewsDone: number;
     timeSpentMs: number;
 }
 
@@ -203,6 +210,8 @@ export async function recordActivity(tx: Transaction, ownerId: string, delta: Ac
             questionsAnswered: delta.questionsAnswered,
             correctCount: delta.correctCount,
             reviewsDone: delta.reviewsDone,
+            gsAnswered: delta.gsAnswered,
+            gsReviewsDone: delta.gsReviewsDone,
             timeSpentMs: delta.timeSpentMs,
         })
         .onConflictDoUpdate({
@@ -211,6 +220,8 @@ export async function recordActivity(tx: Transaction, ownerId: string, delta: Ac
                 questionsAnswered: sql`${dailyActivity.questionsAnswered} + excluded.questions_answered`,
                 correctCount: sql`${dailyActivity.correctCount} + excluded.correct_count`,
                 reviewsDone: sql`${dailyActivity.reviewsDone} + excluded.reviews_done`,
+                gsAnswered: sql`${dailyActivity.gsAnswered} + excluded.gs_answered`,
+                gsReviewsDone: sql`${dailyActivity.gsReviewsDone} + excluded.gs_reviews_done`,
                 timeSpentMs: sql`${dailyActivity.timeSpentMs} + excluded.time_spent_ms`,
             },
         });

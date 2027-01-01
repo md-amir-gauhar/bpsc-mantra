@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, ChevronDown, Clock, LayoutGrid } from 'lucide-react';
+import { ArrowRight, Clock, LayoutGrid } from 'lucide-react';
 import { CCE_PATTERN, FREE_LIMITS, planLength, rupees } from '@mantra/shared';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { Logo } from '@/components/AppShell';
 import { GoogleButton } from '@/components/GoogleButton';
 import { PlanCards } from '@/components/PlanCards';
 import { Options, Reason, Stem } from '@/components/Question';
 import { Room, Sunrise } from '@/components/Room';
-import { buttonClass, Ticket } from '@/components/ui';
+import { Answers, SITE_WIDTH, SiteFooter, SiteHeader } from '@/components/Site';
+import { buttonClass, linkClass, Ticket } from '@/components/ui';
 import { PlanStep } from '@/pages/DashboardPage';
 
 /**
@@ -21,19 +21,13 @@ import { PlanStep } from '@/pages/DashboardPage';
 export function LandingPage() {
     const plans = useQuery({ queryKey: ['plans'], queryFn: api.plans, staleTime: Infinity });
     const earlyAccess = plans.data?.earlyAccess;
-    const price = plans.data?.plans.map(({ pricePaise, months }) => `${rupees(pricePaise)} for ${planLength(months)}`).join(', ');
+    const [cheapest] = [...(plans.data?.plans ?? [])].sort((a, b) => a.pricePaise - b.pricePaise);
+    const price = cheapest && `from ${rupees(cheapest.pricePaise)} for ${planLength(cheapest.months)}`;
     const onSale = plans.data && Boolean(price);
 
     return (
         <>
-            <header className="sticky top-0 z-30 bg-canvas">
-                <div className={cn(WIDTH, 'flex h-16 items-center justify-between')}>
-                    <Logo />
-                    <Link to="/login" className={buttonClass({ size: 'sm' }, 'px-5')}>
-                        Sign in
-                    </Link>
-                </div>
-            </header>
+            <SiteHeader />
 
             <main>
                 <Opening />
@@ -102,56 +96,45 @@ export function LandingPage() {
                     />
                 </div>
                 <div className="bg-exam text-on-exam">
-                    <div className={cn(WIDTH, 'py-24 lg:py-40')}>
+                    <div className={cn(SITE_WIDTH, 'py-24 lg:py-40')}>
                         <h2 className="rise max-w-[14ch] text-display font-bold tracking-[-0.03em]">Your story isn't over.</h2>
                         <p className="mt-5 text-xl font-semibold">Start with today's questions.</p>
                         <GoogleButton onCard className={cn(GOOGLE, 'mt-8')} />
                     </div>
                 </div>
 
-                <section className={cn(WIDTH, 'grid-page py-16 lg:py-28')}>
+                <section className={cn(SITE_WIDTH, 'grid-page py-16 lg:py-28')}>
                     <div className="lg:col-span-4">
-                        <h2 className="text-2xl font-bold">Free and Pro</h2>
+                        <h2 className="text-2xl font-bold">Free and paid</h2>
                         <p className="mt-3 max-w-[56ch] text-ink-muted">
                             {earlyAccess
-                                ? 'The app is in early access, so everything in Pro is open to everyone for now, free of charge.'
-                                : `Start on Free. Pro removes the daily limits and adds mocks and deeper analysis.${onSale === false ? ' It is not on sale yet.' : ''}`}
+                                ? 'The app is in early access, so everything is open to everyone for now, free of charge.'
+                                : `Start on Free. A paid plan removes the daily limits and adds mocks and deeper analysis.${onSale === false ? ' Plans are not on sale yet.' : ''}`}
                         </p>
+                        {onSale && (
+                            <Link to="/plans" className={cn(linkClass, 'gap-1.5')}>
+                                See plans and prices <ArrowRight className="size-5" />
+                            </Link>
+                        )}
                     </div>
                     <div className="lg:col-span-8">
                         <PlanCards price={price} />
                     </div>
                 </section>
 
-                <section className={cn(WIDTH, 'grid-page gap-y-4 pb-16 lg:pb-28')}>
+                <section className={cn(SITE_WIDTH, 'grid-page gap-y-4 pb-16 lg:pb-28')}>
                     <h2 className="text-2xl font-bold lg:col-span-4">Before you start</h2>
-                    <div className="divide-y border-y lg:col-span-8">
-                        {questions(earlyAccess, onSale).map(({ q, a }) => (
-                            <details key={q} className="group">
-                                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-lg/snug font-semibold [&::-webkit-details-marker]:hidden">
-                                    {q}
-                                    <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-ink-muted transition-transform group-open:rotate-180" />
-                                </summary>
-                                <p className="max-w-[65ch] pb-4 text-ink-muted">{a}</p>
-                            </details>
-                        ))}
+                    <div className="lg:col-span-8">
+                        <Answers of={questions(earlyAccess, onSale)} />
                     </div>
                 </section>
             </main>
 
-            <footer className="border-t">
-                <div className={cn(WIDTH, 'py-8 text-sm text-ink-muted')}>
-                    <Logo className="text-ink" />
-                    <p className="mt-2 max-w-[60ch]">
-                        An independent preparation app, not connected with any government, commission or exam board.
-                    </p>
-                </div>
-            </footer>
+            <SiteFooter />
         </>
     );
 }
 
-const WIDTH = 'mx-auto w-full max-w-[1200px] px-4 lg:px-10';
 const GOOGLE = 'min-h-15 w-full gap-3 px-7 sm:w-auto';
 const DAYS = (
     <>
@@ -193,7 +176,7 @@ const FRONT = {
 function Opening() {
     return (
         <div className="overflow-x-clip">
-            <div className={cn(WIDTH, 'grid-page items-center pb-16 pt-6 lg:min-h-[calc(100svh-4rem)] lg:pb-8 lg:pt-4')}>
+            <div className={cn(SITE_WIDTH, 'grid-page items-center pb-16 pt-6 lg:min-h-[calc(100svh-4rem)] lg:pb-8 lg:pt-4')}>
                 <div className="stagger lg:col-span-7">
                     <h1 className="text-display font-bold tracking-[-0.035em]">Pick your exam. Know what to do today.</h1>
                     <p className="arrive mt-6 max-w-[34ch] text-stem text-ink-muted lg:text-xl/snug">
@@ -297,7 +280,7 @@ function isCapable(): boolean {
 /** One thing that happens to Ravi. Large words first, then one picture. */
 function Moment({ title, text, art, children }: { title: ReactNode; text?: string; art: ReactNode; children?: ReactNode }) {
     return (
-        <section className={cn(WIDTH, 'group/moment grid-page items-center py-16 lg:min-h-[86vh] lg:py-24')}>
+        <section className={cn(SITE_WIDTH, 'group/moment grid-page items-center py-16 lg:min-h-[86vh] lg:py-24')}>
             <div className="lg:col-span-6 lg:row-start-1 lg:group-even/moment:col-start-7">
                 <h2 className="rise max-w-[15ch] text-story font-bold tracking-[-0.025em]">{title}</h2>
                 {text && (
@@ -438,7 +421,8 @@ function Slips() {
     );
 }
 
-const SAMPLE = {
+/** Also the sample solution on the Plans page. */
+export const SAMPLE = {
     stem: 'What does Article 14 of the Constitution of India give to every person?',
     options: [
         { key: 'A', text: 'Freedom of speech' },
@@ -530,7 +514,7 @@ function Scores() {
 }
 
 function questions(earlyAccess: boolean | undefined, onSale: boolean | undefined): { q: string; a: string }[] {
-    const free = `${FREE_LIMITS.practicePerDay} practice and ${FREE_LIMITS.revisionPerDay} revision questions a day, practice by subject, topic and paper, and basic progress tracking`;
+    const free = `${FREE_LIMITS.practicePerDay} practice and ${FREE_LIMITS.revisionPerDay} revision questions a day, practice by subject, topic and paper, and basic progress tracking. Once each, you can also read one section of monthly current affairs, take one General Studies subject test and take one full-length General Studies test`;
     return [
         {
             q: 'Who is it for?',
@@ -561,8 +545,8 @@ function questions(earlyAccess: boolean | undefined, onSale: boolean | undefined
         {
             q: 'Can I cancel?',
             a: onSale !== false
-                ? 'There is nothing to cancel. Pro is paid once for a fixed time, and it does not renew by itself. When it ends you are back on Free and keep your progress.'
-                : 'There is nothing to cancel. Pro is not on sale yet, and the app does not ask for card details.',
+                ? 'There is nothing to cancel. A plan is paid once for a fixed time, and it does not renew by itself. When it ends you are back on Free and keep your progress.'
+                : 'There is nothing to cancel. Plans are not on sale yet, and the app does not ask for card details.',
         },
     ];
 }

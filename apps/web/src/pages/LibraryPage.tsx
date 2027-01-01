@@ -12,7 +12,7 @@ import { BookmarkButton } from '@/components/BookmarkButton';
 import { ExpandableQuestion } from '@/components/ExpandableQuestion';
 import { FilterPanel } from '@/components/FilterPanel';
 import { PracticeTabs } from '@/components/PracticeTabs';
-import { ProOnly } from '@/components/Pro';
+import { PlanOnly } from '@/components/PlanOnly';
 import { Explanation, Options, QuestionNote } from '@/components/Question';
 import { QuestionsSkeleton } from '@/components/Skeletons';
 import { Button, Card, EmptyState, Input, LoadError, Modal, Page } from '@/components/ui';
@@ -26,9 +26,9 @@ const TYPING_MS = 400;
 export function LibraryPage() {
     return (
         <Page title="Practice" tabs={<PracticeTabs />}>
-            <ProOnly feature="bank">
+            <PlanOnly feature="bank">
                 <Questions />
-            </ProOnly>
+            </PlanOnly>
         </Page>
     );
 }

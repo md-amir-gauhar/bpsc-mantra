@@ -11,7 +11,7 @@ import type { Me } from '@/lib/types';
 import { NotificationSettings } from '@/components/NotificationSettings';
 import { usePlansOnSale } from '@/lib/useBuyPlan';
 import { useMe } from '@/lib/useMe';
-import { FreeTargetNote } from '@/components/Pro';
+import { FreeTargetNote } from '@/components/PlanOnly';
 import { planStatus } from '@/pages/PlansPage';
 import { AccountSkeleton, PreparationSkeleton } from '@/components/Skeletons';
 import {
@@ -51,7 +51,7 @@ export function SettingsPage() {
                         <>
                             <Section rows title="Your plan">
                                 <Link to="/plans" className={rowClass}>
-                                    <RowText title="Free and Pro" note={planStatus(user, onSale)} />
+                                    <RowText title="Plans" note={planStatus(user, onSale)} />
                                     <ChevronRight className="size-5 shrink-0 text-ink-muted" />
                                 </Link>
                             </Section>

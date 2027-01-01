@@ -15,11 +15,12 @@ import {
 } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { GsOverview } from '@/lib/types';
+import { freeTry, useMe } from '@/lib/useMe';
 import { useStartAttempt } from '@/lib/useStartAttempt';
 import { cn, formatMarks, plural } from '@/lib/utils';
 import { CountInput } from '@/components/CountInput';
 import { inDifficulty, KindFields, mixOf, mixText, Problem, totalOf, typesOf, USUAL_KIND } from '@/components/GsChoices';
-import { ProOnly } from '@/components/Pro';
+import { PlanOnly } from '@/components/PlanOnly';
 import { TestSetupSkeleton } from '@/components/Skeletons';
 import { BackLink, Button, Card, Label, Ledger, LoadError, Page, Progress, Switch, Tabs } from '@/components/ui';
 
@@ -28,9 +29,9 @@ const HOME = '/practice/general-studies';
 export function FullGsTestPage() {
     return (
         <Page title="Full-length test" back={<BackLink to={HOME}>General Studies</BackLink>}>
-            <ProOnly feature="gs">
+            <PlanOnly feature="gs" tries={['full_test']}>
                 <Load />
-            </ProOnly>
+            </PlanOnly>
         </Page>
     );
 }
@@ -54,6 +55,7 @@ const STEPS = ['Questions', 'Subjects', 'Check and start'];
 function Setup({ gs: { settings, subjects, counts, months } }: { gs: GsOverview }) {
     const navigate = useNavigate();
     const start = useStartAttempt();
+    const free = freeTry(useMe().data!.user, 'full_test') === 'free';
     // In the address, so that the phone's back button goes back one step.
     const step = Math.min(3, Math.max(1, Number(useSearchParams()[0].get('step')) || 1));
     const go = (to: number) => {
@@ -255,6 +257,7 @@ function Setup({ gs: { settings, subjects, counts, months } }: { gs: GsOverview 
                         </p>
                     )}
                     <p className="text-ink-muted">The clock keeps running if you leave. The paper is submitted when time is up.</p>
+                    {free && <p className="text-ink-muted">This is your free full-length test. Starting the clock uses it up.</p>}
                     <Button
                         className="w-full"
                         loading={start.isPending}

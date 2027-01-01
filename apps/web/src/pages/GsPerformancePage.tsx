@@ -5,7 +5,7 @@ import { api } from '@/lib/api';
 import type { GsPerformance } from '@/lib/types';
 import { formatMarks, formatMs, langOf, pct, plural } from '@/lib/utils';
 import { relativeDay } from '@/components/Heatmap';
-import { ProOnly } from '@/components/Pro';
+import { PlanOnly } from '@/components/PlanOnly';
 import { GsPerformanceSkeleton } from '@/components/Skeletons';
 import { TopicProgress } from '@/components/TopicProgress';
 import { BackLink, Button, EmptyState, LoadError, Page, Progress, rowClass, RowText, Section, Ticket, WithTicket } from '@/components/ui';
@@ -15,9 +15,9 @@ const HOME = '/practice/general-studies';
 export function GsPerformancePage() {
     return (
         <Page title="Your performance" back={<BackLink to={HOME}>General Studies</BackLink>}>
-            <ProOnly feature="gs">
+            <PlanOnly feature="gs">
                 <Performance />
-            </ProOnly>
+            </PlanOnly>
         </Page>
     );
 }

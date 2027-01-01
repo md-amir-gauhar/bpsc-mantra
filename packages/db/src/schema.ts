@@ -21,6 +21,9 @@ import { relations } from 'drizzle-orm';
 /* ------------------------------------------------------------------ enums */
 
 export const planEnum = pgEnum('plan', ['free', 'pro']);
+/** Matches `PLAN_PRODUCTS` in the shared package. */
+export const planProductEnum = pgEnum('plan_product', ['current_affairs', 'general_studies', 'both']);
+export const freeTryEnum = pgEnum('free_try', ['magazine', 'subject_test', 'full_test']);
 export const difficultyEnum = pgEnum('difficulty', ['easy', 'medium', 'hard']);
 export const questionTypeEnum = pgEnum('question_type', ['direct_pyq', 'pyq_based', 'fresh']);
 export const visibilityEnum = pgEnum('visibility', ['private', 'unlisted', 'public']);
@@ -49,9 +52,12 @@ export const users = pgTable(
         email: text('email').notNull(),
         displayName: text('display_name'),
         photoUrl: text('photo_url'),
-        /** Pro here was given by an admin and has no end. Bought Pro is `proUntil`. */
+        /** `pro` was given by an admin: everything, with no end date. Bought time is in the two dates below. */
         plan: planEnum('plan').notNull().default('free'),
-        /** Last day of bought Pro, in India. Worked out from `payments`; see `lastProDay`. */
+        /** Last paid day of each product, in India. Worked out from `payments`; see `lastPaidDay`. */
+        currentAffairsUntil: date('current_affairs_until'),
+        generalStudiesUntil: date('general_studies_until'),
+        /** Not used since those two. Here only so that the server from before them keeps working while they are added. */
         proUntil: date('pro_until'),
         isAdmin: boolean('is_admin').notNull().default(false),
         /** Set while an admin has blocked this account; it cannot use the API. */
@@ -509,9 +515,32 @@ export const dailyActivity = pgTable(
         questionsAnswered: integer('questions_answered').notNull().default(0),
         correctCount: integer('correct_count').notNull().default(0),
         reviewsDone: integer('reviews_done').notNull().default(0),
+        /** How many of those were General Studies, since each product has its own free questions. */
+        gsAnswered: integer('gs_answered').notNull().default(0),
+        gsReviewsDone: integer('gs_reviews_done').notNull().default(0),
+        /** How many of the answers were in a free test, which does not use up the day's free practice. */
+        freeTestAnswered: integer('free_test_answered').notNull().default(0),
         timeSpentMs: bigint('time_spent_ms', { mode: 'number' }).notNull().default(0),
     },
     (t) => [primaryKey({ columns: [t.ownerId, t.day] })],
+);
+
+/* ----------------------------------------------------------- free tries */
+
+/** What each learner has used of `FREE_TRIES`. Kept apart from the attempt, so that deleting that does not give a new one. */
+export const freeTries = pgTable(
+    'free_tries',
+    {
+        ownerId: uuid('owner_id')
+            .notNull()
+            .references(() => users.id, { onDelete: 'cascade' }),
+        kind: freeTryEnum('kind').notNull(),
+        attemptId: uuid('attempt_id').references(() => attempts.id, { onDelete: 'set null' }),
+        /** An admin deleting the section gives the learner another choice. */
+        fileId: uuid('file_id').references(() => magazineFiles.id, { onDelete: 'cascade' }),
+        createdAt,
+    },
+    (t) => [primaryKey({ columns: [t.ownerId, t.kind] })],
 );
 
 /* ------------------------------------------------------------ web push */
@@ -549,16 +578,25 @@ export const settings = pgTable('settings', {
 
 /* ------------------------------------------------------ plans and payments */
 
-/** What admins sell. Never deleted, because payments refer to it. */
-export const paidPlans = pgTable('paid_plans', {
-    id: uuid('id').primaryKey().defaultRandom(),
-    name: text('name').notNull(),
-    pricePaise: integer('price_paise').notNull(),
-    months: integer('months').notNull(),
-    onSale: boolean('on_sale').notNull().default(true),
-    createdAt,
-    updatedAt,
-});
+/** The price list: one plan for each product and length. Migration 0012 made the nine, and admins change their prices. */
+export const paidPlans = pgTable(
+    'paid_plans',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        name: text('name').notNull(),
+        /** Null for plans from before there were products. They are kept only for their payments. */
+        product: planProductEnum('product'),
+        pricePaise: integer('price_paise').notNull(),
+        /** Charged instead of the price through the last day of the offer, or until an admin ends it. See `priceNow`. */
+        offerPaise: integer('offer_paise'),
+        offerUntil: date('offer_until'),
+        months: integer('months').notNull(),
+        onSale: boolean('on_sale').notNull().default(true),
+        createdAt,
+        updatedAt,
+    },
+    (t) => [uniqueIndex('paid_plans_product_months_idx').on(t.product, t.months)],
+);
 
 /** One per Razorpay order. Keeps its own copy of the plan, which may change later. */
 export const payments = pgTable(
@@ -572,6 +610,7 @@ export const payments = pgTable(
             .notNull()
             .references(() => paidPlans.id),
         planName: text('plan_name').notNull(),
+        product: planProductEnum('product').notNull().default('both'),
         months: integer('months').notNull(),
         amountPaise: integer('amount_paise').notNull(),
         razorpayOrderId: text('razorpay_order_id').notNull(),

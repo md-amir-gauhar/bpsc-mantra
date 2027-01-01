@@ -1,11 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { zValidator } from '@hono/zod-validator';
-import { and, asc, desc, eq, gt, inArray, ne, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, ne, sql, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { paidPlans, payments, users } from '@mantra/db';
-import { PAYMENT_STATUSES, paidPlanChangeSchema, paidPlanSchema, paymentConfirmSchema } from '@mantra/shared';
+import {
+    byPlan,
+    isOfferOn,
+    PAYMENT_STATUSES,
+    paidPlanChangeSchema,
+    paymentConfirmSchema,
+    paymentStartSchema,
+    priceNow,
+    rupees,
+} from '@mantra/shared';
 import { db } from '../db.ts';
 import { env } from '../env.ts';
 import { recordCaptured, recordFailed, recordPending, recordRefund } from '../lib/payments.ts';
@@ -43,14 +52,24 @@ const outcome = {
     createdAt: payments.createdAt,
 };
 
+type PlanRow = typeof paidPlans.$inferSelect;
+/** Not one from before there were products. */
+const isListed = isNotNull(paidPlans.product);
+const isOnSale = and(isListed, eq(paidPlans.onSale, true));
+const listed = (rows: PlanRow[]) => rows.map((row) => ({ ...row, product: row.product! })).sort(byPlan);
+
 /** What anyone can see before signing in. Nothing is sold while everything is free. */
 export async function plansOnSale() {
     if (!env.PLAN_LIMITS) return [];
-    return db
-        .select({ id: paidPlans.id, name: paidPlans.name, pricePaise: paidPlans.pricePaise, months: paidPlans.months })
-        .from(paidPlans)
-        .where(eq(paidPlans.onSale, true))
-        .orderBy(asc(paidPlans.pricePaise), asc(paidPlans.months));
+    return listed(await db.select().from(paidPlans).where(isOnSale)).map((plan) => ({
+        id: plan.id,
+        name: plan.name,
+        product: plan.product,
+        months: plan.months,
+        /** What it costs today. */
+        pricePaise: priceNow(plan),
+        offer: isOfferOn(plan) ? { until: plan.offerUntil, thenPaise: plan.pricePaise } : null,
+    }));
 }
 
 const notAnswering = (error: unknown): never => {
@@ -91,7 +110,7 @@ async function refuseSecondPayment(samePlan: SQL | undefined) {
     const attempts = await Promise.all(unsettled.map(({ orderId }) => orderPayments(orderId))).catch(notAnswering);
     if (attempts.flat().some(({ status }) => status === 'authorized' || status === 'captured')) {
         throw new HTTPException(409, {
-            message: 'Razorpay already has a payment from you for this plan, and it is still being confirmed. You do not need to pay again. If Pro has not started after a day, contact whoever runs BPSC Mantra.',
+            message: 'Razorpay already has a payment from you for this plan, and it is still being confirmed. You do not need to pay again. If your plan has not started after a day, contact whoever runs Mantra.',
         });
     }
 }
@@ -130,15 +149,17 @@ export const paymentsRoute = router()
     })
 
     /** The browser names a plan. The price comes from here. */
-    .post('/', zValidator('json', z.object({ planId: z.string().uuid() })), async (c) => {
+    .post('/', zValidator('json', paymentStartSchema), async (c) => {
         const user = c.get('user');
-        const { planId } = c.req.valid('json');
+        const { planId, pricePaise } = c.req.valid('json');
         if (!env.PLAN_LIMITS) throw new HTTPException(409, { message: 'Everything is free right now, so there is nothing to buy.' });
-        if (user.plan === 'pro') throw new HTTPException(409, { message: 'You already have Pro, with no end date.' });
+        if (user.plan === 'pro') throw new HTTPException(409, { message: 'You already have everything, with no end date.' });
         const { id: keyId } = razorpayKeys();
 
-        const [plan] = await db.select().from(paidPlans).where(and(eq(paidPlans.id, planId), eq(paidPlans.onSale, true)));
+        const [plan] = await db.select().from(paidPlans).where(and(eq(paidPlans.id, planId), isOnSale));
         if (!plan) throw new HTTPException(404, { message: 'This plan is no longer on sale.' });
+        const amountPaise = priceNow(plan);
+        if (pricePaise !== amountPaise) throw new HTTPException(409, { message: `The price is now ${rupees(amountPaise)}. Check it before you pay.` });
 
         const samePlan = and(eq(payments.ownerId, user.id), eq(payments.planId, plan.id));
         await refuseSecondPayment(samePlan);
@@ -151,9 +172,7 @@ export const paymentsRoute = router()
                 and(
                     samePlan,
                     inArray(payments.status, ['created', 'failed']),
-                    eq(payments.planName, plan.name),
-                    eq(payments.months, plan.months),
-                    eq(payments.amountPaise, plan.pricePaise),
+                    eq(payments.amountPaise, amountPaise),
                     since(HOUR),
                 ),
             )
@@ -165,7 +184,7 @@ export const paymentsRoute = router()
         }
 
         const id = randomUUID();
-        const orderId = await createOrder({ amountPaise: plan.pricePaise, receipt: id }).catch(notAnswering);
+        const orderId = await createOrder({ amountPaise, receipt: id }).catch(notAnswering);
         const [payment] = await db
             .insert(payments)
             .values({
@@ -173,8 +192,9 @@ export const paymentsRoute = router()
                 ownerId: user.id,
                 planId: plan.id,
                 planName: plan.name,
+                product: plan.product!,
                 months: plan.months,
-                amountPaise: plan.pricePaise,
+                amountPaise,
                 razorpayOrderId: orderId,
             })
             .returning(purchase);
@@ -215,23 +235,13 @@ const paymentQuery = z.object({
 
 /** Mounted under /admin, which checks for an admin first. */
 export const adminPaymentsRoute = router()
-    .get('/plans', async (c) => {
-        const plans = await db
-            .select()
-            .from(paidPlans)
-            .orderBy(desc(paidPlans.onSale), asc(paidPlans.pricePaise), asc(paidPlans.months));
-        return c.json({ plans });
-    })
-    .post('/plans', zValidator('json', paidPlanSchema), async (c) => {
-        const [plan] = await db.insert(paidPlans).values(c.req.valid('json')).returning();
-        return c.json({ plan: plan! }, 201);
-    })
+    .get('/plans', async (c) => c.json({ plans: listed(await db.select().from(paidPlans).where(isListed)) }))
     /** Only for later purchases: each payment keeps the plan as it was sold. */
     .patch('/plans/:id', zValidator('param', idParam), zValidator('json', paidPlanChangeSchema), async (c) => {
         const [plan] = await db
             .update(paidPlans)
             .set({ ...c.req.valid('json'), updatedAt: new Date() })
-            .where(eq(paidPlans.id, c.req.valid('param').id))
+            .where(and(eq(paidPlans.id, c.req.valid('param').id), isListed))
             .returning();
         if (!plan) throw new HTTPException(404, { message: 'Plan not found' });
         return c.json({ plan });

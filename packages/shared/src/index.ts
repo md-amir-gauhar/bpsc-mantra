@@ -2,7 +2,7 @@ export * from './constants.ts';
 export * from './days.ts';
 export * from './limits.ts';
 export * from './plan.ts';
-export * from './pro.ts';
+export * from './paid-plans.ts';
 export * from './progress.ts';
 export * from './schemas.ts';
 export * from './scoring.ts';

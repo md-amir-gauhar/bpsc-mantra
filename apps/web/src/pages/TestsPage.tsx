@@ -9,10 +9,10 @@ import type { PracticeLabel, TestSummary } from '@/lib/types';
 import { useQuickTest } from '@/lib/useQuickTest';
 import { formatMarks, langOf, pct, plural } from '@/lib/utils';
 import { DrillRow } from '@/components/DrillRow';
-import { ProOnly } from '@/components/Pro';
+import { PlanOnly } from '@/components/PlanOnly';
 import { MockRules, type Mock } from '@/components/MockRules';
 import { relativeDay } from '@/components/Heatmap';
-import { useLimits, useMe } from '@/lib/useMe';
+import { freeTry, useLimits, useMe } from '@/lib/useMe';
 import { FilterPanel } from '@/components/FilterPanel';
 import { ListSkeleton, MocksSkeleton } from '@/components/Skeletons';
 import { Button, EmptyState, Input, Label, LoadError, Modal, Page, rowClass, RowText, Section, Switch, Ticket, WithTicket } from '@/components/ui';
@@ -56,9 +56,18 @@ export function TestsPage() {
                 />
             ) : (
                 <div className="stagger space-y-8">
-                    <ProOnly feature="mocks">
+                    <PlanOnly feature="mocks">
                         <Mocks />
-                    </ProOnly>
+                    </PlanOnly>
+                    {limits && (['subject_test', 'full_test'] as const).some((kind) => freeTry(me.data!.user, kind) === 'free') && (
+                        <Section rows title="Free to try">
+                            <DrillRow
+                                title="General Studies"
+                                detail="Take a timed test without a plan"
+                                onClick={() => navigate('/practice/general-studies')}
+                            />
+                        </Section>
+                    )}
                     <div className="grid items-start gap-x-6 gap-y-8 lg:grid-cols-2 stagger [&>*:only-child]:col-span-full">
                         <Results />
                         <SavedTests />
@@ -151,7 +160,7 @@ const MIN_PAPER = 10;
 function Mocks() {
     const quickTest = useQuickTest();
     const [mock, setMock] = useState<Mock | null>(null);
-    const practice = useQuery({ queryKey: ['practice'], queryFn: api.practice, staleTime: 0 });
+    const practice = useQuery({ queryKey: ['practice', 'mocks'], queryFn: () => api.practice({ mocks: '1' }), staleTime: 0 });
 
     if (practice.isLoading) return <MocksSkeleton />;
     if (!practice.data) {

@@ -1,0 +1,53 @@
+import { ChevronDown } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { cn } from '@/lib/utils';
+import { Logo } from '@/components/AppShell';
+import { buttonClass } from '@/components/ui';
+
+/** What the pages a visitor can read without signing in share. */
+export const SITE_WIDTH = 'mx-auto w-full max-w-[1200px] px-4 lg:px-10';
+
+export function SiteHeader() {
+    return (
+        <header className="sticky top-0 z-30 bg-canvas">
+            <div className={cn(SITE_WIDTH, 'flex h-16 items-center justify-between')}>
+                <Link to="/" aria-label="Mantra, start page">
+                    <Logo />
+                </Link>
+                <Link to="/login" className={buttonClass({ size: 'sm' }, 'px-5')}>
+                    Sign in
+                </Link>
+            </div>
+        </header>
+    );
+}
+
+export function SiteFooter() {
+    return (
+        <footer className="border-t">
+            <div className={cn(SITE_WIDTH, 'py-8 text-sm text-ink-muted')}>
+                <Logo className="text-ink" />
+                <p className="mt-2 max-w-[60ch]">
+                    An independent preparation app, not connected with any government, commission or exam board.
+                </p>
+            </div>
+        </footer>
+    );
+}
+
+/** Questions a visitor may have, each with its answer folded under it. */
+export function Answers({ of }: { of: { q: string; a: string }[] }) {
+    return (
+        <div className="divide-y border-y">
+            {of.map(({ q, a }) => (
+                <details key={q} className="group">
+                    <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-lg/snug font-semibold [&::-webkit-details-marker]:hidden">
+                        {q}
+                        <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-ink-muted transition-transform group-open:rotate-180" />
+                    </summary>
+                    <p className="max-w-[65ch] pb-4 text-ink-muted">{a}</p>
+                </details>
+            ))}
+        </div>
+    );
+}

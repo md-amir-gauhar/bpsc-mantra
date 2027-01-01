@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { planLength, rupees } from '@mantra/shared';
+import { isOfferOn, PLAN_PRODUCTS, planLength, priceNow, PRODUCT_NAMES, rupees } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { Me, PaidPlan } from '@/lib/types';
+import { dayName } from '@/lib/utils';
 import { PaymentRow } from '@/components/BuyPlans';
 import { TableSkeleton } from '@/components/Skeletons';
-import { Badge, Button, EmptyState, Input, Label, LoadError, Modal, Select } from '@/components/ui';
+import { Badge, Button, EmptyState, Input, Label, LoadError, Modal, Section, Select } from '@/components/ui';
 import { AdminPage, Filters, Pager, SearchBox, useAdminAction, useListParams } from './shared';
 
 export function AdminPlans({ me }: { me: Me }) {
     const { data, error, refetch } = useQuery({ queryKey: ['admin', 'plans'], queryFn: api.admin.plans });
-    const [editing, setEditing] = useState<PaidPlan | 'new' | null>(null);
+    const [editing, setEditing] = useState<PaidPlan | null>(null);
     const sell = useAdminAction(
         ({ id, onSale }: PaidPlan) => api.admin.updatePlan(id, { onSale: !onSale }),
         ({ name, onSale }) => (onSale ? `${name} is no longer on sale` : `${name} is on sale`),
@@ -19,76 +20,82 @@ export function AdminPlans({ me }: { me: Me }) {
     return (
         <AdminPage
             title="Plans"
-            note={`Every plan opens all of Pro. Changes apply to later purchases only.${me.earlyAccess ? ' Learners do not see plans while everything is free for everyone.' : ''}`}
-            action={
-                <Button variant="secondary" onClick={() => setEditing('new')}>
-                    Add plan
-                </Button>
-            }
+            note={`New prices apply to later purchases only.${me.earlyAccess ? ' Learners do not see prices while everything is free for everyone.' : ''}`}
         >
             {error ? (
                 <LoadError title="Could not load plans" error={error} onRetry={() => void refetch()} />
             ) : !data ? (
-                <TableSkeleton rows={3} />
-            ) : !data.plans.length ? (
-                <EmptyState
-                    scene="receipt"
-                    title="No plans yet"
-                    description="Add one with a name, a price and a length. It goes on sale only when you say so."
-                    action={<Button onClick={() => setEditing('new')}>Add plan</Button>}
-                />
+                <TableSkeleton rows={9} />
             ) : (
-                <ul className="divide-y rounded-card border bg-surface">
-                    {data.plans.map((plan) => (
-                        <li key={plan.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 py-3">
-                            <div className="min-w-0">
-                                <p className="flex flex-wrap items-center gap-1.5 font-semibold leading-snug">
-                                    <span className="[overflow-wrap:anywhere]">{plan.name}</span>
-                                    <Badge tone={plan.onSale ? 'good' : 'neutral'}>{plan.onSale ? 'On sale' : 'Not on sale'}</Badge>
-                                </p>
-                                <p className="num text-sm text-ink-muted">
-                                    {rupees(plan.pricePaise)} for {planLength(plan.months)}
-                                </p>
-                            </div>
-                            <div className="-ml-3 flex">
-                                <Button variant="ghost" size="sm" aria-label={`Edit ${plan.name}`} onClick={() => setEditing(plan)}>
-                                    Edit
-                                </Button>
-                                <Button variant="ghost" size="sm" disabled={sell.isPending} onClick={() => sell.mutate(plan)}>
-                                    {plan.onSale ? 'Stop selling' : 'Sell again'}
-                                </Button>
-                            </div>
-                        </li>
+                <div className="grid items-start gap-6 lg:grid-cols-3">
+                    {PLAN_PRODUCTS.map((product) => (
+                        <Section key={product} rows title={PRODUCT_NAMES[product]}>
+                            <ul className="divide-y">
+                                {data.plans
+                                    .filter((plan) => plan.product === product)
+                                    .map((plan) => (
+                                        <PlanRow key={plan.id} plan={plan} busy={sell.isPending} onEdit={() => setEditing(plan)} onSell={() => sell.mutate(plan)} />
+                                    ))}
+                            </ul>
+                        </Section>
                     ))}
-                </ul>
+                </div>
             )}
 
             <AdminPayments />
-            {editing && <PlanEditor plan={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+            {editing && <PriceEditor plan={editing} onClose={() => setEditing(null)} />}
         </AdminPage>
     );
 }
 
-function PlanEditor({ plan, onClose }: { plan: PaidPlan | null; onClose: () => void }) {
-    const [name, setName] = useState(plan?.name ?? '');
-    const [price, setPrice] = useState(plan ? String(plan.pricePaise / 100) : '');
-    const [months, setMonths] = useState(plan ? String(plan.months) : '');
+function PlanRow({ plan, busy, onEdit, onSell }: { plan: PaidPlan; busy: boolean; onEdit: () => void; onSell: () => void }) {
+    return (
+        <li className="px-4 pt-3 pb-1">
+            <div className="flex items-baseline justify-between gap-4">
+                <p className="font-semibold">{planLength(plan.months)}</p>
+                <p className="num text-lg font-bold">{rupees(priceNow(plan))}</p>
+            </div>
+            {plan.offerPaise !== null && <p className="num text-sm text-ink-muted">{offerNote(plan)}</p>}
+            <div className="-mx-3.5 flex items-center justify-between">
+                <div className="flex">
+                    <Button variant="ghost" size="sm" aria-label={`Change the price of ${plan.name}`} onClick={onEdit}>
+                        Change price
+                    </Button>
+                    <Button variant="ghost" size="sm" aria-label={`${plan.onSale ? 'Stop selling' : 'Sell'} ${plan.name}`} disabled={busy} onClick={onSell}>
+                        {plan.onSale ? 'Stop selling' : 'Sell again'}
+                    </Button>
+                </div>
+                {!plan.onSale && <Badge className="mr-3.5">Not on sale</Badge>}
+            </div>
+        </li>
+    );
+}
+
+function offerNote(plan: PaidPlan): string {
+    const full = rupees(plan.pricePaise);
+    if (!isOfferOn(plan)) return `The ${rupees(plan.offerPaise!)} offer ended on ${dayName(plan.offerUntil!)}.`;
+    return plan.offerUntil ? `Offer until the end of ${dayName(plan.offerUntil)}, then ${full}.` : `Offer with no end date. The full price is ${full}.`;
+}
+
+function PriceEditor({ plan, onClose }: { plan: PaidPlan; onClose: () => void }) {
+    const [price, setPrice] = useState(String(plan.pricePaise / 100));
+    const [offer, setOffer] = useState(plan.offerPaise === null ? '' : String(plan.offerPaise / 100));
+    const [until, setUntil] = useState(plan.offerUntil ?? '');
+    const offerTooHigh = offer !== '' && Number(offer) >= Number(price);
     const save = useAdminAction(
-        () => {
-            const body = { name: name.trim(), pricePaise: Number(price) * 100, months: Number(months) };
-            return plan ? api.admin.updatePlan(plan.id, body) : api.admin.addPlan(body);
-        },
-        () => (plan ? 'Plan saved' : 'Plan added and on sale'),
+        () =>
+            api.admin.updatePlan(plan.id, {
+                pricePaise: Number(price) * 100,
+                offerPaise: offer === '' ? null : Number(offer) * 100,
+                offerUntil: offer === '' || until === '' ? null : until,
+            }),
+        () => `${plan.name} saved`,
         onClose,
     );
+    const rupeeInput = { type: 'number', inputMode: 'numeric', min: 1, max: 100000, step: 1 } as const;
 
     return (
-        <Modal
-            open
-            onClose={onClose}
-            title={plan ? 'Edit plan' : 'Add plan'}
-            description={plan ? 'Earlier purchases stay as they were sold.' : 'It goes on sale as soon as you add it.'}
-        >
+        <Modal open onClose={onClose} title={plan.name} description="Earlier purchases stay as they were sold.">
             <form
                 className="space-y-4"
                 onSubmit={(event) => {
@@ -97,45 +104,30 @@ function PlanEditor({ plan, onClose }: { plan: PaidPlan | null; onClose: () => v
                 }}
             >
                 <div>
-                    <Label htmlFor="plan-name">Name</Label>
-                    <Input id="plan-name" required maxLength={60} placeholder="3 months" value={name} onChange={(event) => setName(event.target.value)} />
+                    <Label htmlFor="plan-price">Price in rupees</Label>
+                    <Input id="plan-price" required {...rupeeInput} value={price} onChange={(event) => setPrice(event.target.value)} />
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <Label htmlFor="plan-price">Price in rupees</Label>
-                        <Input
-                            id="plan-price"
-                            type="number"
-                            inputMode="numeric"
-                            required
-                            min={1}
-                            max={100000}
-                            step={1}
-                            value={price}
-                            onChange={(event) => setPrice(event.target.value)}
-                        />
+                        <Label htmlFor="plan-offer">Offer price, if any</Label>
+                        <Input id="plan-offer" {...rupeeInput} value={offer} onChange={(event) => setOffer(event.target.value)} />
                     </div>
                     <div>
-                        <Label htmlFor="plan-months">Length in months</Label>
-                        <Input
-                            id="plan-months"
-                            type="number"
-                            inputMode="numeric"
-                            required
-                            min={1}
-                            max={36}
-                            step={1}
-                            value={months}
-                            onChange={(event) => setMonths(event.target.value)}
-                        />
+                        <Label htmlFor="plan-until">Last day of the offer</Label>
+                        <Input id="plan-until" type="date" disabled={offer === ''} value={offer === '' ? '' : until} onChange={(event) => setUntil(event.target.value)} />
                     </div>
                 </div>
+                <p role={offerTooHigh ? 'alert' : undefined} className={offerTooHigh ? 'text-bad' : 'text-sm text-ink-muted'}>
+                    {offerTooHigh
+                        ? 'The offer price must be lower than the price.'
+                        : 'The price goes up by itself the day after the offer ends. Without a last day, the offer runs until you remove it here.'}
+                </p>
                 <div className="flex justify-end gap-2 pt-2">
                     <Button type="button" variant="ghost" onClick={onClose}>
                         Cancel
                     </Button>
-                    <Button type="submit" loading={save.isPending} disabled={!name.trim()}>
-                        {plan ? 'Save changes' : 'Add plan'}
+                    <Button type="submit" loading={save.isPending} disabled={offerTooHigh}>
+                        Save
                     </Button>
                 </div>
             </form>

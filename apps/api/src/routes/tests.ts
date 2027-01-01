@@ -3,7 +3,7 @@ import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { attempts, questions, reviewStates, testQuestions, tests } from '@mantra/db';
-import type { TestConfigJson } from '@mantra/db';
+import type { TestConfigJson, User } from '@mantra/db';
 import {
     DEFAULT_TEST_CONFIG,
     LIMITS,
@@ -13,6 +13,7 @@ import {
     visibilitySchema,
 } from '@mantra/shared';
 import { db } from '../db.ts';
+import { limitsFor, productsOf } from '../lib/plans.ts';
 import { countQuestions, learnerReviewJoin, testQuestionCount, timesAnswered, timesCorrect } from '../lib/questions.ts';
 import { router } from '../router.ts';
 import { CATALOG_OWNER_ID, practisable, visibleContent, writableContent } from '../lib/catalog.ts';
@@ -40,6 +41,9 @@ const testUpdateSchema = z.object({
     config: testConfigSchema.partial().optional(),
     filter: smartFilterSchema.partial().optional(),
 });
+
+/** What a test of their own can hold. Without a plan it is free practice, which draws from everything. */
+const offeredTo = (user: User) => (limitsFor(user) ? undefined : productsOf(user));
 
 export const testsRoute = router()
     .get('/', async (c) => {
@@ -75,7 +79,7 @@ export const testsRoute = router()
                 questionCount = ownedIds.length;
             } else {
                 questionCount = Math.min(
-                    await countQuestions(ownerId, smartFilterSchema.parse(body.filter ?? {})),
+                    await countQuestions(ownerId, smartFilterSchema.parse(body.filter ?? {}), offeredTo(c.get('user'))),
                     smartFilterSchema.parse(body.filter ?? {}).limit,
                 );
             }
@@ -126,7 +130,7 @@ export const testsRoute = router()
         // A smart test's size is only known at read time — recompute it live.
         const available =
             test.kind === 'smart' && test.filter
-                ? await countQuestions(ownerId, smartFilterSchema.parse(test.filter))
+                ? await countQuestions(ownerId, smartFilterSchema.parse(test.filter), offeredTo(c.get('user')))
                 : test.questionCount;
 
         return c.json({ test: { ...test, availableQuestions: available } });

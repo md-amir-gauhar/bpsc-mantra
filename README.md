@@ -75,7 +75,16 @@ affairs**. Files are stored privately in Cloudflare R2; without it, the rest of 
 
 ### Plans and payments
 
-Admins put Pro on sale in **Admin → Plans**, and learners pay with Razorpay. Without these settings the rest of the app still
+Three things are sold: Current Affairs, General Studies, and Both. Each comes for 1 month (30 days), 3 months (90) or 1 year (365),
+paid once. Admins change the nine prices in **Admin → Plans**, where a plan can also have a lower offer price with a last day.
+The server works out today's price (`priceNow`), so it goes up by itself after that day.
+
+Each product has its own last day on the learner's account, worked out from all their payments (`lastPaidDay`). Both adds its full
+time to each. A question with a `question_type` belongs to General Studies, and every other question to Current Affairs. The daily
+free questions stay for a product the learner has not bought, and only answers in that product use them up. Timed tests and search
+hold only what was bought, except that a full-length General Studies test may include current affairs (`apps/api/src/lib/plans.ts`).
+
+Learners pay with Razorpay. Without these settings the rest of the app still
 works, and buying says that payments are not set up. Nothing is sold while `PLAN_LIMITS` is off, because everything is free then.
 
 **Test payments on this computer.** No real money moves.
@@ -83,7 +92,7 @@ works, and buying says that payments are not set up. Nothing is sold while `PLAN
 1. Sign up at [razorpay.com](https://razorpay.com) and switch the dashboard to **Test Mode**.
 2. **Account & Settings → API Keys → Generate Test Key**. The secret is shown once.
 3. Put both in `apps/api/.env` as `RAZORPAY_KEY_ID` (starts with `rzp_test_`) and `RAZORPAY_KEY_SECRET`, and set `PLAN_LIMITS=true`.
-4. Restart `pnpm dev`, add a plan in **Admin → Plans**, and buy it from **Free and Pro** with another account. Choose
+4. Restart `pnpm dev`, and buy a plan from **Profile → Plans** with another account. Choose
    **Netbanking** and any bank: Razorpay shows a pretend bank page with a Success and a Failure button.
 
 **Live payments.** Razorpay must first verify you and the website, which needs contact, pricing, terms, privacy and refund pages.
@@ -95,7 +104,7 @@ works, and buying says that payments are not set up. Nothing is sold while `PLAN
    counts when a learner closes the page, and how refunds reach the app. Razorpay cannot send it to `localhost`.
 4. `vercel-setup.mjs` updates the live database and asks for the key and both secrets.
 5. Deploy. When you want to start selling, set `PLAN_LIMITS` to `true` in Vercel and deploy once more, since a changed setting only
-   counts from the next deploy. From then on, everyone without Pro is held to the free limits.
+   counts from the next deploy. From then on, everyone without a plan is held to the free limits.
 6. Buy a plan yourself and refund it, to see that both reach **Admin → Plans**.
 
 Leave Razorpay's offers and customer-paid fees off: a payment counts only if it is exactly the price of the plan.
@@ -105,8 +114,12 @@ Refunds are made in Razorpay (**Transactions → Payments**). A full refund ends
 ### Shared catalog
 
 Anyone who signs in can practise shared questions, magazine drills and published papers.
+Without the plan for it, a learner can read one magazine section and take one General Studies subject test and one full-length test,
+once each (`free_tries`). A section is one uploaded file, so a month uploaded as a single PDF is free as a whole to whoever picks it.
+A free test does not use up the day's free practice.
+
 By default everyone has everything. With `PLAN_LIMITS=true` in the API environment, free accounts are
-held to the daily limits in `packages/shared/src/limits.ts`; learners can buy Pro, and admins can give it in **Admin → Users**.
+held to the daily limits in `packages/shared/src/limits.ts`; learners can buy plans, and admins can give full access in **Admin → Users**.
 Only admins see **Admin**, where they manage users, questions, topics, tests and uploads. Hiding a question
 takes it out of practice and revision but keeps past results; deleting it deletes those answers too. Admins
 cannot see a learner's answers or scores.

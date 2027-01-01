@@ -14,7 +14,7 @@ import {
 import { noteUpsertSchema, questionUpdateSchema, smartFilterSchema } from '@mantra/shared';
 import { db } from '../db.ts';
 import { countQuestions, selectQuestions } from '../lib/questions.ts';
-import { needsPro } from '../lib/plans.ts';
+import { needsPlan, productsOf } from '../lib/plans.ts';
 import { router } from '../router.ts';
 import { CATALOG_OWNER_ID, visibleContent, writableContent } from '../lib/catalog.ts';
 
@@ -50,12 +50,12 @@ export const questionsRoute = router()
     /** POST rather than GET so label id arrays and long searches survive the wire. */
     .post('/search', zValidator('json', smartFilterSchema.partial()), async (c) => {
         const ownerId = c.get('user').id;
-        needsPro(c.get('user'), 'Searching the question bank is part of Pro.');
+        needsPlan(c.get('user'), 'Searching the question bank comes with any paid plan.');
         const filter = smartFilterSchema.parse(c.req.valid('json'));
 
         const [rows, total] = await Promise.all([
-            selectQuestions(ownerId, filter),
-            countQuestions(ownerId, filter),
+            selectQuestions(ownerId, filter, productsOf(c.get('user'))),
+            countQuestions(ownerId, filter, productsOf(c.get('user'))),
         ]);
 
         const labelMap = await labelsForQuestions(ownerId, rows.map((r) => r.id));
@@ -67,9 +67,9 @@ export const questionsRoute = router()
     })
 
     .post('/count', zValidator('json', smartFilterSchema.partial()), async (c) => {
-        needsPro(c.get('user'), 'Searching the question bank is part of Pro.');
+        needsPlan(c.get('user'), 'Searching the question bank comes with any paid plan.');
         const filter = smartFilterSchema.parse(c.req.valid('json'));
-        return c.json({ total: await countQuestions(c.get('user').id, filter) });
+        return c.json({ total: await countQuestions(c.get('user').id, filter, productsOf(c.get('user'))) });
     })
 
     .get('/:id', zValidator('param', idParam), async (c) => {

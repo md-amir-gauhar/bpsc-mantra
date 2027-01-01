@@ -4,29 +4,53 @@ import { useQuery } from '@tanstack/react-query';
 import { examMinutes, shortOf, shortText } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { GsOverview, GsSubjectNode } from '@/lib/types';
-import { useMe } from '@/lib/useMe';
+import { freeTry, useMe } from '@/lib/useMe';
 import { useStartAttempt } from '@/lib/useStartAttempt';
 import { formatMarks, plural } from '@/lib/utils';
 import { DrillRow } from '@/components/DrillRow';
 import { Choice, inDifficulty, KindFields, markingText, mixOf, Problem, totalOf, typesOf, USUAL_KIND } from '@/components/GsChoices';
 import { PracticeTabs } from '@/components/PracticeTabs';
-import { ProOnly } from '@/components/Pro';
+import { PlanNote, PlanOnly } from '@/components/PlanOnly';
 import { GsSkeleton } from '@/components/Skeletons';
 import { Button, EmptyState, Label, LoadError, Modal, Page, Section, Select, Tabs, Ticket, WithTicket } from '@/components/ui';
 
 export function GeneralStudiesPage() {
     return (
         <Page title="Practice" tabs={<PracticeTabs />}>
-            <ProOnly feature="gs">
+            <PlanOnly feature="gs" tries={['subject_test', 'full_test']}>
                 <Subjects />
-            </ProOnly>
+            </PlanOnly>
+            <FreeTests />
         </Page>
+    );
+}
+
+/** The free tests a learner without the plan has started, so that they can go on with them or read the result. */
+function FreeTests() {
+    const navigate = useNavigate();
+    const user = useMe().data?.user;
+    const tests = user?.access.general_studies ? [] : (user?.tries.filter(({ attemptId }) => attemptId) ?? []);
+    if (!tests.length) return null;
+    return (
+        <Section rows title={tests.length > 1 ? 'Your free tests' : 'Your free test'} className="mt-8">
+            {tests.map(({ kind, attemptId }) => (
+                <DrillRow
+                    key={kind}
+                    title={kind === 'full_test' ? 'Full-length test' : 'Subject test'}
+                    detail="Go on with it, or see the result and solutions"
+                    onClick={() => navigate(`/attempt/${attemptId}`)}
+                />
+            ))}
+        </Section>
     );
 }
 
 function Subjects() {
     const navigate = useNavigate();
-    const isAdmin = useMe().data?.user.isAdmin;
+    const user = useMe().data!.user;
+    const { isAdmin } = user;
+    const subjectTest = freeTry(user, 'subject_test');
+    const fullTest = freeTry(user, 'full_test');
     // In the address, so that the performance page can point at a weak subject.
     const [params, setParams] = useSearchParams();
     const { data, error, isLoading, refetch } = useQuery({ queryKey: ['gs'], queryFn: api.gs, staleTime: 0 });
@@ -47,11 +71,17 @@ function Subjects() {
         );
     }
 
-    const open = data.subjects.find(({ id }) => id === params.get('subject'));
-    return (
+    const open = subjectTest !== 'used' && data.subjects.find(({ id }) => id === params.get('subject'));
+    const parts = (
         <>
-            <WithTicket ticket={<FullLength gs={data} />}>
-                <Section rows title="One subject">
+            {subjectTest === 'used' ? (
+                <PlanNote
+                    quiet
+                    title="You have used your free subject test"
+                    body="With the General Studies plan you can test yourself on any subject, or one part of it, as often as you like."
+                />
+            ) : (
+                <Section rows title={subjectTest === 'free' ? 'One subject, free once' : 'One subject'}>
                     {data.subjects.map((subject) => (
                         <DrillRow
                             key={subject.id}
@@ -64,6 +94,15 @@ function Subjects() {
                         />
                     ))}
                 </Section>
+            )}
+            {fullTest === 'used' && (
+                <PlanNote
+                    quiet
+                    title="You have used your free full-length test"
+                    body="With the General Studies plan you can take it again with other questions, as often as you like."
+                />
+            )}
+            {user.access.general_studies && (
                 <Section rows title="How you are doing">
                     <DrillRow
                         title="Your performance"
@@ -71,13 +110,23 @@ function Subjects() {
                         onClick={() => navigate('/practice/general-studies/performance')}
                     />
                 </Section>
-            </WithTicket>
+            )}
+        </>
+    );
+    return (
+        <>
+            {fullTest === 'used' ? (
+                <div className="space-y-8">{parts}</div>
+            ) : (
+                <WithTicket ticket={<FullLength gs={data} free={fullTest === 'free'} />}>{parts}</WithTicket>
+            )}
             {open && (
                 <Setup
                     key={open.id}
                     subject={open}
                     part={params.get('part')}
                     gs={data}
+                    free={subjectTest === 'free'}
                     onClose={() => setParams({}, { replace: true })}
                 />
             )}
@@ -85,14 +134,14 @@ function Subjects() {
     );
 }
 
-function FullLength({ gs: { settings, counts } }: { gs: GsOverview }) {
+function FullLength({ gs: { settings, counts }, free }: { gs: GsOverview; free: boolean }) {
     const navigate = useNavigate();
     const { questions, durationMinutes, negativeMarks, blankMarks } = settings;
     const total = totalOf(counts);
     return (
         <Ticket
             title="Full-length test"
-            note="Questions from every subject"
+            note={free ? 'Free once, with questions from every subject' : 'Questions from every subject'}
             count={questions}
             unit={
                 <>
@@ -128,12 +177,14 @@ function Setup({
     subject,
     part,
     gs: { counts, settings },
+    free,
     onClose,
 }: {
     subject: GsSubjectNode;
     /** The part to start with. */
     part: string | null;
     gs: GsOverview;
+    free: boolean;
     onClose: () => void;
 }) {
     const start = useStartAttempt();
@@ -198,6 +249,7 @@ function Setup({
                         </p>
                     )}
                 </div>
+                {free && <p className="text-ink-muted">This is your free subject test. Starting the clock uses it up.</p>}
                 <Button
                     className="w-full"
                     disabled={short.length > 0}

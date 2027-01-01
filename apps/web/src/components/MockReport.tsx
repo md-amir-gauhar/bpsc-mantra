@@ -156,14 +156,14 @@ const UNLABELLED = 'Other questions';
 /** Fewer questions than this say nothing about a subject. */
 const MIN_FOR_WEAK = 5;
 
-/** The one or two subjects with the lowest share right, for "Do this next". */
-export function weakestSubjects(questions: ResultQuestion[]): string[] {
-    const groups = groupBy(questions, (q) => q.subject).filter(({ name }) => name !== UNLABELLED);
+/** The one or two subjects, or topics, with the lowest share right. */
+export function weakest(questions: ResultQuestion[], of: 'subject' | 'topic' = 'subject') {
+    const groups = groupBy(questions, (q) => q[of]).filter(({ name }) => name !== UNLABELLED);
     if (groups.length < 2) return [];
     return groups
         .filter(({ items, share }) => items.length >= MIN_FOR_WEAK && share < 1)
         .slice(0, Math.min(2, groups.length - 1))
-        .map(({ name }) => name);
+        .map(({ name, items, share }) => ({ name, right: Math.round(share * items.length), total: items.length }));
 }
 
 function groupBy(questions: ResultQuestion[], nameOf: (question: ResultQuestion) => string | null) {

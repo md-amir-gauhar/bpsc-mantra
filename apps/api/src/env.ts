@@ -27,7 +27,7 @@ const envSchema = z.object({
     R2_ACCESS_KEY_ID: z.string().optional(),
     R2_SECRET_ACCESS_KEY: z.string().optional(),
 
-    // Razorpay, for selling Pro. Without these, the rest of the app still works.
+    // Razorpay, for selling plans. Without these, the rest of the app still works.
     RAZORPAY_KEY_ID: z.string().optional(),
     RAZORPAY_KEY_SECRET: z.string().optional(),
     RAZORPAY_WEBHOOK_SECRET: z.string().optional(),

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { and, asc, desc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
-import { contentKey, type SmartFilter } from '@mantra/shared';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { contentKey, PRODUCTS, type Product, type SmartFilter } from '@mantra/shared';
 import { bookmarks, labelGroups, labels, questionLabels, questions, reviewStates, testQuestions, tests } from '@mantra/db';
 import { db } from '../db.ts';
 import { CATALOG_OWNER_ID, practisable } from './catalog.ts';
@@ -34,6 +34,16 @@ export function labelOf(group: 'subject' | 'topic', column: typeof labels.id | t
 
 export const hasLabel = (labelId: string) =>
     sql`EXISTS (SELECT 1 FROM ${questionLabels} WHERE ${questionLabels.questionId} = ${questions.id} AND ${questionLabels.labelId} = ${labelId})`;
+
+export const productOf = ({ questionType }: Pick<typeof questions.$inferSelect, 'questionType'>): Product =>
+    questionType ? 'general_studies' : 'current_affairs';
+
+/** Keeps to these products, in SQL. */
+export function inProducts(products: readonly Product[]): SQL | undefined {
+    if (products.length === PRODUCTS.length) return undefined;
+    if (!products.length) return sql`false`;
+    return products[0] === 'general_studies' ? isNotNull(questions.questionType) : isNull(questions.questionType);
+}
 
 /** The exam and year, for a question that was asked in a real one. */
 export const askedIn = ({ questionType, pyqExam, pyqYear }: Pick<typeof questions.$inferSelect, 'questionType' | 'pyqExam' | 'pyqYear'>) =>
@@ -157,8 +167,9 @@ function orderClause(order: SmartFilter['order']) {
 export async function selectQuestions(
     ownerId: string,
     filter: SmartFilter,
+    products: readonly Product[] = PRODUCTS,
 ): Promise<QuestionRow[]> {
-    const conditions: (SQL | undefined)[] = [practisable(ownerId)];
+    const conditions: (SQL | undefined)[] = [practisable(ownerId), inProducts(products)];
 
     if (filter.difficulties.length) {
         conditions.push(inArray(questions.difficulty, filter.difficulties));
@@ -190,8 +201,8 @@ export async function selectQuestions(
     return rows as QuestionRow[];
 }
 
-export async function countQuestions(ownerId: string, filter: SmartFilter): Promise<number> {
-    const conditions: (SQL | undefined)[] = [practisable(ownerId)];
+export async function countQuestions(ownerId: string, filter: SmartFilter, products: readonly Product[] = PRODUCTS): Promise<number> {
+    const conditions: (SQL | undefined)[] = [practisable(ownerId), inProducts(products)];
     if (filter.difficulties.length) conditions.push(inArray(questions.difficulty, filter.difficulties));
     if (filter.importIds.length) conditions.push(inArray(questions.importId, filter.importIds));
     if (filter.magazineIds.length) conditions.push(inArray(questions.magazineId, filter.magazineIds));

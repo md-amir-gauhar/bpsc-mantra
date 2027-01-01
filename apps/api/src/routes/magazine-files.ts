@@ -3,10 +3,11 @@ import { zValidator } from '@hono/zod-validator';
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
-import { magazineFileProgress, magazineFiles, magazines } from '@mantra/db';
+import { freeTries, magazineFileProgress, magazineFiles, magazines, type User } from '@mantra/db';
 import { magazineFileSchema, magazinePageSchema } from '@mantra/shared';
 import { db } from '../db.ts';
 import { CATALOG_OWNER_ID, isCatalogAdmin, visibleContent } from '../lib/catalog.ts';
+import { accessOf, takeFreeTry } from '../lib/plans.ts';
 import { readLink, removeStored, storedFile, uploadLink } from '../lib/storage.ts';
 import { router } from '../router.ts';
 
@@ -24,8 +25,8 @@ const lastPage = { page: sql<number>`coalesce(${magazineFileProgress.page}, 1)` 
 const progressOf = (userId: string) =>
     and(eq(magazineFileProgress.fileId, magazineFiles.id), eq(magazineFileProgress.ownerId, userId));
 
-/** A ready file in a month this learner can see. */
-async function readableFile(id: string, userId: string) {
+/** A ready file in a month this learner can see, whether or not they may read it. */
+async function visibleFile(id: string, userId: string) {
     const [file] = await db
         .select({ ...fileSummary, ...lastPage, key: magazineFiles.key })
         .from(magazineFiles)
@@ -34,6 +35,23 @@ async function readableFile(id: string, userId: string) {
         .where(and(eq(magazineFiles.id, id), isNotNull(magazineFiles.readyAt), visibleContent(magazines.ownerId, userId)));
     if (!file) throw notFound();
     return file;
+}
+
+/** One that is part of their plan, or the section they chose to read free. */
+async function readableFile(id: string, user: User) {
+    const file = await visibleFile(id, user.id);
+    if (!accessOf(user).current_affairs && !(await isFreeSection(id, user.id))) {
+        throw new HTTPException(402, { message: 'Reading this is part of the Current Affairs plan.' });
+    }
+    return file;
+}
+
+async function isFreeSection(fileId: string, ownerId: string): Promise<boolean> {
+    const rows = await db
+        .select({ kind: freeTries.kind })
+        .from(freeTries)
+        .where(and(eq(freeTries.ownerId, ownerId), eq(freeTries.fileId, fileId)));
+    return rows.length > 0;
 }
 
 /** Mounted under /magazines. */
@@ -62,14 +80,25 @@ export const magazineFilesRoute = router()
     })
 
     .get('/files/:id/link', zValidator('param', idParam), async (c) => {
-        const { key, ...file } = await readableFile(c.req.valid('param').id, c.get('user').id);
+        const { key, ...file } = await readableFile(c.req.valid('param').id, c.get('user'));
         return c.json({ file, url: await readLink(key) });
     })
 
+    /** Chooses this as the one section to read without a plan. */
+    .post('/files/:id/free', zValidator('param', idParam), async (c) => {
+        const user = c.get('user');
+        const { id } = await visibleFile(c.req.valid('param').id, user.id);
+        if (!accessOf(user).current_affairs && !(await isFreeSection(id, user.id))) {
+            await db.transaction((tx) => takeFreeTry(tx, user, 'magazine', { fileId: id }));
+        }
+        return c.json({ ok: true });
+    })
+
     .put('/files/:id/page', zValidator('param', idParam), zValidator('json', magazinePageSchema), async (c) => {
-        const ownerId = c.get('user').id;
+        const user = c.get('user');
+        const ownerId = user.id;
         const { page } = c.req.valid('json');
-        const file = await readableFile(c.req.valid('param').id, ownerId);
+        const file = await readableFile(c.req.valid('param').id, user);
         await db
             .insert(magazineFileProgress)
             .values({ ownerId, fileId: file.id, page })

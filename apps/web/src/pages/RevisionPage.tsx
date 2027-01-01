@@ -3,15 +3,14 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { differenceInCalendarDays, format, parseISO, startOfToday } from 'date-fns';
-import { WEAK_TOPIC } from '@mantra/shared';
+import { FREE_LIMITS, WEAK_TOPIC } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { RevisionSubject, RevisionSummary, RevisionTopic } from '@/lib/types';
-import { useLimits } from '@/lib/useMe';
 import { useQuickTest } from '@/lib/useQuickTest';
 import { langOf, pct, plural, revisionMinutes } from '@/lib/utils';
 import { DrillRow } from '@/components/DrillRow';
 import { DueMonths } from '@/components/Month';
-import { ProNote } from '@/components/Pro';
+import { PlanNote } from '@/components/PlanOnly';
 import { RevisionTrack } from '@/components/RevisionTrack';
 import { DaysSkeleton, RevisionSkeleton } from '@/components/Skeletons';
 import { Badge, Button, Card, EmptyState, LoadError, Page, Progress, RowText, Section, Select, Tabs, Ticket, WithTicket } from '@/components/ui';
@@ -32,7 +31,6 @@ function Revision() {
 
     const subjectId = useSearchParams()[0].get('subject');
 
-    const limits = useLimits();
     const summary = useQuery({
         queryKey: subjectId ? ['review-summary', subjectId] : ['review-summary'],
         queryFn: () => api.reviews.summary(subjectId),
@@ -68,10 +66,10 @@ function Revision() {
 
     const parts = (
         <>
-            {limits && data.due > 0 && data.nextSession === 0 && (
-                <ProNote
+            {data.due > 0 && data.nextSession === 0 && (
+                <PlanNote
                     title="You have done today's free revision"
-                    body={`${plural(data.due, 'question')} still due. ${limits.revisionPerDay} more open at midnight. With Pro you can revise everything that is due.`}
+                    body={`${plural(data.due, 'question')} still due. ${FREE_LIMITS.revisionPerDay} more open at midnight. With a plan for them you can revise everything that is due.`}
                 />
             )}
 

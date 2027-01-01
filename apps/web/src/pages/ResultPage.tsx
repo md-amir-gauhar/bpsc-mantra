@@ -4,20 +4,23 @@ import { useQuery } from '@tanstack/react-query';
 import { CircleCheck, CircleDashed, CircleX } from 'lucide-react';
 import { NOT_ATTEMPTED } from '@mantra/shared';
 import { api } from '@/lib/api';
+import { freeTry, useMe } from '@/lib/useMe';
 import { useQuickTest } from '@/lib/useQuickTest';
 import type { AttemptRecord, EarlierAttempt, ResultQuestion } from '@/lib/types';
 import { cn, formatMarks, formatMs, langOf, pct } from '@/lib/utils';
-import { Breakdown, Comparison, MarksLost, marksText, TimeReport, weakestSubjects } from '@/components/MockReport';
+import { Breakdown, Comparison, MarksLost, marksText, TimeReport, weakest } from '@/components/MockReport';
 import { BookmarkButton } from '@/components/BookmarkButton';
 import { DrillRow } from '@/components/DrillRow';
 import { ExpandableQuestion } from '@/components/ExpandableQuestion';
 import { relativeDay } from '@/components/Heatmap';
+import { PlanNote } from '@/components/PlanOnly';
 import { AskedIn, Explanation, Options, QuestionNote } from '@/components/Question';
 import { ReportSkeleton } from '@/components/Skeletons';
 import { BackLink, Button, Card, inlineLinkClass, LoadError, Page, Section, Tabs, Ticket } from '@/components/ui';
 
 export function ResultPage() {
     const { id = '' } = useParams();
+    const user = useMe().data?.user;
     const { data, isLoading, error, refetch } = useQuery({
         queryKey: ['attempt-result', id],
         queryFn: () => api.attempts.result(id),
@@ -46,16 +49,21 @@ export function ResultPage() {
 
     const { attempt, questions, previous } = data;
     const practice = attempt.mode !== 'exam';
+    // Taken as one of the free tries, by a learner who still lacks the plan for it.
+    const free = user?.tries.some(({ kind, attemptId }) => attemptId === attempt.id && freeTry(user, kind) === 'used') ?? false;
 
     return (
         <Page
             back={
-                <BackLink to={practice ? '/practice' : '/tests'}>
-                    {practice ? 'Practice' : 'Mocks'}
-                </BackLink>
+                free ? (
+                    <BackLink to="/practice/general-studies">General Studies</BackLink>
+                ) : (
+                    <BackLink to={practice ? '/practice' : '/tests'}>{practice ? 'Practice' : 'Mocks'}</BackLink>
+                )
             }
         >
-            <Score attempt={attempt} questions={questions} previous={previous} />
+            <Score attempt={attempt} questions={questions} previous={previous} free={free} />
+            {free && <AfterFreeTest attempt={attempt} questions={questions} />}
 
             {/* In the order a learner asks: which subjects, how long, better than before, then the marks. */}
             {!practice && (
@@ -77,10 +85,12 @@ function Score({
     attempt,
     questions,
     previous,
+    free,
 }: {
     attempt: AttemptRecord;
     questions: ResultQuestion[];
     previous: EarlierAttempt[];
+    free: boolean;
 }) {
     const navigate = useNavigate();
     const quickTest = useQuickTest();
@@ -88,7 +98,8 @@ function Score({
     const attempted = attempt.correctCount + attempt.wrongCount;
     const last = previous[0];
     const change = last ? attempt.score - last.score : 0;
-    const weak = weakestSubjects(questions);
+    // After a free test the card below names them.
+    const weak = free ? [] : weakest(questions).map(({ name }) => name);
     const again = attempt.testId ? `/tests/${attempt.testId}` : practice ? '/practice' : '/tests';
     const nothing = attempted === 0 && attempt.score === 0;
 
@@ -123,8 +134,10 @@ function Score({
                     {attempt.wrongCount > 0
                         ? `${weak.length ? `Your weakest ${weak.length > 1 ? 'subjects were' : 'subject was'} ${weak.join(' and ')}. ` : ''}Go over up to 20 questions you got wrong, weakest first.`
                         : attempted > 0
-                          ? 'You got nothing wrong. Try another set.'
-                          : 'Try again when you have time to answer.'}
+                          ? `You got nothing wrong.${free ? '' : ' Try another set.'}`
+                          : free
+                            ? 'The solutions are below.'
+                            : 'Try again when you have time to answer.'}
                 </p>
                 <div className="mt-4 flex flex-col gap-2 lg:max-w-sm">
                     {attempt.wrongCount > 0 && (
@@ -140,11 +153,39 @@ function Score({
                             Practise your mistakes
                         </Button>
                     )}
-                    <Button variant={attempt.wrongCount > 0 ? 'secondary' : 'primary'} onClick={() => navigate(again)}>
-                        {attempt.testId ? 'Take this test again' : practice ? 'Choose another set' : 'Choose another mock'}
-                    </Button>
+                    {!free && (
+                        <Button variant={attempt.wrongCount > 0 ? 'secondary' : 'primary'} onClick={() => navigate(again)}>
+                            {attempt.testId ? 'Take this test again' : practice ? 'Choose another set' : 'Choose another mock'}
+                        </Button>
+                    )}
                 </div>
             </div>
+        </div>
+    );
+}
+
+/** Where this learner is weakest, and the plan that covers it. */
+function AfterFreeTest({ attempt, questions }: { attempt: AttemptRecord; questions: ResultQuestion[] }) {
+    const subjects = weakest(questions);
+    // A test on one subject has only its parts to compare.
+    const weak = attempt.wrongCount ? (subjects.length ? subjects : weakest(questions, 'topic')) : [];
+    const names = weak.map(({ name }) => name).join(' and ');
+    return (
+        <div className="mt-8">
+            <PlanNote
+                quiet={attempt.wrongCount > 0}
+                title={weak.length ? `Work on ${names} next` : 'That was your free test'}
+                body={
+                    <>
+                        {weak.map(({ name, right, total }) => (
+                            <span key={name} className="num block text-ink">
+                                <span lang={langOf(name)}>{name}</span>: {right} of {total} right
+                            </span>
+                        ))}
+                        {`The General Studies plan covers ${weak.length > 1 ? 'both' : weak.length ? 'it' : 'every subject'}, with practice that has no daily limit and as many tests as you like.`}
+                    </>
+                }
+            />
         </div>
     );
 }

@@ -61,7 +61,7 @@ export function TestDetailPage() {
                             value: 'exam',
                             title: (
                                 <>
-                                    As an exam {limits && <Badge tone="brand">Pro</Badge>}
+                                    As an exam {limits && <Badge tone="brand">Paid plan</Badge>}
                                 </>
                             ),
                             note: `${durationMinutes ? `${plural(durationMinutes, 'minute')}, and the paper is submitted when time is up. ` : 'No clock. '}Answers are shown at the end.`,

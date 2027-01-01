@@ -5,10 +5,13 @@ import type {
     GsSettings,
     QuestionType,
     ExamId,
+    FreeTry,
     OptionKey,
-    PaidPlanInput,
     PaymentStatus,
     PlanLimits,
+    PlanPrice,
+    PlanProduct,
+    Product,
     QuestionStatus,
     SmartFilter,
     TestConfig,
@@ -20,12 +23,16 @@ export interface Me {
     email: string;
     displayName: string | null;
     photoUrl: string | null;
-    /** Pro here was given by an admin and has no end. */
+    /** `pro` was given by an admin: everything, with no end date. */
     plan: 'free' | 'pro';
-    /** Last day of bought Pro, `YYYY-MM-DD`. Stays after it has passed. */
-    proUntil: string | null;
-    /** What the free plan allows, or null when this account has everything. */
+    /** Last paid day of each product, `YYYY-MM-DD`. Stays after it has passed. */
+    until: Record<Product, string | null>;
+    /** The products without limits, however this learner got them. */
+    access: Record<Product, boolean>;
+    /** What is free each day for an account without any product, or null. */
     limits: PlanLimits | null;
+    /** The one-time free tries already used, and on what. */
+    tries: { kind: FreeTry; attemptId: string | null; fileId: string | null }[];
     earlyAccess: boolean;
     isAdmin: boolean;
     timezone: string;
@@ -322,7 +329,7 @@ export interface Dashboard {
     };
     bank: { totalQuestions: number; attempted: number; mastered: number };
     review: { dueNow: number; newCards: number; learning: number; inReview: number; leeches: number };
-    today: { questionsAnswered: number; correctCount: number; reviewsDone: number; timeSpentMs: number };
+    today: { questionsAnswered: number; correctCount: number; reviewsDone: number; freeTestAnswered: number; timeSpentMs: number };
     heatmap: { day: string; questionsAnswered: number; correctCount: number }[];
     recentAttempts: {
         id: string;
@@ -382,18 +389,31 @@ export interface AdminUser {
     email: string;
     displayName: string | null;
     plan: 'free' | 'pro';
-    proUntil: string | null;
+    currentAffairsUntil: string | null;
+    generalStudiesUntil: string | null;
     isAdmin: boolean;
     blockedAt: string | null;
     createdAt: string;
     lastSeenAt: string;
 }
 
-export interface PlanOnSale extends PaidPlanInput {
+export interface PlanOnSale {
     id: string;
+    name: string;
+    product: PlanProduct;
+    months: number;
+    /** What it costs today. */
+    pricePaise: number;
+    /** While an offer runs: its last day, if it has one, and the price after it. */
+    offer: { until: string | null; thenPaise: number } | null;
 }
 
-export interface PaidPlan extends PlanOnSale {
+/** As admins see it: the price, and the offer with or without its end. */
+export interface PaidPlan extends PlanPrice {
+    id: string;
+    name: string;
+    product: PlanProduct;
+    months: number;
     onSale: boolean;
 }
 

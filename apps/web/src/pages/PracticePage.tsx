@@ -10,7 +10,7 @@ import { useQuickTest } from '@/lib/useQuickTest';
 import { cn, langOf, pct, plural } from '@/lib/utils';
 import { DrillRow } from '@/components/DrillRow';
 import { PracticeTabs } from '@/components/PracticeTabs';
-import { ProNote } from '@/components/Pro';
+import { PlanNote } from '@/components/PlanOnly';
 import { PracticeSkeleton } from '@/components/Skeletons';
 import { Button, Card, EmptyState, LoadError, Page, rowClass, RowText, Section, Tabs } from '@/components/ui';
 
@@ -32,7 +32,7 @@ function Practice() {
     const isAdmin = useMe().data?.user.isAdmin;
     const [size, setSize] = useState<(typeof SIZES)[number]>('20');
 
-    const { data, isLoading, error, refetch } = useQuery({ queryKey: ['practice'], queryFn: api.practice, staleTime: 0 });
+    const { data, isLoading, error, refetch } = useQuery({ queryKey: ['practice'], queryFn: () => api.practice(), staleTime: 0 });
 
     if (isLoading) return <PracticeSkeleton />;
     if (!data) return <LoadError title="Could not load practice" error={error} onRetry={() => void refetch()} />;
@@ -188,7 +188,7 @@ function Practice() {
     );
 }
 
-/** How much of the free plan's practice is left today. Nothing on Pro. */
+/** How much of the free plan's practice is left today. Nothing with a plan. */
 function FreePractice() {
     const limits = useLimits();
     const { data } = useQuery({ queryKey: ['dashboard'], queryFn: api.stats.dashboard, enabled: limits !== null });
@@ -200,9 +200,9 @@ function FreePractice() {
             {left} of {limits.practicePerDay} free practice questions left today.
         </p>
     ) : (
-        <ProNote
+        <PlanNote
             title="You have done today's free practice"
-            body={`${plural(limits.practicePerDay, 'more question')} open at midnight. With Pro there is no daily limit.`}
+            body={`${plural(limits.practicePerDay, 'more question')} open at midnight. With a plan there is no daily limit.`}
         />
     );
 }

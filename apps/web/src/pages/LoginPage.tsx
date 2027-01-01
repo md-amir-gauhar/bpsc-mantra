@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '@/auth/AuthProvider';
 import { PlainPage } from '@/components/AppShell';
@@ -16,7 +16,10 @@ export function LoginPage() {
     const { status, signInAsDev, devMode } = useAuth();
     const [email, setEmail] = useState(import.meta.env.VITE_DEV_EMAIL ?? '');
 
-    if (status === 'authenticated') return <Navigate to="/" replace />;
+    /** Where they were going, from a page that asked them to sign in first. */
+    const next: string = useLocation().state?.next ?? '/';
+
+    if (status === 'authenticated') return <Navigate to={next} replace />;
 
     return (
         <PlainPage home title="Sign in" note="New here? This also creates your account.">

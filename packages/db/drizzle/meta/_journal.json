@@ -85,6 +85,20 @@
       "when": 1798795652852,
       "tag": "0011_gs_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798797201657,
+      "tag": "0012_plan_products",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798798358020,
+      "tag": "0013_free_tries",
+      "breakpoints": true
     }
   ]
 }

@@ -10,7 +10,7 @@ import { EXAM_CARDS } from '@/lib/exam';
 import { useMe } from '@/lib/useMe';
 import { plural } from '@/lib/utils';
 import { PlainPage } from '@/components/AppShell';
-import { FreeTargetNote } from '@/components/Pro';
+import { FreeTargetNote } from '@/components/PlanOnly';
 import { SetupSkeleton } from '@/components/Skeletons';
 import { Button, Choices, Input, Label, LoadError } from '@/components/ui';
 

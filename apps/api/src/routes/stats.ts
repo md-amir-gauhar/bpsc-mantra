@@ -19,7 +19,7 @@ import { router } from '../router.ts';
 import { practisable, visibleContent } from '../lib/catalog.ts';
 import { learnerReviewJoin, timesAnswered, timesCorrect, totalTimeMs } from '../lib/questions.ts';
 import { gsPerformance } from '../lib/gs-performance.ts';
-import { limitsFor, needsPro } from '../lib/plans.ts';
+import { limitsFor, needsPlan } from '../lib/plans.ts';
 import { magazineProgress, magazineReviewJoin } from '../lib/magazines.ts';
 
 export const statsRoute = router()
@@ -191,6 +191,7 @@ export const statsRoute = router()
                 questionsAnswered: todayRow?.questionsAnswered ?? 0,
                 correctCount: todayRow?.correctCount ?? 0,
                 reviewsDone: todayRow?.reviewsDone ?? 0,
+                freeTestAnswered: todayRow?.freeTestAnswered ?? 0,
                 timeSpentMs: todayRow?.timeSpentMs ?? 0,
             },
             heatmap,
@@ -208,7 +209,7 @@ export const statsRoute = router()
 
     /** Every answer so far by subject and topic, with the last four weeks counted apart to show change. */
     .get('/topics', async (c) => {
-        needsPro(c.get('user'), 'Progress by subject and topic is part of Pro.');
+        needsPlan(c.get('user'), 'Progress by subject and topic comes with any paid plan.');
         const { id: ownerId, timezone } = c.get('user');
         const since = startOfDay(shiftDay(formatDay(new Date(), timezone), -27), timezone).toISOString();
         const recent = sql`${reviewLogs.reviewedAt} >= ${since}::timestamptz`;
@@ -245,7 +246,7 @@ export const statsRoute = router()
     /** How the learner does in General Studies, from the timed tests they have submitted. */
     .get('/gs', async (c) => {
         const user = c.get('user');
-        needsPro(user, 'General Studies performance is part of Pro.');
+        needsPlan(user, 'General Studies performance is part of the General Studies plan.', 'general_studies');
         return c.json(await gsPerformance(user));
     })
 

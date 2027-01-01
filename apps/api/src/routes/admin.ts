@@ -22,7 +22,7 @@ const thisWeek = sql`now() - interval '7 days'`;
 
 const userQuery = z.object({
     search: z.string().trim().max(200).default(''),
-    show: z.enum(['all', 'admin', 'pro', 'blocked']).default('all'),
+    show: z.enum(['all', 'admin', 'paid', 'blocked']).default('all'),
     page: z.coerce.number().int().min(1).default(1),
 });
 
@@ -68,7 +68,9 @@ export const adminRoute = router()
             ne(users.id, CATALOG_OWNER_ID),
             search ? sql`(${users.email} ILIKE ${like} ESCAPE '\\' OR ${users.displayName} ILIKE ${like} ESCAPE '\\')` : undefined,
             show === 'admin' ? eq(users.isAdmin, true) : undefined,
-            show === 'pro' ? or(eq(users.plan, 'pro'), gte(users.proUntil, planDay())) : undefined,
+            show === 'paid'
+                ? or(eq(users.plan, 'pro'), gte(users.currentAffairsUntil, planDay()), gte(users.generalStudiesUntil, planDay()))
+                : undefined,
             show === 'blocked' ? isNotNull(users.blockedAt) : undefined,
         );
         const [rows, [count]] = await Promise.all([
@@ -78,7 +80,8 @@ export const adminRoute = router()
                     email: users.email,
                     displayName: users.displayName,
                     plan: users.plan,
-                    proUntil: users.proUntil,
+                    currentAffairsUntil: users.currentAffairsUntil,
+                    generalStudiesUntil: users.generalStudiesUntil,
                     isAdmin: users.isAdmin,
                     blockedAt: users.blockedAt,
                     createdAt: users.createdAt,
