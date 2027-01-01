@@ -5,17 +5,21 @@ import Papa from 'papaparse';
 import { toast } from 'sonner';
 import {
     CSV_FIELDS,
+    GS_COLUMNS,
     LIMITS,
     MONTH_NAMES,
     autoMapColumns,
+    isGsFile,
     parseRows,
     type ColumnMapping,
     type CsvField,
     type ParseSummary,
 } from '@mantra/shared';
 import { api } from '@/lib/api';
-import { cn, langOf, plural } from '@/lib/utils';
+import { cn, plural } from '@/lib/utils';
+import { GsUpload, type GsFile } from '@/pages/admin/GsUpload';
 import { PastUploads } from '@/pages/admin/PastUploads';
+import { failedRows, UploadPreview } from '@/pages/admin/UploadPreview';
 import { AdminPage } from '@/pages/admin/shared';
 import { Button, Card, inlineLinkClass, Input, Label, Ledger, Section, Select } from '@/components/ui';
 
@@ -50,6 +54,7 @@ export function ImportPage() {
     const [labelColumns, setLabelColumns] = useState<string[]>([]);
     const [testTitle, setTestTitle] = useState('');
     const [bulkLabels, setBulkLabels] = useState('');
+    const [gsFile, setGsFile] = useState<GsFile | null>(null);
     const [dragging, setDragging] = useState(false);
     const [magazineMode, setMagazineMode] = useState<'none' | 'existing' | 'new'>('none');
     const [magazineId, setMagazineId] = useState('');
@@ -85,6 +90,8 @@ export function ImportPage() {
                     toast.error(`Files are limited to ${LIMITS.csvMaxRows} rows`);
                     return;
                 }
+
+                if (isGsFile(parsedHeaders)) return readGsFile(file, setGsFile);
 
                 const detected = autoMapColumns(parsedHeaders);
                 setFileName(file.name);
@@ -150,6 +157,8 @@ export function ImportPage() {
         setFileName('');
     };
 
+    if (gsFile) return <GsUpload file={gsFile} onClose={() => setGsFile(null)} />;
+
     const labelChoices = headers.filter((header) => !Object.values(mapping).includes(header));
 
     return (
@@ -191,6 +200,12 @@ export function ImportPage() {
                         </div>
                         <p className="mt-5 text-ink-muted">The first row names the columns, for example:</p>
                         <p className="font-semibold">Question, Option A, Option B, Option C, Option D, Correct Option</p>
+                        <p className="mt-5 text-ink-muted">
+                            General Studies questions use their own columns.{' '}
+                            <a className={inlineLinkClass} href={GS_TEMPLATE} download="general-studies-template.csv">
+                                Download the General Studies template
+                            </a>
+                        </p>
                     </div>
                     <PastUploads />
                 </>
@@ -262,7 +277,7 @@ export function ImportPage() {
                         </div>
                     </Section>
 
-                    {summary && <Preview summary={summary} />}
+                    {summary && <UploadPreview summary={summary} />}
 
                     <div className="flex justify-between gap-2">
                         <Button variant="secondary" onClick={reset}>
@@ -403,7 +418,23 @@ export function ImportPage() {
     );
 }
 
-const failedRows = (summary: ParseSummary) => summary.rows.filter((row) => row.errors.length).length;
+/** The mark at the start makes Excel keep Hindi letters. */
+const GS_TEMPLATE = `data:text/csv;charset=utf-8,${encodeURIComponent(`\uFEFF${GS_COLUMNS.join(',')}\r\n`)}`;
+
+/** Read again line by line, blank lines included, so row numbers match the spreadsheet. */
+function readGsFile(file: File, done: (file: GsFile) => void) {
+    Papa.parse<string[]>(file, {
+        complete: ({ data, errors }) => {
+            const open = errors.find(({ type }) => type === 'Quotes');
+            if (open) {
+                toast.error(`Row ${(open.row ?? 0) + 1} has a quote mark that is not closed. Fix it and choose the file again.`);
+                return;
+            }
+            done({ name: file.name, table: data });
+        },
+        error: (error) => toast.error(error.message),
+    });
+}
 
 const STEPS: { id: Step; label: string }[] = [
     { id: 'upload', label: 'Choose' },
@@ -424,58 +455,5 @@ function Stepper({ step }: { step: Step }) {
                 </li>
             ))}
         </ol>
-    );
-}
-
-function Preview({ summary }: { summary: ParseSummary }) {
-    const issues = summary.rows.flatMap((row) => [
-        ...row.errors.map((issue) => ({ ...issue, level: 'Error' as const })),
-        ...row.warnings.map((issue) => ({ ...issue, level: 'Check' as const })),
-    ]);
-
-    return (
-        <Section title="Preview">
-            <p className="mb-3 text-ink-muted">
-                {summary.valid.length} ready, {plural(summary.errorCount, 'error')}, {plural(summary.warningCount, 'warning')}. The first
-                three questions:
-            </p>
-            <div className="grid gap-x-8 lg:grid-cols-3">
-                {summary.rows.flatMap(({ question, rowNumber }) => (question ? [{ question, rowNumber }] : [])).slice(0, 3).map(({ question, rowNumber }) => (
-                    <div key={rowNumber} className="py-3">
-                        <p className="font-semibold leading-snug" lang={langOf(question.stem)}>
-                            {question.stem}
-                        </p>
-                        <ul className="mt-1.5">
-                            {question.options.map((option) => {
-                                const right = option.key === question.correctKey;
-                                return (
-                                    <li key={option.key} className={cn('flex gap-2', right ? 'font-semibold text-good' : 'text-ink-muted')}>
-                                        <span>{option.key}</span>
-                                        <span lang={langOf(option.text)}>
-                                            {option.text}
-                                            {right && ' (right answer)'}
-                                        </span>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    </div>
-                ))}
-            </div>
-
-            {issues.length > 0 && (
-                <ul tabIndex={0} aria-label="Problems in the file" className="max-h-72 divide-y overflow-y-auto border-t">
-                    {issues.slice(0, 60).map((issue, index) => (
-                        <li key={index} className="flex gap-3 py-2">
-                            <span className={cn('w-12 shrink-0 font-semibold', issue.level === 'Error' ? 'text-bad' : 'text-ink')}>
-                                {issue.level}
-                            </span>
-                            <span className="num shrink-0 text-ink-muted">Row {issue.rowNumber}</span>
-                            <span>{issue.message}</span>
-                        </li>
-                    ))}
-                </ul>
-            )}
-        </Section>
     );
 }

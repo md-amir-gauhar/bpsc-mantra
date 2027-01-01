@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { m } from 'framer-motion';
-import { Check, NotebookPen, X } from 'lucide-react';
+import { Check, History, NotebookPen, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
-import type { QuestionOption } from '@/lib/types';
+import type { Pyq, QuestionOption } from '@/lib/types';
 import { cn, langOf } from '@/lib/utils';
 import { Marked } from '@/components/Marker';
 import { Reveal } from '@/components/Motion';
@@ -231,15 +231,30 @@ export function Reason({
     question,
     children,
 }: {
-    question: { correctKey?: string; options: QuestionOption[]; explanation?: string | null };
+    question: { correctKey?: string; options: QuestionOption[]; explanation?: string | null; pyq?: Pyq | null };
     children?: ReactNode;
 }) {
     return (
         <Reveal className="mt-6">
+            <AskedIn pyq={question.pyq} />
             {question.explanation && <h2 className="text-lg font-bold">Why</h2>}
             <Explanation question={question} />
             {children && <div className="mt-3 [&>button]:-ml-3">{children}</div>}
         </Reveal>
+    );
+}
+
+/** Says that a question was asked in a real exam. */
+export function AskedIn({ pyq }: { pyq?: Pyq | null }) {
+    if (!pyq) return null;
+    return (
+        <p className="num mb-3 flex items-center gap-2 font-semibold text-brand">
+            <History className="size-5 shrink-0" />
+            <span lang={langOf(pyq.exam)}>
+                Asked in {pyq.exam}
+                {pyq.year && `, ${pyq.year}`}
+            </span>
+        </p>
     );
 }
 

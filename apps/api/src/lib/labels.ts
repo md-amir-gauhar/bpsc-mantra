@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Transaction } from '@mantra/db';
 import { labelGroups, labels } from '@mantra/db';
 
@@ -113,4 +113,20 @@ export async function resolveLabels(
     }
 
     return result;
+}
+
+/** The label with this name in this group, however it is capitalised. */
+export async function findByName(tx: Transaction, ownerId: string, { group, name }: LabelRef) {
+    const [label] = await tx
+        .select({ id: labels.id, name: labels.name, parentId: labels.parentId })
+        .from(labels)
+        .innerJoin(labelGroups, eq(labelGroups.id, labels.groupId))
+        .where(
+            and(
+                eq(labelGroups.ownerId, ownerId),
+                sql`lower(${labelGroups.name}) = lower(${group})`,
+                sql`lower(${labels.name}) = lower(${name})`,
+            ),
+        );
+    return label;
 }

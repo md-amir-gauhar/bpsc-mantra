@@ -143,6 +143,8 @@ export function FilterPanel({
                         )}
                     </div>
                     {data.groups
+                        // Subjects the admin has listed but not filled yet would find nothing.
+                        .map((group) => ({ ...group, labels: group.labels.filter(({ id, questionCount }) => questionCount > 0 || selected.has(id)) }))
                         .filter((group) => group.labels.length)
                         .map((group) => (
                             <LabelGroup key={group.id} group={group} selected={selected} onToggle={toggleLabel} />

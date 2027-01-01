@@ -3,6 +3,7 @@ import { bookmarks, labelGroups, labels, questionLabels, questions, reviewStates
 import { PAPER_GROUPS } from '@mantra/shared';
 import { db } from '../db.ts';
 import { practisable, visibleContent } from '../lib/catalog.ts';
+import { gsOverview } from '../lib/gs-paper.ts';
 import { bookmarkJoin, labelOf, learnerReviewJoin, timesAnswered, timesCorrect } from '../lib/questions.ts';
 import { router } from '../router.ts';
 
@@ -62,4 +63,7 @@ export const practiceRoute = router()
             topics: inGroups('topic'),
             papers: inGroups(...PAPER_GROUPS),
         });
-    });
+    })
+
+    /** General Studies subjects, and how many questions there are for each choice. */
+    .get('/gs', async (c) => c.json(await gsOverview(c.get('user').id)));

@@ -12,7 +12,7 @@ import { BookmarkButton } from '@/components/BookmarkButton';
 import { DrillRow } from '@/components/DrillRow';
 import { ExpandableQuestion } from '@/components/ExpandableQuestion';
 import { relativeDay } from '@/components/Heatmap';
-import { Explanation, Options, QuestionNote } from '@/components/Question';
+import { AskedIn, Explanation, Options, QuestionNote } from '@/components/Question';
 import { ReportSkeleton } from '@/components/Skeletons';
 import { BackLink, Button, Card, inlineLinkClass, LoadError, Page, Section, Tabs, Ticket } from '@/components/ui';
 
@@ -264,6 +264,7 @@ function Solution({ question, number }: { question: ResultQuestion; number: numb
         <ExpandableQuestion
             stem={question.stem}
             note={outcome}
+            more="Solution"
             mark={
                 <span className="flex w-14 shrink-0 items-center gap-1.5">
                     <Icon aria-hidden="true" className={cn('size-5 shrink-0', tone)} />
@@ -272,7 +273,10 @@ function Solution({ question, number }: { question: ResultQuestion; number: numb
             }
         >
             <Options options={question.options} selected={selectedKey} correctKey={question.correctKey} />
-            <Explanation question={question} />
+            <div className="mt-4">
+                <AskedIn pyq={question.pyq} />
+                <Explanation question={question} />
+            </div>
             <div className="mt-2 flex flex-wrap items-center gap-x-2">
                 <span className="num mr-2 text-sm text-ink-muted">You spent {formatMs(question.timeSpentMs)}</span>
                 <BookmarkButton question={question} />

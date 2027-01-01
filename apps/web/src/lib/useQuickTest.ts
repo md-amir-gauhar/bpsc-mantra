@@ -14,6 +14,8 @@ export function useQuickTest() {
     const { mutate, isPending } = useStartAttempt();
     return {
         isPending,
-        mutate: ({ title, filter, config = {}, mode = 'practice' }: QuickTestSpec) => mutate({ title, filter, mode, config }),
+        // Only General Studies questions ever move their options; the server sees to that.
+        mutate: ({ title, filter, config, mode = 'practice' }: QuickTestSpec) =>
+            mutate({ title, filter, mode, config: { shuffleOptions: true, ...config } }),
     };
 }

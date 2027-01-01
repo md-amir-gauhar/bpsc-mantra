@@ -94,13 +94,14 @@ the full-width options and the bottom actions, which never move. There is no app
 | | Practice | Revision | Mock |
 |---|---|---|---|
 | After choosing | Right answer and reason at once | The same, plus the date it returns | Nothing until you submit |
-| Change the answer | No | No | Yes |
+| Change or clear the answer | No | No | Yes |
 | Bottom bar | Next question | "How sure were you?" when right | What the choice costs, E, Next |
 | Clock | No | No | Yes |
 
 ### E is not a blank
 
-In a mock a blank costs 1/3 mark and E, "Not attempted", costs nothing.
+In a mock a blank costs 1/3 mark and E, "Not attempted", costs nothing. An admin can change this
+for General Studies tests; when a blank costs nothing, E is not shown.
 
 - E is not in the list with A to D. It has its own button in the bottom bar, marked "0 marks", always in view.
 - A line above it always says where the learner stands: **Blank** (red), **E chosen**, or **B chosen**.

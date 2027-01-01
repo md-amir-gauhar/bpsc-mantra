@@ -5,6 +5,9 @@ import { AppShell, PlainPage, Splash } from '@/components/AppShell';
 import { AdminSkeleton, ProgressSkeleton, QuestionSkeleton, ReaderSkeleton } from '@/components/Skeletons';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { LandingPage } from '@/pages/LandingPage';
+import { FullGsTestPage } from '@/pages/FullGsTestPage';
+import { GsPerformancePage } from '@/pages/GsPerformancePage';
+import { GeneralStudiesPage } from '@/pages/GeneralStudiesPage';
 import { LibraryPage } from '@/pages/LibraryPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { MagazinesPage } from '@/pages/MagazinesPage';
@@ -144,6 +147,9 @@ export function App() {
                 <Route index element={<DashboardPage />} />
                 <Route path="/practice">
                     <Route index element={<PracticePage />} />
+                    <Route path="general-studies" element={<GeneralStudiesPage />} />
+                    <Route path="general-studies/full" element={<FullGsTestPage />} />
+                    <Route path="general-studies/performance" element={<GsPerformancePage />} />
                     <Route path="questions" element={<LibraryPage />} />
                     <Route path="current-affairs" element={<MagazinesPage />} />
                 </Route>

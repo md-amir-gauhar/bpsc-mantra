@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Check, ChevronRight, Eraser, Shuffle, Target } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, ChevronRight, Eraser, Shuffle, Target } from 'lucide-react';
 import { dailyPlan, daysBetween, formatDay, practiceLeft } from '@mantra/shared';
 import { api } from '@/lib/api';
 import { EXAM_CARDS } from '@/lib/exam';
@@ -24,7 +24,7 @@ export function DashboardPage() {
     const isAdmin = useMe().data?.user.isAdmin;
 
     const { data, isLoading, error, refetch } = useQuery({ queryKey: ['dashboard'], queryFn: api.stats.dashboard });
-    const revision = useQuery({ queryKey: ['review-summary'], queryFn: api.reviews.summary, staleTime: 0 });
+    const revision = useQuery({ queryKey: ['review-summary'], queryFn: () => api.reviews.summary(), staleTime: 0 });
 
     if (isLoading) return <HomeSkeleton />;
     if (!data) {
@@ -64,6 +64,7 @@ export function DashboardPage() {
             </div>
             <div className="stagger space-y-8 lg:col-span-5 lg:col-start-8">
                 <ShortSessions leeches={data.review.leeches} tried={data.bank.attempted > 0} />
+                <GeneralStudies />
                 <CurrentAffairs months={data.magazines} />
             </div>
         </Page>
@@ -331,6 +332,24 @@ function topicNames(revision: RevisionSummary): string | undefined {
 }
 
 /* ------------------------------------------------------- Beside the plan */
+
+/** Only once there is something to test. */
+function GeneralStudies() {
+    const navigate = useNavigate();
+    const { data } = useQuery({ queryKey: ['gs'], queryFn: api.gs });
+    if (!data?.subjects.length) return null;
+    const names = data.subjects.map(({ name }) => name);
+    return (
+        <Section rows title="General Studies">
+            <DrillRow
+                icon={BookOpen}
+                title="Take a subject test"
+                detail={names.length > 2 ? `${names[0]}, ${names[1]} and ${names.length - 2} more` : names.join(' and ')}
+                onClick={() => navigate('/practice/general-studies')}
+            />
+        </Section>
+    );
+}
 
 function ShortSessions({ leeches, tried }: { leeches: number; tried: boolean }) {
     const quickTest = useQuickTest();

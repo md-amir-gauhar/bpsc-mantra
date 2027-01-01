@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { QUESTION_TYPE_NAMES } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { AdminQuestion } from '@/lib/types';
 import { cn, langOf, plural } from '@/lib/utils';
@@ -73,7 +74,7 @@ export function AdminQuestions() {
             }
         >
             <Filters>
-                <SearchBox label="Search questions" placeholder="Words in the question" value={filter.search} onSearch={(search) => set({ search })} />
+                <SearchBox label="Search questions" placeholder="Words in the question, or its ID" value={filter.search} onSearch={(search) => set({ search })} />
                 <Select aria-label="Show" className="lg:w-48" value={filter.show} onChange={(event) => set({ show: event.target.value })}>
                     <option value="all">All questions</option>
                     <option value="live">Learners can see</option>
@@ -186,6 +187,12 @@ export function AdminQuestions() {
                                         <div className="mt-1 flex flex-wrap content-start items-center gap-x-2 gap-y-1 text-sm text-ink-muted lg:mt-0">
                                             {question.hiddenAt && <Badge tone="bad">Hidden</Badge>}
                                             {!question.explanation && <Badge>No explanation</Badge>}
+                                            {question.code && <span className="num">{question.code}</span>}
+                                            {question.questionType && (
+                                                <span>
+                                                    {[QUESTION_TYPE_NAMES[question.questionType], question.pyqExam, question.pyqYear].filter(Boolean).join(', ')}
+                                                </span>
+                                            )}
                                             <span>{question.labels.map(({ name }) => name).join(', ')}</span>
                                             {question.learners > 0 && <span>Answered by {plural(question.learners, 'learner')}</span>}
                                         </div>

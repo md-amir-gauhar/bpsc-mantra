@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { differenceInCalendarDays, format, parseISO, startOfToday } from 'date-fns';
 import { WEAK_TOPIC } from '@mantra/shared';
 import { api } from '@/lib/api';
-import type { RevisionSummary, RevisionTopic } from '@/lib/types';
+import type { RevisionSubject, RevisionSummary, RevisionTopic } from '@/lib/types';
 import { useLimits } from '@/lib/useMe';
 import { useQuickTest } from '@/lib/useQuickTest';
 import { langOf, pct, plural, revisionMinutes } from '@/lib/utils';
@@ -14,7 +14,7 @@ import { DueMonths } from '@/components/Month';
 import { ProNote } from '@/components/Pro';
 import { RevisionTrack } from '@/components/RevisionTrack';
 import { DaysSkeleton, RevisionSkeleton } from '@/components/Skeletons';
-import { Badge, Button, Card, EmptyState, LoadError, Page, Progress, RowText, Tabs, Ticket, WithTicket } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, LoadError, Page, Progress, RowText, Section, Select, Tabs, Ticket, WithTicket } from '@/components/ui';
 
 type Tab = 'due' | 'upcoming' | 'weak';
 
@@ -30,9 +30,22 @@ function Revision() {
     const navigate = useNavigate();
     const [tab, setTab] = useState<Tab>('due');
 
+    const subjectId = useSearchParams()[0].get('subject');
+
     const limits = useLimits();
-    const summary = useQuery({ queryKey: ['review-summary'], queryFn: api.reviews.summary, staleTime: 0 });
-    const forecast = useQuery({ queryKey: ['forecast'], queryFn: api.reviews.forecast, staleTime: 0 });
+    const summary = useQuery({
+        queryKey: subjectId ? ['review-summary', subjectId] : ['review-summary'],
+        queryFn: () => api.reviews.summary(subjectId),
+        staleTime: 0,
+        // The page stays as it is while another subject loads.
+        placeholderData: keepPreviousData,
+    });
+    const forecast = useQuery({
+        queryKey: subjectId ? ['forecast', subjectId] : ['forecast'],
+        queryFn: () => api.reviews.forecast(subjectId),
+        staleTime: 0,
+        placeholderData: keepPreviousData,
+    });
     const dashboard = useQuery({ queryKey: ['dashboard'], queryFn: api.stats.dashboard });
 
     if (summary.isLoading) {
@@ -42,6 +55,11 @@ function Revision() {
     if (!data) {
         return <LoadError title="Could not load your revision" error={summary.error} onRetry={() => void summary.refetch()} />;
     }
+
+    const subject = data.subjects.find(({ id }) => id === subjectId);
+    if (subjectId && !subject) return <Navigate to="/review" replace />;
+    const session = (scope: Record<string, string> = {}) =>
+        `/review/session?${new URLSearchParams({ ...(subjectId && { subject: subjectId }), ...scope })}`;
 
     const upcoming = upcomingDays(forecast.data?.forecast ?? [], data.due);
     const weak = data.topics.filter((topic) => topic.weak);
@@ -78,7 +96,7 @@ function Revision() {
                         ]}
                     />
 
-                    {tab === 'due' && <Due data={data} next={upcoming[0]} />}
+                    {tab === 'due' && <Due data={data} next={upcoming[0]} session={session} />}
                     {tab === 'upcoming' &&
                         (forecast.data ? (
                             <Upcoming days={upcoming} />
@@ -96,50 +114,110 @@ function Revision() {
                 </Card>
             )}
 
-            <DueMonths months={months} />
+            {data.mistakes > 0 && <Mistakes count={data.mistakes} subject={subject} />}
+            {!subject && <DueMonths months={months} />}
         </>
     );
-    if (data.nextSession === 0) return <div className="stagger space-y-8">{parts}</div>;
+    const filter = data.subjects.length > 1 && <SubjectFilter subjects={data.subjects} chosen={subject} />;
+    if (data.nextSession === 0) {
+        return (
+            <>
+                {filter}
+                <div className="stagger space-y-8">{parts}</div>
+            </>
+        );
+    }
 
     return (
-        <WithTicket
-            ticket={
-                <Ticket
-                    tone="review"
-                    title="Due for revision"
-                    count={data.due}
-                    unit={data.due === 1 ? 'question' : 'questions'}
-                    facts={[
-                        { label: 'Time', value: `About ${revisionMinutes(data, data.due)} min` },
-                        { label: 'Late', value: data.overdue },
-                        { label: 'Done today', value: data.doneToday },
-                    ]}
-                >
-                    <div className="mt-6 space-y-2">
-                        <Button variant="paper" className="w-full" onClick={() => navigate('/review/session')}>
-                            {data.nextSession < data.due ? `Revise the first ${data.nextSession}` : `Revise all ${data.due}`}
-                        </Button>
-                        {data.priority > 0 && data.priority < data.due && (
-                            <Button variant="shade" className="w-full" onClick={() => navigate('/review/session?priority=1')}>
-                                {revisionMinutes(data, data.priority)} minutes: the {Math.min(data.priority, data.nextSession)} most urgent
+        <>
+            {filter}
+            <WithTicket
+                ticket={
+                    <Ticket
+                        tone="review"
+                        title="Due for revision"
+                        note={subject?.name}
+                        count={data.due}
+                        unit={data.due === 1 ? 'question' : 'questions'}
+                        facts={[
+                            { label: 'Time', value: `About ${revisionMinutes(data, data.due)} min` },
+                            { label: 'Late', value: data.overdue },
+                            { label: 'Done today', value: data.doneToday },
+                        ]}
+                    >
+                        <div className="mt-6 space-y-2">
+                            <Button variant="paper" className="w-full" onClick={() => navigate(session())}>
+                                {data.nextSession < data.due ? `Revise the first ${data.nextSession}` : `Revise all ${data.due}`}
                             </Button>
+                            {data.priority > 0 && data.priority < data.due && (
+                                <Button variant="shade" className="w-full" onClick={() => navigate(session({ priority: '1' }))}>
+                                    {plural(revisionMinutes(data, data.priority), 'minute')}: the {Math.min(data.priority, data.nextSession)} most urgent
+                                </Button>
+                            )}
+                        </div>
+                        {data.doneToday >= data.dailyLimit && (
+                            <p className="mt-3 text-sm">
+                                You have revised {data.doneToday} questions today, which reaches your daily limit of {data.dailyLimit}. You
+                                can stop here or carry on.
+                            </p>
                         )}
-                    </div>
-                    {data.doneToday >= data.dailyLimit && (
-                        <p className="mt-3 text-sm">
-                            You have revised {data.doneToday} questions today, which reaches your daily limit of {data.dailyLimit}. You
-                            can stop here or carry on.
-                        </p>
-                    )}
-                </Ticket>
-            }
-        >
-            {parts}
-        </WithTicket>
+                    </Ticket>
+                }
+            >
+                {parts}
+            </WithTicket>
+        </>
     );
 }
 
-function Due({ data, next }: { data: RevisionSummary; next?: UpcomingDay }) {
+/** Everything on this page, for one subject. Kept in the address, so a session comes back to it. */
+function SubjectFilter({ subjects, chosen }: { subjects: RevisionSubject[]; chosen?: RevisionSubject }) {
+    const navigate = useNavigate();
+    return (
+        <Select
+            aria-label="Subject"
+            className="mb-5 lg:mb-6 lg:max-w-sm"
+            value={chosen?.id ?? ''}
+            onChange={(event) => navigate(event.target.value ? `/review?subject=${event.target.value}` : '/review', { replace: true })}
+        >
+            <option value="">All subjects</option>
+            {subjects.map(({ id, name, due }) => (
+                <option key={id} value={id}>
+                    {due > 0 ? `${name}, ${due} due` : name}
+                </option>
+            ))}
+        </Select>
+    );
+}
+
+function Mistakes({ count, subject }: { count: number; subject?: RevisionSubject }) {
+    const quickTest = useQuickTest();
+    return (
+        <Section rows title="Saved mistakes">
+            <DrillRow
+                title={subject ? `${subject.name} mistakes` : 'Your mistakes'}
+                detail={`${plural(count, 'question')} you got wrong at least once, weakest first`}
+                disabled={quickTest.isPending}
+                onClick={() =>
+                    quickTest.mutate({
+                        title: subject ? `${subject.name} mistakes` : 'Your mistakes',
+                        filter: { status: 'wrong', order: 'accuracy', limit: 20, ...(subject && { labelIds: [subject.id] }) },
+                    })
+                }
+            />
+        </Section>
+    );
+}
+
+function Due({
+    data,
+    next,
+    session,
+}: {
+    data: RevisionSummary;
+    next?: UpcomingDay;
+    session: (scope: Record<string, string>) => string;
+}) {
     const navigate = useNavigate();
     const topics = data.topics.filter((topic) => topic.due > 0);
 
@@ -161,7 +239,11 @@ function Due({ data, next }: { data: RevisionSummary; next?: UpcomingDay }) {
     return (
         <ul className={LIST}>
             {topics.map((topic) => (
-                <DueTopic key={topic.id ?? 'none'} topic={topic} disabled={data.nextSession === 0} />
+                <DueTopic
+                    key={topic.id ?? 'none'}
+                    topic={topic}
+                    to={data.nextSession > 0 ? session({ topic: topic.id ?? 'none' }) : null}
+                />
             ))}
         </ul>
     );
@@ -169,7 +251,7 @@ function Due({ data, next }: { data: RevisionSummary; next?: UpcomingDay }) {
 
 const LIST = 'divide-y overflow-hidden rounded-b-card';
 
-function DueTopic({ topic, disabled }: { topic: RevisionTopic; disabled: boolean }) {
+function DueTopic({ topic, to }: { topic: RevisionTopic; to: string | null }) {
     const late = topic.overdue > 0 ? differenceInCalendarDays(new Date(), parseISO(topic.oldestDueAt)) : 0;
     const content = (
         <>
@@ -186,7 +268,7 @@ function DueTopic({ topic, disabled }: { topic: RevisionTopic; disabled: boolean
                 />
                 <span className="flex shrink-0 items-center gap-1">
                     {late > 0 && <Badge tone="review">{plural(late, 'day')} late</Badge>}
-                    {!disabled && <ChevronRight className="size-5 text-ink-muted" />}
+                    {to && <ChevronRight className="size-5 text-ink-muted" />}
                 </span>
             </span>
             {late > 0 && topic.oldestReviewedAt && (
@@ -196,12 +278,12 @@ function DueTopic({ topic, disabled }: { topic: RevisionTopic; disabled: boolean
     );
     return (
         <li>
-            {disabled ? (
-                <div className="px-4 py-3">{content}</div>
-            ) : (
-                <Link to={`/review/session?topic=${topic.id ?? 'none'}`} className="block px-4 py-3 hover:bg-raised">
+            {to ? (
+                <Link to={to} className="block px-4 py-3 hover:bg-raised">
                     {content}
                 </Link>
+            ) : (
+                <div className="px-4 py-3">{content}</div>
             )}
         </li>
     );

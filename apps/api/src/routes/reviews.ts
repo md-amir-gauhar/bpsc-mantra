@@ -6,12 +6,15 @@ import { questions, reviewLogs, reviewStates } from '@mantra/db';
 import { formatDay, formatInterval, retentionCurve, reviewAnswerSchema, uuid } from '@mantra/shared';
 import { db } from '../db.ts';
 import { needsPro } from '../lib/plans.ts';
+import { hasLabel } from '../lib/questions.ts';
 import { recordOutcomes } from '../lib/review.ts';
 import { revisionSummary, selectRevisionQueue } from '../lib/revision.ts';
 import { router } from '../router.ts';
 import { practisable, visibleContent } from '../lib/catalog.ts';
 
-const queueQuery = z.object({
+const subjectQuery = z.object({ subject: uuid.optional() });
+
+const queueQuery = subjectQuery.extend({
     limit: z.coerce.number().int().min(1).max(200).optional(),
     topic: z.union([z.literal('none'), uuid]).optional(),
     priority: z.literal('1').optional(),
@@ -19,12 +22,12 @@ const queueQuery = z.object({
 
 export const reviewsRoute = router()
     .get('/queue', zValidator('query', queueQuery), async (c) => {
-        const { limit, topic, priority } = c.req.valid('query');
-        const questions = await selectRevisionQueue(c.get('user'), { limit, topic, priority: priority === '1' });
+        const { limit, topic, subject, priority } = c.req.valid('query');
+        const questions = await selectRevisionQueue(c.get('user'), { limit, topic, subject, priority: priority === '1' });
         return c.json({ questions });
     })
 
-    .get('/summary', async (c) => c.json(await revisionSummary(c.get('user'))))
+    .get('/summary', zValidator('query', subjectQuery), async (c) => c.json(await revisionSummary(c.get('user'), c.req.valid('query').subject)))
 
     .post('/grade', zValidator('json', reviewAnswerSchema), async (c) => {
         const user = c.get('user');
@@ -67,7 +70,8 @@ export const reviewsRoute = router()
     })
 
     /** Upcoming review load, so a backlog never ambushes the learner. */
-    .get('/forecast', async (c) => {
+    .get('/forecast', zValidator('query', subjectQuery), async (c) => {
+        const { subject } = c.req.valid('query');
         const { id: ownerId, timezone } = c.get('user');
         const today = formatDay(new Date(), timezone);
 
@@ -83,6 +87,7 @@ export const reviewsRoute = router()
                 and(
                     eq(reviewStates.ownerId, ownerId),
                     practisable(ownerId),
+                    subject ? hasLabel(subject) : undefined,
                     sql`${reviewStates.dueAt} < now() + interval '30 days'`,
                 ),
             )
@@ -93,7 +98,7 @@ export const reviewsRoute = router()
             .select({ count: sql<number>`count(*)::int` })
             .from(reviewStates)
             .innerJoin(questions, eq(questions.id, reviewStates.questionId))
-            .where(and(eq(reviewStates.ownerId, ownerId), practisable(ownerId), sql`${reviewStates.dueAt} <= now()`));
+            .where(and(eq(reviewStates.ownerId, ownerId), practisable(ownerId), subject ? hasLabel(subject) : undefined, sql`${reviewStates.dueAt} <= now()`));
 
         return c.json({ forecast: rows, overdue: overdue?.count ?? 0 });
     })

@@ -64,6 +64,27 @@
       "when": 1798659641291,
       "tag": "0008_plans_and_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798794333188,
+      "tag": "0009_gs_questions",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798795091785,
+      "tag": "0010_gs_papers",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798795652852,
+      "tag": "0011_gs_settings",
+      "breakpoints": true
     }
   ]
 }

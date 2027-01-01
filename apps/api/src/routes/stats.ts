@@ -18,6 +18,7 @@ import { db } from '../db.ts';
 import { router } from '../router.ts';
 import { practisable, visibleContent } from '../lib/catalog.ts';
 import { learnerReviewJoin, timesAnswered, timesCorrect, totalTimeMs } from '../lib/questions.ts';
+import { gsPerformance } from '../lib/gs-performance.ts';
 import { limitsFor, needsPro } from '../lib/plans.ts';
 import { magazineProgress, magazineReviewJoin } from '../lib/magazines.ts';
 
@@ -239,6 +240,13 @@ export const statsRoute = router()
             .orderBy(labels.name);
 
         return c.json({ topics });
+    })
+
+    /** How the learner does in General Studies, from the timed tests they have submitted. */
+    .get('/gs', async (c) => {
+        const user = c.get('user');
+        needsPro(user, 'General Studies performance is part of Pro.');
+        return c.json(await gsPerformance(user));
     })
 
     /** Speed vs accuracy — finds the "fast but wrong" traps. */

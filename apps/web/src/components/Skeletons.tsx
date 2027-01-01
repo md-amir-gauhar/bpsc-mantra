@@ -296,6 +296,7 @@ export function ReaderSkeleton() {
 export function RevisionSkeleton() {
     return (
         <Loading>
+            <span className="mb-5 block h-14 rounded-control border lg:mb-6 lg:max-w-sm" />
             <WithTicket ticket={<TicketBone facts button />}>
             <BoneCard>
                 <Switcher parts={3} className="rounded-b-none rounded-t-card border-b" />
@@ -385,6 +386,55 @@ export function MocksSkeleton() {
                     <Rows count={2} />
                 </Block>
             </WithTicket>
+        </Loading>
+    );
+}
+
+/** The full-length test, and the subjects. */
+export function GsSkeleton() {
+    return (
+        <Loading>
+            <WithTicket ticket={<TicketBone facts button />}>
+                <Block rows>
+                    <Rows count={6} />
+                </Block>
+            </WithTicket>
+        </Loading>
+    );
+}
+
+export function GsPerformanceSkeleton() {
+    return (
+        <Loading>
+            <WithTicket ticket={<TicketBone facts />}>
+                <Block>
+                    <Line bar="w-11/12" />
+                    <Line className="mb-4" bar="w-3/5" />
+                    <Switcher parts={2} className="mb-5" />
+                    <Bars count={4} />
+                </Block>
+                <Block rows>
+                    <Rows count={3} />
+                </Block>
+            </WithTicket>
+        </Loading>
+    );
+}
+
+/** One step of setting up a test. */
+export function TestSetupSkeleton() {
+    return (
+        <Loading className="max-w-2xl">
+            <Line className="mb-2" bar="w-24" />
+            <Bone className="h-2 w-full rounded-full" />
+            <Line className="mb-3 mt-5 text-xl" bar="w-28" />
+            <BoneCard className="rounded-none border-0 bg-transparent sm:rounded-card sm:border sm:bg-surface sm:p-4 lg:p-6">
+                <Line className="mb-1.5" bar="w-24" />
+                <Switcher parts={4} />
+                <Fields count={1} />
+                <Line className="mt-5" bar="w-44" />
+                <Bone className="mt-5 h-14 w-full" />
+            </BoneCard>
         </Loading>
     );
 }

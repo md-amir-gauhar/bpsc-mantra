@@ -2,6 +2,8 @@ import type {
     AttemptMode,
     Confidence,
     Difficulty,
+    GsSettings,
+    QuestionType,
     ExamId,
     OptionKey,
     PaidPlanInput,
@@ -76,7 +78,8 @@ export interface LabelGroupNode {
     name: string;
     color: string;
     readOnly: boolean;
-    labels: { id: string; name: string; color: string | null; questionCount: number }[];
+    /** `parentId` is the subject a topic is a sub-section of. */
+    labels: { id: string; name: string; color: string | null; parentId: string | null; questionCount: number }[];
 }
 
 export interface TestSummary {
@@ -105,6 +108,40 @@ export interface PlayableQuestion {
     bookmarked: boolean;
     correctKey?: string;
     explanation?: string | null;
+    /** The real exam it was asked in. */
+    pyq?: Pyq | null;
+}
+
+export interface Pyq {
+    exam: string;
+    year: number | null;
+}
+
+export interface GsSubjectNode {
+    id: string;
+    name: string;
+    /** How much of the full-length test it gets, beside the others. */
+    weight: number;
+    sections: { id: string; name: string }[];
+}
+
+/** What the admin has set for General Studies tests. */
+export type GsRules = Omit<GsSettings, 'weights'>;
+
+export interface GsCount {
+    subjectId: string;
+    sectionId: string | null;
+    difficulty: Difficulty | null;
+    type: QuestionType;
+    total: number;
+}
+
+export interface GsOverview {
+    settings: GsRules;
+    /** Current affairs to mix into the full-length test, newest first. */
+    months: { id: string; title: string; total: number }[];
+    subjects: GsSubjectNode[];
+    counts: GsCount[];
 }
 
 export interface AttemptRecord {
@@ -170,6 +207,7 @@ export interface RevisionQuestion {
     explanation: string | null;
     note: string | null;
     bookmarked: boolean;
+    pyq: Pyq | null;
     subject: string | null;
     topic: string | null;
     /** Why it is in the queue, from recorded answers. */
@@ -217,8 +255,19 @@ export interface RevisionTopic {
     oldestReviewedAt: string | null;
 }
 
+export interface RevisionSubject {
+    id: string;
+    name: string;
+    due: number;
+    mistakes: number;
+}
+
+/** Of every subject, or of the one that was asked for. `subjects` always lists them all. */
 export interface RevisionSummary {
+    subjects: RevisionSubject[];
     practised: number;
+    /** Answered wrong at least once. */
+    mistakes: number;
     due: number;
     overdue: number;
     priority: number;
@@ -238,6 +287,24 @@ export interface TopicProgress {
     /** In the last four weeks. */
     recentAnswers: number;
     recentCorrect: number;
+}
+
+/** From timed General Studies tests only. */
+export interface GsTopic extends TopicProgress {
+    /** The subject itself, or the one its part belongs to. */
+    subjectId: string;
+    blank: number;
+    timeMs: number;
+}
+
+export interface GsPerformance {
+    total: { tests: number; answers: number; correct: number; blank: number; timeMs: number };
+    tests: { id: string; testTitle: string; submittedAt: string; score: number; maxScore: number }[];
+    topics: GsTopic[];
+    kinds: (
+        | { of: 'difficulty'; value: Difficulty; answers: number; correct: number }
+        | { of: 'type'; value: QuestionType; answers: number; correct: number }
+    )[];
 }
 
 export interface Dashboard {
@@ -363,6 +430,12 @@ export interface AdminQuestion {
     difficulty: Difficulty | null;
     magazineId: string | null;
     hiddenAt: string | null;
+    /** The admin's own ID for it. */
+    code: string | null;
+    questionType: QuestionType | null;
+    pyqExam: string | null;
+    pyqYear: number | null;
+    keepOptionOrder: boolean;
     labels: QuestionLabel[];
     /** How many learners have answered it. */
     learners: number;

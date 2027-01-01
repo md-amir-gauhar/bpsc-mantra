@@ -151,6 +151,26 @@ history, weak-area drills and cross-test analytics all keep working when you del
 Re-importing the same CSV is safe: questions are deduped by a SHA-256 of their canonicalised stem and
 options, so their review history survives.
 
+**General Studies has its own CSV.** A file with `question_id` and `question_type` columns is read by
+`packages/shared/src/gs.ts`: fixed columns, every row checked, subjects matched to the admin's list. The same
+`question_id` updates the question instead of adding another. Any other CSV is read as before. A sub-section is a
+`Topic` label whose `parent_id` is its `Subject`.
+
+**A General Studies test is drawn by the server** (`apps/api/src/lib/gs-paper.ts`): exactly the size, difficulty and
+PYQ mix asked for, or a refusal that says what is missing. Each attempt keeps its own question order and option order
+(`attempts.option_order`). The learner only ever sees the new letters; answers are stored with the question's own.
+Options move only for General Studies questions without `keep_option_order`.
+
+**The full-length test** gets its size, clock, marking and subject weights from **Admin → Tests** (the `settings` table;
+`GS_DEFAULTS` until an admin saves). Subject tests use the same pace and marking. The setup screen and the server share
+the sums in `packages/shared/src/paper.ts`, so a paper the screen accepts can be drawn. Difficulty and PYQ mix are about
+the General Studies questions; current affairs are added only when the learner asks, from the months they choose.
+
+**Wrong answers and revision** have no General Studies version: every submitted answer goes through `recordOutcomes`, as
+current affairs do. Revision takes a `subject`, which filters what is due, what is coming, weak topics and saved
+mistakes. **Practice → General Studies → Your performance** (`/api/stats/gs`) counts timed tests only, so practising the
+same mistakes again does not raise the figures.
+
 **Static vs smart tests.** A static test is a fixed, ordered list. A smart test stores a *filter*
 (labels, status, difficulty, ordering, size) and draws a fresh set every attempt.
 

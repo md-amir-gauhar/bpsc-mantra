@@ -1,4 +1,4 @@
-import type { AdminQuestionInput, MagazineFileInput, PaidPlanInput, PaymentStatus } from '@mantra/shared';
+import type { AdminQuestionInput, GsFull, GsPlan, GsQuestion, GsSettings, GsTest, MagazineFileInput, PaidPlanInput, PaymentStatus } from '@mantra/shared';
 import type {
     AdminOverview,
     AdminPayment,
@@ -11,6 +11,8 @@ import type {
     Confidence,
     Dashboard,
     EarlierAttempt,
+    GsOverview,
+    GsPerformance,
     LabelGroupNode,
     MagazineFile,
     MagazineSummary,
@@ -122,6 +124,9 @@ export const api = {
         updateUser: (id: string, body: { isAdmin?: boolean; plan?: 'free' | 'pro'; blocked?: boolean }) =>
             patch<{ ok: true }>(`/api/admin/users/${id}`, body),
 
+        gsSettings: () => get<{ settings: GsSettings }>('/api/admin/gs-settings'),
+        saveGsSettings: (body: GsSettings) => put<{ ok: true }>('/api/admin/gs-settings', body),
+
         plans: () => get<{ plans: PaidPlan[] }>('/api/admin/plans'),
         addPlan: (body: PaidPlanInput) => post<{ plan: PaidPlan }>('/api/admin/plans', body),
         updatePlan: (id: string, body: Partial<PaidPlanInput & { onSale: boolean }>) =>
@@ -135,7 +140,10 @@ export const api = {
         changeQuestions: (ids: string[], action: 'hide' | 'show' | 'delete') =>
             post<{ changed: number }>('/api/admin/questions/bulk', { ids, action }),
 
-        renameLabel: (id: string, name: string) => patch<{ ok: true }>(`/api/admin/labels/${id}`, { name }),
+        /** A subject, or a sub-section of `subjectId`. */
+        addLabel: (body: { name: string; subjectId?: string }) => post<{ id: string }>('/api/admin/labels', body),
+        updateLabel: (id: string, body: { name?: string; subjectId?: string | null }) =>
+            patch<{ ok: true }>(`/api/admin/labels/${id}`, body),
         mergeLabel: (id: string, intoId: string) => post<{ ok: true }>(`/api/admin/labels/${id}/merge`, { intoId }),
         removeLabel: (id: string) => del<{ ok: true }>(`/api/admin/labels/${id}`),
         removeLabelGroup: (id: string) => del<{ ok: true }>(`/api/admin/labels/groups/${id}`),
@@ -186,6 +194,10 @@ export const api = {
     },
 
     imports: {
+        /** What `commitGs` would do with these. Saves nothing. */
+        checkGs: (fileName: string, questions: GsQuestion[]) => post<GsPlan>('/api/imports/gs', { fileName, questions, check: true }),
+        commitGs: (fileName: string, questions: GsQuestion[]) =>
+            post<GsPlan & { importId: string }>('/api/imports/gs', { fileName, questions }),
         commit: (body: {
             fileName: string;
             testTitle?: string;
@@ -244,6 +256,7 @@ export const api = {
     },
 
     practice: () => get<Practice>('/api/practice'),
+    gs: () => get<GsOverview>('/api/practice/gs'),
 
     attempts: {
         /** Timed attempts only, newest first. */
@@ -253,6 +266,8 @@ export const api = {
             ),
         start: (
             body:
+                | { gs: GsTest }
+                | { gsFull: GsFull }
                 | { testId: string; mode: string }
                 | { title: string; filter: Partial<SmartFilter>; config: Partial<TestConfig>; mode: string },
         ) =>
@@ -271,16 +286,17 @@ export const api = {
     },
 
     reviews: {
-        /** `scope` is the query string of the session page: `topic`, `priority`, or nothing for all. */
+        /** `scope` is the query string of the session page: `subject`, `topic`, `priority`, or nothing for all. */
         queue: (scope: string) => get<{ questions: RevisionQuestion[] }>(`/api/reviews/queue${scope}`),
-        summary: () => get<RevisionSummary>('/api/reviews/summary'),
+        summary: (subject?: string | null) => get<RevisionSummary>(`/api/reviews/summary${subject ? `?subject=${subject}` : ''}`),
         grade: (body: { questionId: string; selectedKey: string; timeSpentMs: number; confidence?: Confidence }) =>
             post<{
                 isCorrect: boolean;
                 correctKey: string;
                 recorded: { grade: string; intervalDays: number; intervalLabel: string; state: string } | null;
             }>('/api/reviews/grade', body),
-        forecast: () => get<{ forecast: { day: string; count: number }[]; overdue: number }>('/api/reviews/forecast'),
+        forecast: (subject?: string | null) =>
+            get<{ forecast: { day: string; count: number }[]; overdue: number }>(`/api/reviews/forecast${subject ? `?subject=${subject}` : ''}`),
         retention: () =>
             get<{ curve: { bucket: string; reviews: number; recalled: number; retention: number }[] }>(
                 '/api/reviews/retention',
@@ -290,6 +306,7 @@ export const api = {
     stats: {
         dashboard: () => get<Dashboard>('/api/stats/dashboard'),
         topics: () => get<{ topics: TopicProgress[] }>('/api/stats/topics'),
+        gs: () => get<GsPerformance>('/api/stats/gs'),
         timing: () =>
             get<{ points: { questionId: string; stem: string; avgTimeMs: number; accuracy: number; timesAnswered: number }[] }>(
                 '/api/stats/timing',

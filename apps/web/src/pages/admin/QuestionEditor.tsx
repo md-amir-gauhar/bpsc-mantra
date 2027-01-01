@@ -1,10 +1,21 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
-import { DIFFICULTIES, MONTH_NAMES, OPTION_KEYS, adminQuestionSchema, type AdminQuestionInput, type Difficulty } from '@mantra/shared';
+import {
+    DIFFICULTIES,
+    DIFFICULTY_NAMES,
+    MONTH_NAMES,
+    OPTION_KEYS,
+    QUESTION_TYPES,
+    QUESTION_TYPE_NAMES,
+    adminQuestionSchema,
+    type AdminQuestionInput,
+    type Difficulty,
+    type QuestionType,
+} from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { AdminQuestion, LabelGroupNode } from '@/lib/types';
-import { Button, Input, Label, Modal, Select, Textarea } from '@/components/ui';
+import { Button, Input, Label, Modal, Select, Switch, Textarea } from '@/components/ui';
 import { SureButtons, useAdminAction } from './shared';
 
 /** The groups practice and weak areas are built on are always offered. */
@@ -33,6 +44,11 @@ export function QuestionEditor({
     const [difficulty, setDifficulty] = useState<Difficulty | ''>(question?.difficulty ?? '');
     const [magazineId, setMagazineId] = useState(question?.magazineId ?? '');
     const [sourceRef, setSourceRef] = useState(question?.sourceRef ?? '');
+    const [code, setCode] = useState(question?.code ?? '');
+    const [questionType, setQuestionType] = useState<QuestionType | ''>(question?.questionType ?? '');
+    const [pyqExam, setPyqExam] = useState(question?.pyqExam ?? '');
+    const [pyqYear, setPyqYear] = useState(question?.pyqYear ? String(question.pyqYear) : '');
+    const [keepOptionOrder, setKeepOptionOrder] = useState(question?.keepOptionOrder ?? false);
     const [problem, setProblem] = useState('');
     const [changed, setChanged] = useState(false);
     const [leaving, setLeaving] = useState(false);
@@ -71,6 +87,11 @@ export function QuestionEditor({
             sourceRef: sourceRef.trim() || null,
             difficulty: difficulty || null,
             magazineId: magazineId || null,
+            code: code.trim() || null,
+            questionType: questionType || null,
+            pyqExam: pyqExam.trim() || null,
+            pyqYear: pyqYear ? Number(pyqYear) : null,
+            keepOptionOrder,
             labels: labels.filter(({ group, name }) => group.trim() && name.trim()),
         });
         if (!parsed.success) return setProblem(parsed.error.issues[0]?.message ?? 'Check the question and try again.');
@@ -209,7 +230,7 @@ export function QuestionEditor({
                             <option value="">Not set</option>
                             {DIFFICULTIES.map((level) => (
                                 <option key={level} value={level}>
-                                    {level[0]!.toUpperCase() + level.slice(1)}
+                                    {DIFFICULTY_NAMES[level]}
                                 </option>
                             ))}
                         </Select>
@@ -230,6 +251,60 @@ export function QuestionEditor({
                         <Input id="question-source" maxLength={200} value={sourceRef} onChange={(event) => setSourceRef(event.target.value)} />
                     </div>
                 </div>
+
+                <fieldset>
+                    <legend className="mb-1.5 font-semibold">General Studies</legend>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <Label htmlFor="question-code">Question ID</Label>
+                            <Input id="question-code" maxLength={60} value={code} onChange={(event) => setCode(event.target.value)} />
+                        </div>
+                        <div>
+                            <Label htmlFor="question-type">Type</Label>
+                            <Select
+                                id="question-type"
+                                value={questionType}
+                                onChange={(event) => setQuestionType(event.target.value as QuestionType | '')}
+                            >
+                                <option value="">Not General Studies</option>
+                                {QUESTION_TYPES.map((type) => (
+                                    <option key={type} value={type}>
+                                        {QUESTION_TYPE_NAMES[type]}
+                                    </option>
+                                ))}
+                            </Select>
+                        </div>
+                        <div>
+                            <Label htmlFor="question-pyq-exam">Asked in</Label>
+                            <Input
+                                id="question-pyq-exam"
+                                maxLength={120}
+                                placeholder="BPSC 70th CCE"
+                                value={pyqExam}
+                                onChange={(event) => setPyqExam(event.target.value)}
+                            />
+                        </div>
+                        <div>
+                            <Label htmlFor="question-pyq-year">Year</Label>
+                            <Input
+                                id="question-pyq-year"
+                                type="number"
+                                min={1950}
+                                max={2100}
+                                value={pyqYear}
+                                onChange={(event) => setPyqYear(event.target.value)}
+                            />
+                        </div>
+                    </div>
+                    <Switch
+                        checked={keepOptionOrder}
+                        onChange={(on) => {
+                            setKeepOptionOrder(on);
+                            setChanged(true);
+                        }}
+                        label="Keep the options in this order, for example with “None of the above”"
+                    />
+                </fieldset>
 
                 <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
                     {problem && (
