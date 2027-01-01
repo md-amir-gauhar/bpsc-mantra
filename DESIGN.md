@@ -112,6 +112,11 @@ for General Studies tests; when a blank costs nothing, E is not shown.
 
 The Plans page opens without signing in. A switch picks the length, and each plan is a card with one button that says the
 exact price, "Pay ₹299". Both is the one coloured card, last on a wide screen and first on a phone.
+The same cards are on the start page (`#plans`, "Prices" in its header). Each one opens with a drawing of what it gives
+(`PlanPicture`): a month, an answer sheet, or the two together.
+
+- While everything is free the prices show with no buy button, and the page says that nothing is sold yet.
+- What a plan opens never waits for the server. Only the price does, and it has its own loading blocks.
 
 - Savings, monthly and daily cost are worked out from today's prices (`savings`, `perMonth`, `perDay`), never typed in.
   A saving always says what it is compared with, and is rounded down.
@@ -154,7 +159,7 @@ Movement shows what a tap just did, or the order to read a page in. Only `transf
 ## Landing page
 
 Ravi's story, one moment a section, then sign in. Ravi is made up and the page says so. No invented numbers or claims.
-The page is drawn ahead of time and can be read in full without JavaScript.
+The page is drawn ahead of time and can be read without JavaScript, except the prices, which come from the server.
 
 - **Scroll movement** is CSS `animation-timeline: view()`, so scrolling is never held. It sits inside `@supports` and the
   reduced-motion rule, and without it everything is simply in place. A movement must finish before its section reaches the

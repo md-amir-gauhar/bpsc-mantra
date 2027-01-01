@@ -4,11 +4,10 @@ import { useQuery } from '@tanstack/react-query';
 import { rupees, type PaymentStatus } from '@mantra/shared';
 import { api } from '@/lib/api';
 import type { Me, Payment } from '@/lib/types';
-import { useBuyPlan, type BuyResult } from '@/lib/useBuyPlan';
+import { useBuyPlan, usePlansOnSale, type BuyResult } from '@/lib/useBuyPlan';
 import { cn, dayName } from '@/lib/utils';
 import { Reveal } from '@/components/Motion';
 import { PlanPicker } from '@/components/PlanPicker';
-import { PlansSkeleton } from '@/components/Skeletons';
 import { Badge, Button, buttonClass, LoadError, Section } from '@/components/ui';
 
 const RESULTS: Record<BuyResult['kind'], { title: string; body: string; block: string; heading?: string }> = {
@@ -111,7 +110,8 @@ export function BuyPlans({ user }: { user: Me }) {
                     </Reveal>
                 )}
             </div>
-            {!closed && !data && (isError ? <PlansFailed error={error} onRetry={() => void refetch()} /> : <PlansSkeleton />)}
+            {user.earlyAccess && <PlansToSee />}
+            {!closed && !data && (isError ? <PlansFailed error={error} onRetry={() => void refetch()} /> : <PlanPicker loading />)}
             {plans.length > 0 && !closed && !waiting && !(kind && NO_PAYING.has(kind)) && (
                 <div>
                     <PlanPicker
@@ -129,44 +129,54 @@ export function BuyPlans({ user }: { user: Me }) {
                             </Button>
                         )}
                     />
-                    <PayOnce />
+                    <div className="mt-4">
+                        <PayOnce />
+                    </div>
                 </div>
             )}
         </>
     );
 }
 
-/** The same plans for someone who has not signed in. */
+/** The same plans for someone who has not signed in, and for everyone while nothing is sold yet. */
 export function PlansToSee() {
     const { data, error, refetch } = useQuery({ queryKey: ['plans'], queryFn: api.plans });
     const { search } = useLocation();
-    if (!data) return error ? <PlansFailed error={error} onRetry={() => void refetch()} /> : <PlansSkeleton />;
-    if (!data.plans.length) return null;
+    const onSale = usePlansOnSale();
     return (
-        <div>
+        <div className="space-y-5">
+            {!data && error && <PlansFailed error={error} onRetry={() => void refetch()} />}
             <PlanPicker
-                plans={data.plans}
-                action={(plan) => (
-                    <Link
-                        to="/login"
-                        state={{ next: `/plans${search}` }}
-                        className={buttonClass({ variant: plan.product === 'both' ? 'paper' : 'secondary' }, 'w-full')}
-                    >
-                        Sign in to buy<span className="sr-only"> {plan.name}</span>
-                    </Link>
-                )}
+                plans={data?.plans}
+                loading={!data && !error}
+                action={
+                    onSale
+                        ? (plan) => (
+                              <Link
+                                  to="/login"
+                                  state={{ next: `/plans${search}` }}
+                                  className={buttonClass({ variant: plan.product === 'both' ? 'paper' : 'secondary' }, 'w-full')}
+                              >
+                                  Sign in to buy<span className="sr-only"> {plan.name}</span>
+                              </Link>
+                          )
+                        : undefined
+                }
             />
-            <PayOnce />
+            {onSale && <PayOnce />}
+            {data?.earlyAccess && data.plans.length > 0 && (
+                <p className="text-sm text-ink-muted">These prices are for when plans go on sale. You will pay once, and a plan does not renew by itself.</p>
+            )}
         </div>
     );
 }
 
 const PlansFailed = ({ error, onRetry }: { error: unknown; onRetry: () => void }) => (
-    <LoadError compact title="Could not load the plans on sale" error={error} onRetry={onRetry} />
+    <LoadError compact title="Could not load the prices" error={error} onRetry={onRetry} />
 );
 
 const PayOnce = () => (
-    <p className="mt-4 text-sm text-ink-muted">You pay once. It does not renew by itself, and the price shown is all you pay.</p>
+    <p className="text-sm text-ink-muted">You pay once. It does not renew by itself, and the price shown is all you pay.</p>
 );
 
 const STATUS: Record<PaymentStatus, { label: string; tone: 'neutral' | 'good' | 'review' | 'bad' }> = {

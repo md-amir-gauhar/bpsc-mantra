@@ -34,10 +34,10 @@ export type BuyResult =
     /** `reason` says what went wrong, from Razorpay or our API. */
     | { kind: 'notStarted' | 'failed' | 'unverified'; reason: string };
 
-/** Whether anything is on sale. Undefined until that is known. */
+/** Whether anything can be bought. While everything is free there are prices, but nothing is sold. Undefined until that is known. */
 export function usePlansOnSale(): boolean | undefined {
     const { data } = useQuery({ queryKey: ['plans'], queryFn: api.plans });
-    return data && data.plans.length > 0;
+    return data && !data.earlyAccess && data.plans.length > 0;
 }
 
 async function loadCheckout() {

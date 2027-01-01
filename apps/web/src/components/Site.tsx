@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/AppShell';
 import { buttonClass } from '@/components/ui';
@@ -8,15 +8,23 @@ import { buttonClass } from '@/components/ui';
 export const SITE_WIDTH = 'mx-auto w-full max-w-[1200px] px-4 lg:px-10';
 
 export function SiteHeader() {
+    const { pathname } = useLocation();
     return (
         <header className="sticky top-0 z-30 bg-canvas">
             <div className={cn(SITE_WIDTH, 'flex h-16 items-center justify-between')}>
                 <Link to="/" aria-label="Mantra, start page">
                     <Logo />
                 </Link>
-                <Link to="/login" className={buttonClass({ size: 'sm' }, 'px-5')}>
-                    Sign in
-                </Link>
+                <div className="flex items-center gap-1">
+                    {pathname === '/' && (
+                        <a href="#plans" className="flex min-h-12 items-center rounded-control px-4 font-semibold hover:bg-raised">
+                            Prices
+                        </a>
+                    )}
+                    <Link to="/login" className={buttonClass({ size: 'sm' }, 'px-5')}>
+                        Sign in
+                    </Link>
+                </div>
             </div>
         </header>
     );

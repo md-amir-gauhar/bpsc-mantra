@@ -63,7 +63,8 @@ const PAID_ONLY = async (status: number) => {
 
 // The landing page asks before anyone signs in. Nothing else is open.
 const visitor = (path: string) => app.request(`/api${path}`);
-assert.deepEqual(await (await visitor('/plans')).json(), { earlyAccess: true, plans: [] });
+const early = await (await visitor('/plans')).json();
+assert.deepEqual([early.earlyAccess, early.plans.length], [true, 9], 'the prices can be read before anything is sold');
 assert.equal((await visitor('/me')).status, 401);
 
 // Switch off: a free account has everything.
