@@ -2,6 +2,7 @@ import type {
     AttemptMode,
     Confidence,
     Difficulty,
+    GsSettings,
     QuestionType,
     ExamId,
     OptionKey,
@@ -119,8 +120,13 @@ export interface Pyq {
 export interface GsSubjectNode {
     id: string;
     name: string;
+    /** How much of the full-length test it gets, beside the others. */
+    weight: number;
     sections: { id: string; name: string }[];
 }
+
+/** What the admin has set for General Studies tests. */
+export type GsRules = Omit<GsSettings, 'weights'>;
 
 export interface GsCount {
     subjectId: string;
@@ -131,6 +137,9 @@ export interface GsCount {
 }
 
 export interface GsOverview {
+    settings: GsRules;
+    /** Current affairs to mix into the full-length test, newest first. */
+    months: { id: string; title: string; total: number }[];
     subjects: GsSubjectNode[];
     counts: GsCount[];
 }

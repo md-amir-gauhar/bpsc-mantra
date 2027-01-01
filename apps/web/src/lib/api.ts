@@ -1,4 +1,4 @@
-import type { AdminQuestionInput, GsPlan, GsQuestion, GsTest, MagazineFileInput, PaidPlanInput, PaymentStatus } from '@mantra/shared';
+import type { AdminQuestionInput, GsFull, GsPlan, GsQuestion, GsSettings, GsTest, MagazineFileInput, PaidPlanInput, PaymentStatus } from '@mantra/shared';
 import type {
     AdminOverview,
     AdminPayment,
@@ -122,6 +122,9 @@ export const api = {
         users: (query: ListQuery) => get<{ users: AdminUser[] } & Paged>(`/api/admin/users${queryString(query)}`),
         updateUser: (id: string, body: { isAdmin?: boolean; plan?: 'free' | 'pro'; blocked?: boolean }) =>
             patch<{ ok: true }>(`/api/admin/users/${id}`, body),
+
+        gsSettings: () => get<{ settings: GsSettings }>('/api/admin/gs-settings'),
+        saveGsSettings: (body: GsSettings) => put<{ ok: true }>('/api/admin/gs-settings', body),
 
         plans: () => get<{ plans: PaidPlan[] }>('/api/admin/plans'),
         addPlan: (body: PaidPlanInput) => post<{ plan: PaidPlan }>('/api/admin/plans', body),
@@ -263,6 +266,7 @@ export const api = {
         start: (
             body:
                 | { gs: GsTest }
+                | { gsFull: GsFull }
                 | { testId: string; mode: string }
                 | { title: string; filter: Partial<SmartFilter>; config: Partial<TestConfig>; mode: string },
         ) =>

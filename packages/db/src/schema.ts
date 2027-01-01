@@ -538,6 +538,15 @@ export const pushSubscriptions = pgTable(
     ],
 );
 
+/* -------------------------------------------------------------- settings */
+
+/** What admins set for the whole app, one row for each kind of setting. No row means the defaults. */
+export const settings = pgTable('settings', {
+    key: text('key').primaryKey(),
+    value: jsonb('value').notNull(),
+    updatedAt,
+});
+
 /* ------------------------------------------------------ plans and payments */
 
 /** What admins sell. Never deleted, because payments refer to it. */

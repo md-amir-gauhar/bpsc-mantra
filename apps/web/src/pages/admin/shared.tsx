@@ -26,6 +26,7 @@ const TABS = [
     { to: '/admin/plans', label: 'Plans' },
     { to: '/admin/questions', label: 'Questions' },
     { to: '/admin/topics', label: 'Topics' },
+    { to: '/admin/tests', label: 'Tests' },
     { to: '/admin/uploads', label: 'Uploads' },
 ];
 

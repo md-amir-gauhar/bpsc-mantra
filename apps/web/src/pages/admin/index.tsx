@@ -3,6 +3,7 @@ import { useMe } from '@/lib/useMe';
 import { ImportPage } from '@/pages/ImportPage';
 import { TableSkeleton } from '@/components/Skeletons';
 import { buttonClass, EmptyState, LoadError, Page } from '@/components/ui';
+import { AdminGsTests } from './GsTests';
 import { AdminOverview } from './Overview';
 import { AdminPlans } from './Plans';
 import { AdminQuestions } from './Questions';
@@ -41,6 +42,7 @@ export function AdminArea() {
             <Route path="plans" element={<AdminPlans me={me.data.user} />} />
             <Route path="questions" element={<AdminQuestions />} />
             <Route path="topics" element={<AdminTopics />} />
+            <Route path="tests" element={<AdminGsTests />} />
             <Route path="uploads" element={<ImportPage />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
         </Routes>

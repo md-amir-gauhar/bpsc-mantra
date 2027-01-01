@@ -3,10 +3,11 @@ import { and, desc, eq, gte, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { questions, users } from '@mantra/db';
-import { PLANS, planDay } from '@mantra/shared';
+import { gsSettingsSchema, PLANS, planDay } from '@mantra/shared';
 import { invalidateUser, requireAdmin } from '../auth.ts';
 import { db } from '../db.ts';
 import { CATALOG_OWNER_ID } from '../lib/catalog.ts';
+import { getGsSettings, saveGsSettings } from '../lib/gs-settings.ts';
 import { escapeLike } from '../lib/questions.ts';
 import { router } from '../router.ts';
 import { adminContentRoute, isMissing } from './admin-content.ts';
@@ -126,6 +127,14 @@ export const adminRoute = router()
         });
 
         invalidateUser(uid);
+        return c.json({ ok: true });
+    })
+
+    .get('/gs-settings', async (c) => c.json({ settings: await getGsSettings() }))
+
+    /** For tests started from now on. Attempts keep the clock and marking they began with. */
+    .put('/gs-settings', zValidator('json', gsSettingsSchema), async (c) => {
+        await saveGsSettings(c.req.valid('json'));
         return c.json({ ok: true });
     })
 

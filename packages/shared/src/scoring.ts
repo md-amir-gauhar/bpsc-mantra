@@ -70,9 +70,9 @@ export function scoreAttempt(
     };
 }
 
-/** Minutes for a shorter paper at the pace of the full CCE prelims. */
-export function examMinutes(questions: number): number {
-    return Math.max(1, Math.round((questions * CCE_PATTERN.durationMinutes) / CCE_PATTERN.questions));
+/** Minutes for a shorter paper at the pace of the full one: the CCE prelims, unless another is given. */
+export function examMinutes(questions: number, full: { questions: number; durationMinutes: number } = CCE_PATTERN): number {
+    return Math.max(1, Math.round((questions * full.durationMinutes) / full.questions));
 }
 
 /** Deterministic shuffle so a resumed attempt keeps its question order. */

@@ -24,7 +24,7 @@ import {
     type TestConfig,
 } from '@mantra/shared';
 import { db } from '../db.ts';
-import { drawGsTest } from '../lib/gs-paper.ts';
+import { drawFullGsTest, drawGsTest } from '../lib/gs-paper.ts';
 import { bumpMagazineSrs } from '../lib/magazines.ts';
 import { bookmarked, bookmarkJoin, labelOf, selectQuestions } from '../lib/questions.ts';
 import { activityToday, limitsFor, needsPro } from '../lib/plans.ts';
@@ -210,9 +210,11 @@ export const attemptsRoute = router()
         const set =
             'gs' in body
                 ? await drawGsTest(user.id, body.gs)
-                : 'testId' in body
-                  ? await fromTest(user.id, body.testId)
-                  : await fromFilter(user.id, body);
+                : 'gsFull' in body
+                  ? await drawFullGsTest(user.id, body.gsFull)
+                  : 'testId' in body
+                    ? await fromTest(user.id, body.testId)
+                    : await fromFilter(user.id, body);
 
         if (!set.questionIds.length) {
             throw new HTTPException(400, { message: 'There are no questions in this set right now' });

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { PlanLimits } from '@mantra/shared';
 import { useNavigate } from 'react-router-dom';
 import { useMe } from '@/lib/useMe';
-import { ListSkeleton, MocksSkeleton, PanelSkeleton, SearchSkeleton } from '@/components/Skeletons';
+import { GsSkeleton, MocksSkeleton, PanelSkeleton, SearchSkeleton } from '@/components/Skeletons';
 import { Button, Card, LoadError } from '@/components/ui';
 
 const FEATURES = {
@@ -12,9 +12,9 @@ const FEATURES = {
         body: 'Full-length, subject and previous-year papers against the clock, with real marking and a report on where you lost marks.',
     },
     gs: {
-        Loading: ListSkeleton,
+        Loading: GsSkeleton,
         title: 'General Studies tests are part of Pro',
-        body: 'Timed tests on each subject, with real marking and a solution for every question. On Free you can still practise by subject and topic.',
+        body: 'Full-length and subject tests against the clock, with real marking and a solution for every question. On Free you can still practise by subject and topic.',
     },
     bank: {
         Loading: SearchSkeleton,

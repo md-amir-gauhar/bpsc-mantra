@@ -389,6 +389,37 @@ export function MocksSkeleton() {
     );
 }
 
+/** The full-length test, and the subjects. */
+export function GsSkeleton() {
+    return (
+        <Loading>
+            <WithTicket ticket={<TicketBone facts button />}>
+                <Block rows>
+                    <Rows count={6} />
+                </Block>
+            </WithTicket>
+        </Loading>
+    );
+}
+
+/** One step of setting up a test. */
+export function TestSetupSkeleton() {
+    return (
+        <Loading className="max-w-2xl">
+            <Line className="mb-2" bar="w-24" />
+            <Bone className="h-2 w-full rounded-full" />
+            <Line className="mb-3 mt-5 text-xl" bar="w-28" />
+            <BoneCard className="rounded-none border-0 bg-transparent sm:rounded-card sm:border sm:bg-surface sm:p-4 lg:p-6">
+                <Line className="mb-1.5" bar="w-24" />
+                <Switcher parts={4} />
+                <Fields count={1} />
+                <Line className="mt-5" bar="w-44" />
+                <Bone className="mt-5 h-14 w-full" />
+            </BoneCard>
+        </Loading>
+    );
+}
+
 /** Results and saved papers. */
 export function ListSkeleton({ rows = 3 }: { rows?: number }) {
     return (

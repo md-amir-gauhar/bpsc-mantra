@@ -63,6 +63,7 @@ export const questionInputSchema = z
 
 export type QuestionInput = z.infer<typeof questionInputSchema>;
 
+const marksSchema = z.number().min(0).max(5);
 const countSchema = z.number().int().min(0).max(LIMITS.maxQuestionsPerTest);
 const codeSchema = z.string().trim().min(1).max(60);
 const pyqExamSchema = z.string().trim().min(1).max(120);
@@ -230,6 +231,8 @@ export const labelCreateSchema = z.object({
         .optional(),
 });
 
+const mixSchema = z.object({ direct_pyq: countSchema, pyq_based: countSchema, fresh: countSchema });
+
 /** A General Studies test on one subject. The clock and the marking are the server's. */
 export const gsTestSchema = z
     .object({
@@ -238,7 +241,7 @@ export const gsTestSchema = z
         difficulty: difficultySchema.nullish(),
         size: z.number().int().min(1).max(LIMITS.maxQuestionsPerTest),
         /** How many of each type. Without it, any type. */
-        mix: z.object({ direct_pyq: countSchema, pyq_based: countSchema, fresh: countSchema }).nullish(),
+        mix: mixSchema.nullish(),
     })
     .refine(({ size, mix }) => !mix || mix.direct_pyq + mix.pyq_based + mix.fresh === size, {
         path: ['mix'],
@@ -246,9 +249,37 @@ export const gsTestSchema = z
     });
 export type GsTest = z.infer<typeof gsTestSchema>;
 
+/** The full-length General Studies test. Its size, clock and marking are the admin's. */
+export const gsFullSchema = z
+    .object({
+        /** How many questions from each subject, by subject ID. */
+        subjects: z.record(uuid, countSchema),
+        /** Difficulty and mix are about the subjects. Current affairs questions have neither. */
+        difficulty: difficultySchema.nullish(),
+        mix: mixSchema.nullish(),
+        currentAffairs: z.object({ count: countSchema.min(1), monthIds: z.array(uuid).min(1).max(200) }).nullish(),
+    })
+    .refine(
+        ({ subjects, mix }) =>
+            !mix || mix.direct_pyq + mix.pyq_based + mix.fresh === Object.values(subjects).reduce((sum, count) => sum + count, 0),
+        { path: ['mix'], message: 'The mix must add up to the questions from the subjects' },
+    );
+export type GsFull = z.infer<typeof gsFullSchema>;
+
+/** What an admin sets for every General Studies test. See `GS_DEFAULTS`. */
+export const gsSettingsSchema = z.object({
+    questions: z.number().int().min(1).max(LIMITS.maxQuestionsPerTest),
+    durationMinutes: z.number().int().min(1).max(600),
+    negativeMarks: marksSchema,
+    blankMarks: marksSchema,
+    weights: z.record(uuid, z.number().int().min(0).max(100)),
+});
+export type GsSettings = z.infer<typeof gsSettingsSchema>;
+
 /** A saved test, a General Studies test, or a one-off set drawn from a filter and never listed as a test. */
 export const attemptStartSchema = z.union([
     z.object({ gs: gsTestSchema, mode: z.literal('exam').default('exam') }),
+    z.object({ gsFull: gsFullSchema, mode: z.literal('exam').default('exam') }),
     z.object({
         testId: uuid,
         mode: attemptModeSchema.default('exam'),

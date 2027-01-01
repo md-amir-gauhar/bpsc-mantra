@@ -161,6 +161,11 @@ PYQ mix asked for, or a refusal that says what is missing. Each attempt keeps it
 (`attempts.option_order`). The learner only ever sees the new letters; answers are stored with the question's own.
 Options move only for General Studies questions without `keep_option_order`.
 
+**The full-length test** gets its size, clock, marking and subject weights from **Admin → Tests** (the `settings` table;
+`GS_DEFAULTS` until an admin saves). Subject tests use the same pace and marking. The setup screen and the server share
+the sums in `packages/shared/src/paper.ts`, so a paper the screen accepts can be drawn. Difficulty and PYQ mix are about
+the General Studies questions; current affairs are added only when the learner asks, from the months they choose.
+
 **Static vs smart tests.** A static test is a fixed, ordered list. A smart test stores a *filter*
 (labels, status, difficulty, ordering, size) and draws a fresh set every attempt.
 

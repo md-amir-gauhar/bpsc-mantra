@@ -78,6 +78,13 @@
       "when": 1798795091785,
       "tag": "0010_gs_papers",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798795652852,
+      "tag": "0011_gs_settings",
+      "breakpoints": true
     }
   ]
 }

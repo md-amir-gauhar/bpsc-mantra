@@ -64,6 +64,20 @@ export const CCE_PATTERN = {
     blankMarks: 1 / 3,
 } as const;
 
+/** How General Studies tests work until an admin changes it. */
+export const GS_DEFAULTS = {
+    questions: CCE_PATTERN.questions,
+    durationMinutes: CCE_PATTERN.durationMinutes,
+    negativeMarks: CCE_PATTERN.negativeMarks,
+    /** At zero, blanks cost nothing and option E is not offered. */
+    blankMarks: CCE_PATTERN.blankMarks,
+    /** By subject ID. Only their sizes beside each other matter. */
+    weights: {} as Record<string, number>,
+};
+
+/** For a subject no admin has weighed yet, so that it is part of the paper at once. */
+export const DEFAULT_WEIGHT = 10;
+
 /** Stored when the learner picks "Not attempted". Not `E`, because some papers have a real option E. */
 export const NOT_ATTEMPTED = '-';
 
